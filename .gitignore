@@ -1,0 +1,24 @@
+# Root Git Ignore for Shoe Shop Project
+
+# Backend Ignores
+backend/target/
+backend/.idea/
+backend/*.iml
+backend/.classpath
+backend/.project
+backend/.settings/
+backend/bin/
+
+# Frontend Ignores
+frontend/node_modules/
+frontend/dist/
+frontend/.vscode/
+frontend/*.log
+
+# OS & Logs Ignores
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.zip
+*.tar.gz
