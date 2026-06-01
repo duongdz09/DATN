@@ -5,6 +5,8 @@ import ProductDetail from '../views/ProductDetail.vue';
 import Cart from '../views/Cart.vue';
 import Checkout from '../views/Checkout.vue';
 import AdminDashboard from '../views/AdminDashboard.vue';
+import AdminProducts from '../views/AdminProducts.vue';
+import AdminProductForm from '../views/AdminProductForm.vue';
 
 const routes = [
   {
@@ -37,28 +39,28 @@ const routes = [
     path: '/admin',
     name: 'AdminDashboard',
     component: AdminDashboard,
-    meta: { requiresAuth: true, role: 'ROLE_ADMIN' },
   },
+  {
+    path: '/admin/products',
+    name: 'AdminProducts',
+    component: AdminProducts,
+  },
+  {
+    path: '/admin/products/new',
+    name: 'AdminProductCreate',
+    component: AdminProductForm,
+  },
+  {
+    path: '/admin/products/:id/edit',
+    name: 'AdminProductEdit',
+    component: AdminProductForm,
+    props: true,
+  }
 ];
 
 const router = createRouter({
   history: createWebHistory(),
   routes,
-});
-
-// Guard điều hướng kiểm tra phân quyền cơ bản
-router.beforeEach((to, from, next) => {
-  const requiresAuth = to.matched.some(record => record.meta.requiresAuth);
-  const token = localStorage.getItem('token');
-  const user = JSON.parse(localStorage.getItem('user') || '{}');
-
-  if (requiresAuth && !token) {
-    next({ name: 'Home' });
-  } else if (requiresAuth && to.meta.role && user.role !== to.meta.role) {
-    next({ name: 'Home' });
-  } else {
-    next();
-  }
 });
 
 export default router;

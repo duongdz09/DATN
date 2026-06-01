@@ -11,6 +11,11 @@ const authStore = useAuthStore();
 const totalItems = computed(() => cartStore.totalItemsCount);
 const isAuthenticated = computed(() => authStore.isAuthenticated);
 
+// Reactively detect if the current route is an admin page
+const isAdminRoute = computed(() => {
+  return router.currentRoute.value.path && router.currentRoute.value.path.startsWith('/admin');
+});
+
 function handleLogout() {
   authStore.logout();
   router.push('/');
@@ -18,8 +23,9 @@ function handleLogout() {
 </script>
 
 <template>
-  <div class="app-container">
-    <nav class="navbar">
+  <div class="app-container" :class="{ 'admin-mode': isAdminRoute }">
+    <!-- Render Navbar ONLY for client storefront routes -->
+    <nav v-if="!isAdminRoute" class="navbar">
       <div class="nav-content">
         <router-link to="/" class="logo">TITANIUM <span class="sublogo">SHOES</span></router-link>
         
@@ -37,7 +43,8 @@ function handleLogout() {
       </div>
     </nav>
 
-    <main class="main-content">
+    <!-- Main Content Shell -->
+    <main :class="[isAdminRoute ? 'admin-main-wrapper' : 'main-content']">
       <router-view v-slot="{ Component }">
         <transition name="fade" mode="out-in">
           <component :is="Component" />
@@ -45,12 +52,28 @@ function handleLogout() {
       </router-view>
     </main>
 
-    <footer class="footer">
+    <!-- Render Footer ONLY for client storefront routes -->
+    <footer v-if="!isAdminRoute" class="footer">
       <p>&copy; 2026 Titanium Shoes E-Commerce. Hệ thống đồ án bán giày cao cấp.</p>
     </footer>
   </div>
 </template>
 
 <style>
-/* Các style dùng chung được đặt ở src/style.css */
+/* Unscoped overrides for App level styling */
+.admin-main-wrapper {
+  margin-top: 0 !important;
+  padding: 0 !important;
+  max-width: none !important;
+  width: 100vw !important;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-container.admin-mode {
+  min-height: 100vh;
+  background-color: #f8f9fc;
+  color: #1e293b;
+}
 </style>

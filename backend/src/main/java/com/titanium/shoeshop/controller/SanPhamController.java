@@ -1,0 +1,59 @@
+package com.titanium.shoeshop.controller;
+
+import com.titanium.shoeshop.dto.SanPhamRequest;
+import com.titanium.shoeshop.dto.SanPhamResponse;
+import com.titanium.shoeshop.service.SanPhamService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/admin/products")
+public class SanPhamController {
+
+    private final SanPhamService sanPhamService;
+
+    @GetMapping
+    public ResponseEntity<Page<SanPhamResponse>> getProducts(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Long brandId,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        
+        Pageable pageable = PageRequest.of(page, size);
+        Page<SanPhamResponse> products = sanPhamService.getProducts(keyword, brandId, categoryId, pageable);
+        return ResponseEntity.ok(products);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<SanPhamResponse> getProductById(@PathVariable Long id) {
+        return ResponseEntity.ok(sanPhamService.getProductById(id));
+    }
+
+    @PostMapping
+    public ResponseEntity<SanPhamResponse> createProduct(@Valid @RequestBody SanPhamRequest request) {
+        SanPhamResponse response = sanPhamService.createProduct(request);
+        return new ResponseEntity<>(response, HttpStatus.CREATED);
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<SanPhamResponse> updateProduct(
+            @PathVariable Long id, 
+            @Valid @RequestBody SanPhamRequest request) {
+        SanPhamResponse response = sanPhamService.updateProduct(id, request);
+        return ResponseEntity.ok(response);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteProduct(@PathVariable Long id) {
+        sanPhamService.deleteProduct(id);
+        return ResponseEntity.noContent().build();
+    }
+}

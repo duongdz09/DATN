@@ -1,151 +1,245 @@
 <template>
-  <div class="admin-dashboard">
-    <h1 class="page-title">Trang Quản Trị Hệ Thống</h1>
-    
-    <div class="stat-grid">
-      <div class="stat-card">
-        <span class="stat-label">Doanh thu hôm nay</span>
-        <span class="stat-val">12,650,000 đ</span>
+  <AdminLayout>
+    <div class="admin-dashboard">
+      <h1 class="page-title">Tổng quan</h1>
+      <p class="welcome-text">Chào mừng bạn quay lại với hệ thống quản lý</p>
+      
+      <div class="stat-grid">
+        <!-- Card 1: Tổng sản phẩm -->
+        <div class="stat-card">
+          <div class="stat-card-top">
+            <div class="stat-icon bg-blue">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#3b82f6" stroke-width="2.5">
+                <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4H6z" />
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <path d="M16 10a4 4 0 01-8 0" />
+              </svg>
+            </div>
+            <span class="stat-percentage">+12%</span>
+          </div>
+          <div class="stat-card-bottom">
+            <span class="stat-label">Tổng sản phẩm</span>
+            <span class="stat-val">1,234</span>
+          </div>
+        </div>
+
+        <!-- Card 2: Đơn hàng -->
+        <div class="stat-card">
+          <div class="stat-card-top">
+            <div class="stat-icon bg-green">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#10b981" stroke-width="2.5">
+                <circle cx="9" cy="21" r="1" />
+                <circle cx="20" cy="21" r="1" />
+                <path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6" />
+              </svg>
+            </div>
+            <span class="stat-percentage">+8%</span>
+          </div>
+          <div class="stat-card-bottom">
+            <span class="stat-label">Đơn hàng</span>
+            <span class="stat-val">856</span>
+          </div>
+        </div>
+
+        <!-- Card 3: Khách hàng -->
+        <div class="stat-card">
+          <div class="stat-card-top">
+            <div class="stat-icon bg-purple">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#8b5cf6" stroke-width="2.5">
+                <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 00-3-3.87" />
+                <path d="M16 3.13a4 4 0 010 7.75" />
+              </svg>
+            </div>
+            <span class="stat-percentage">+23%</span>
+          </div>
+          <div class="stat-card-bottom">
+            <span class="stat-label">Khách hàng</span>
+            <span class="stat-val">2,543</span>
+          </div>
+        </div>
+
+        <!-- Card 4: Doanh thu -->
+        <div class="stat-card">
+          <div class="stat-card-top">
+            <div class="stat-icon bg-orange">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#f97316" stroke-width="2.5">
+                <line x1="18" y1="20" x2="18" y2="10" />
+                <line x1="12" y1="20" x2="12" y2="4" />
+                <line x1="6" y1="20" x2="6" y2="14" />
+              </svg>
+            </div>
+            <span class="stat-percentage">+15%</span>
+          </div>
+          <div class="stat-card-bottom">
+            <span class="stat-label">Doanh thu</span>
+            <span class="stat-val">đ45.2M</span>
+          </div>
+        </div>
       </div>
-      <div class="stat-card">
-        <span class="stat-label">Số đơn hàng mới</span>
-        <span class="stat-val">18 đơn</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label">Tổng tồn kho giày</span>
-        <span class="stat-val">1,240 đôi</span>
+
+      <div class="admin-content-grid">
+        <div class="panel">
+          <h3 class="panel-title">Đơn hàng gần đây</h3>
+          <div class="table-container">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>MÃ ĐƠN</th>
+                  <th>KHÁCH HÀNG</th>
+                  <th>SẢN PHẨM</th>
+                  <th>GIÁ</th>
+                  <th>TRẠNG THÁI</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="order in orders" :key="order.id">
+                  <td class="col-code">{{ order.code }}</td>
+                  <td>{{ order.customer }}</td>
+                  <td>{{ order.product }}</td>
+                  <td class="col-price">{{ formatPrice(order.total) }}</td>
+                  <td>
+                    <span :class="['status-badge', order.status]">
+                      {{ order.statusText }}
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
-
-    <div class="admin-content-grid">
-      <div class="panel">
-        <h3 class="panel-title">Đơn hàng vừa đặt</h3>
-        <table class="admin-table">
-          <thead>
-            <tr>
-              <th>Mã Đơn</th>
-              <th>Khách Hàng</th>
-              <th>Tổng Tiền</th>
-              <th>Trạng Thái</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="order in orders" :key="order.id">
-              <td>{{ order.code }}</td>
-              <td>{{ order.customer }}</td>
-              <td>{{ formatPrice(order.total) }}</td>
-              <td>
-                <span :class="['status-badge', order.status]">
-                  {{ order.statusText }}
-                </span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="panel">
-        <h3 class="panel-title">Sản phẩm sắp hết hàng (Tồn < 5)</h3>
-        <table class="admin-table">
-          <thead>
-            <tr>
-              <th>SKU</th>
-              <th>Tên Biến Thể</th>
-              <th>Tồn Kho</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="item in lowStockItems" :key="item.sku">
-              <td><code>{{ item.sku }}</code></td>
-              <td>{{ item.name }}</td>
-              <td class="text-danger">{{ item.stock }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
+  </AdminLayout>
 </template>
 
 <script setup>
 import { ref } from 'vue';
+import AdminLayout from '../components/AdminLayout.vue';
 
 const orders = ref([
-  { id: 1, code: 'DH-17182932', customer: 'Nguyễn Văn A', total: 3450000, status: 'pending', statusText: 'Chờ xử lý' },
-  { id: 2, code: 'DH-17182935', customer: 'Trần Thị B', total: 890000, status: 'shipping', statusText: 'Đang giao' },
-  { id: 3, code: 'DH-17182940', customer: 'Lê Văn C', total: 4200000, status: 'completed', statusText: 'Hoàn thành' }
-]);
-
-const lowStockItems = ref([
-  { sku: 'NKE-AM-2026-38-RED', name: 'Air Max Titanium 2026 - Size 38 - Đỏ', stock: 2 },
-  { sku: 'ADI-UB-QTM-42-BLU', name: 'Ultraboost Quantum - Size 42 - Xanh', stock: 1 },
-  { sku: 'BTS-HT-BO-39-BLK', name: 'Hunter Street Blackout - Size 39 - Đen', stock: 4 }
+  { id: 1, code: 'HĐ001', customer: 'Nguyễn Văn A', product: 'Nike Air Max 90', total: 2500000, status: 'completed', statusText: 'Đã giao' }
 ]);
 
 function formatPrice(value) {
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
+  return 'đ' + new Intl.NumberFormat('vi-VN').format(value);
 }
 </script>
 
 <style scoped>
 .admin-dashboard {
-  padding: 1rem 0;
+  padding: 0;
 }
 
 .page-title {
-  font-size: 2rem;
-  font-weight: 800;
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: #1e293b;
+  margin-bottom: 0.2rem;
+}
+
+.welcome-text {
+  font-size: 0.9rem;
+  color: #64748b;
   margin-bottom: 2rem;
 }
 
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 1.5rem;
   margin-bottom: 2.5rem;
 }
 
 .stat-card {
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--glass-border);
-  padding: 1.5rem;
-  border-radius: var(--border-radius-md);
+  background-color: #ffffff;
+  border: 1px solid #e3e6f0;
+  padding: 1.25rem 1.5rem;
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
+  gap: 1rem;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+}
+
+.stat-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.stat-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stat-icon.bg-blue {
+  background-color: #eff6ff;
+}
+
+.stat-icon.bg-green {
+  background-color: #ecfdf5;
+}
+
+.stat-icon.bg-purple {
+  background-color: #f5f3ff;
+}
+
+.stat-icon.bg-orange {
+  background-color: #fff7ed;
+}
+
+.stat-percentage {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #10b981;
+}
+
+.stat-card-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
 }
 
 .stat-label {
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+  color: #64748b;
   font-weight: 500;
 }
 
 .stat-val {
-  font-size: 1.8rem;
-  font-weight: 800;
-  color: var(--accent-color);
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: #1e293b;
 }
 
 .admin-content-grid {
   display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
-  gap: 2rem;
+  grid-template-columns: 1fr;
 }
 
 .panel {
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--glass-border);
+  background-color: #ffffff;
+  border: 1px solid #e3e6f0;
   padding: 1.5rem;
-  border-radius: var(--border-radius-md);
+  border-radius: 12px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
 }
 
 .panel-title {
   font-size: 1.1rem;
   font-weight: 700;
   margin-bottom: 1.2rem;
-  color: white;
+  color: #1e293b;
+}
+
+.table-container {
+  overflow-x: auto;
 }
 
 .admin-table {
@@ -155,49 +249,50 @@ function formatPrice(value) {
 }
 
 .admin-table th, .admin-table td {
-  padding: 0.8rem;
+  padding: 1rem 0.8rem;
   text-align: left;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid #f1f5f9;
 }
 
 .admin-table th {
-  color: var(--text-secondary);
-  font-weight: 600;
+  color: #64748b;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.5px;
+  background-color: #f8f9fc;
+}
+
+.col-code {
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.col-price {
+  color: #64748b;
 }
 
 .status-badge {
   font-size: 0.75rem;
   font-weight: 700;
-  padding: 0.2rem 0.5rem;
-  border-radius: var(--border-radius-sm);
+  padding: 0.25rem 0.6rem;
+  border-radius: 50px;
   display: inline-block;
 }
 
-.status-badge.pending {
-  background-color: rgba(245, 158, 11, 0.1);
-  color: var(--color-warning);
-}
-
-.status-badge.shipping {
-  background-color: rgba(59, 130, 246, 0.1);
-  color: var(--color-info);
-}
-
 .status-badge.completed {
-  background-color: rgba(16, 185, 129, 0.1);
-  color: var(--color-success);
+  background-color: #d1fae5;
+  color: #065f46;
 }
 
-.text-danger {
-  color: var(--color-error);
-  font-weight: 700;
-}
-
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .stat-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, 1fr);
   }
-  .admin-content-grid {
+}
+
+@media (max-width: 640px) {
+  .stat-grid {
     grid-template-columns: 1fr;
   }
 }

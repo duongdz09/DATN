@@ -1,0 +1,1274 @@
+<template>
+  <AdminLayout>
+    <div class="admin-product-form-page">
+      <!-- Page Header -->
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">{{ isEdit ? 'Cập nhật Sản phẩm' : 'Thêm Sản phẩm Mới' }}</h1>
+          <p class="page-subtitle">
+            {{ isEdit ? 'Cập nhật thông tin chi tiết và biến thể của sản phẩm' : 'Tạo sản phẩm mới cùng các tùy chọn biến thể' }}
+          </p>
+        </div>
+        <router-link to="/admin/products" class="btn-secondary-admin">
+          ← Quay lại danh sách
+        </router-link>
+      </div>
+
+      <!-- Main Form Container -->
+      <form @submit.prevent="saveProduct" class="form-container" v-if="!loadingInit">
+        <!-- Error & Alert Alert Banner -->
+        <div v-if="errorMessage" class="error-banner">
+          <span class="error-icon">⚠️</span>
+          <span class="error-text">{{ errorMessage }}</span>
+          <button type="button" class="close-error" @click="errorMessage = ''">&times;</button>
+        </div>
+
+        <div class="form-grid">
+          <!-- Left Column: Product Info -->
+          <div class="form-left-col">
+            <!-- Basic Details Card -->
+            <div class="form-card">
+              <h2 class="card-title">Thông tin cơ bản</h2>
+              
+              <div class="form-group">
+                <label class="form-label required">Tên sản phẩm</label>
+                <input 
+                  type="text" 
+                  v-model="productForm.tenSanPham" 
+                  placeholder="Ví dụ: Giày Sneaker Nam Thể Thao Nike Air Max"
+                  class="form-input" 
+                  required
+                />
+              </div>
+
+              <div class="form-row">
+                <div class="form-group col-half">
+                  <label class="form-label required">Thương hiệu</label>
+                  <select v-model="productForm.idThuongHieu" class="form-select" required>
+                    <option :value="null" disabled>Chọn thương hiệu</option>
+                    <option v-for="b in attributes.brands" :key="b.id" :value="b.id">{{ b.name }}</option>
+                  </select>
+                </div>
+                <div class="form-group col-half">
+                  <label class="form-label required">Danh mục</label>
+                  <select v-model="productForm.idDanhMuc" class="form-select" required>
+                    <option :value="null" disabled>Chọn danh mục</option>
+                    <option v-for="c in attributes.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row-triple">
+                <div class="form-group">
+                  <label class="form-label required">Đế giày</label>
+                  <select v-model="productForm.idDeGiay" class="form-select" required>
+                    <option :value="null" disabled>Chọn loại đế</option>
+                    <option v-for="s in attributes.soles" :key="s.id" :value="s.id">{{ s.name }}</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label required">Chất liệu</label>
+                  <select v-model="productForm.idChatLieu" class="form-select" required>
+                    <option :value="null" disabled>Chọn chất liệu</option>
+                    <option v-for="m in attributes.materials" :key="m.id" :value="m.id">{{ m.name }}</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label required">Cổ giày</label>
+                  <select v-model="productForm.idCoGiay" class="form-select" required>
+                    <option :value="null" disabled>Chọn loại cổ</option>
+                    <option v-for="c in attributes.collars" :key="c.id" :value="c.id">{{ c.name }}</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group col-half">
+                  <label class="form-label required">Khối lượng (Gram)</label>
+                  <input 
+                    type="number" 
+                    v-model.number="productForm.khoiLuongGram" 
+                    placeholder="Ví dụ: 350"
+                    class="form-input" 
+                    min="1"
+                    required
+                  />
+                </div>
+                <div class="form-group col-half">
+                  <label class="form-label">Trạng thái kinh doanh</label>
+                  <select v-model.number="productForm.trangThai" class="form-select">
+                    <option :value="1">Đang bán (Hiển thị ở cửa hàng)</option>
+                    <option :value="0">Tạm ẩn (Nháp / Ngừng bán)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Mô tả sản phẩm</label>
+                <textarea 
+                  v-model="productForm.moTaChiTiet" 
+                  placeholder="Nhập thông số kỹ thuật, chất liệu, tính năng nổi bật..."
+                  class="form-textarea"
+                  rows="5"
+                ></textarea>
+              </div>
+            </div>
+
+            <!-- SEO Settings Card -->
+            <div class="form-card">
+              <h2 class="card-title">Cấu hình SEO (Tùy chọn hiển thị Google)</h2>
+              <div class="form-group">
+                <label class="form-label">Tiêu đề SEO</label>
+                <input 
+                  type="text" 
+                  v-model="productForm.tieuDeSeo" 
+                  placeholder="Nhập tiêu đề hiển thị trên kết quả tìm kiếm..."
+                  class="form-input"
+                />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Mô tả SEO</label>
+                <textarea 
+                  v-model="productForm.moTaSeo" 
+                  placeholder="Mô tả ngắn gọn về sản phẩm để tăng tỷ lệ click (dưới 160 ký tự)..."
+                  class="form-textarea"
+                  rows="2"
+                ></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Media Management -->
+          <div class="form-right-col">
+            <div class="form-card">
+              <h2 class="card-title">Hình ảnh sản phẩm</h2>
+              
+              <!-- Image Add Section -->
+              <div class="image-input-wrapper">
+                <input 
+                  type="text" 
+                  v-model="newImageUrl" 
+                  placeholder="Nhập link hình ảnh (URL)..."
+                  class="form-input text-url"
+                  @keyup.enter="addImage"
+                />
+                <button type="button" @click="addImage" class="btn-add-image">Thêm</button>
+              </div>
+              
+              <p class="image-tip">Nhập URL ảnh từ nguồn bên ngoài (ví dụ: Imgur, Cloudinary) để hiển thị trong gian hàng.</p>
+
+              <!-- Image Previews -->
+              <div class="image-gallery" v-if="productForm.hinhAnhList.length > 0">
+                <div 
+                  v-for="(img, idx) in productForm.hinhAnhList" 
+                  :key="idx" 
+                  class="image-item"
+                >
+                  <img :src="img" alt="Product Image Preview" @error="handleImageError" />
+                  <span class="badge-main-img" v-if="idx === 0">Ảnh chính</span>
+                  <button type="button" @click="removeImage(idx)" class="btn-remove-image" title="Xóa ảnh">&times;</button>
+                </div>
+              </div>
+              
+              <div class="image-empty" v-else>
+                <div class="empty-icon">🖼️</div>
+                <p>Chưa có hình ảnh nào được thêm.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section: Dynamic Variants Configuration -->
+        <div class="form-card variants-card">
+          <div class="variants-header">
+            <div>
+              <h2 class="card-title">Biến thể sản phẩm</h2>
+              <p class="card-subtitle">Mỗi đôi giày có thể gồm nhiều sự kết hợp giữa kích cỡ (size) và màu sắc khác nhau.</p>
+            </div>
+            <div class="variant-actions-top">
+              <button 
+                type="button" 
+                @click="openBulkGenModal" 
+                class="btn-outline-admin"
+              >
+                ⚡ Tạo nhanh ma trận biến thể
+              </button>
+              <button 
+                type="button" 
+                @click="addBlankVariant" 
+                class="btn-primary-admin"
+              >
+                + Thêm biến thể thủ công
+              </button>
+            </div>
+          </div>
+
+          <!-- Bulk Generation Section (Collapsible Accordion-style panel) -->
+          <div class="bulk-generation-panel" v-if="showBulkGen">
+            <div class="bulk-header">
+              <h3>Bảng Tạo Nhanh Biến Thể</h3>
+              <button type="button" class="close-bulk" @click="showBulkGen = false">&times;</button>
+            </div>
+            
+            <div class="bulk-body">
+              <div class="bulk-selection-grid">
+                <!-- Color Checkboxes -->
+                <div class="bulk-group">
+                  <h4>Chọn màu sắc:</h4>
+                  <div class="checkbox-grid">
+                    <label v-for="c in attributes.colors" :key="c.id" class="checkbox-label">
+                      <input type="checkbox" :value="c.id" v-model="bulkForm.selectedColors" />
+                      <span class="color-dot-inline" :style="{ backgroundColor: c.hex }"></span>
+                      {{ c.name }}
+                    </label>
+                  </div>
+                </div>
+
+                <!-- Size Checkboxes -->
+                <div class="bulk-group">
+                  <h4>Chọn kích cỡ (Size):</h4>
+                  <div class="checkbox-grid">
+                    <label v-for="s in attributes.sizes" :key="s.id" class="checkbox-label">
+                      <input type="checkbox" :value="s.id" v-model="bulkForm.selectedSizes" />
+                      {{ s.value }}
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Default parameters for created variants -->
+              <div class="bulk-defaults-row">
+                <div class="form-group inline-field">
+                  <label class="form-label">Giá niêm yết mặc định</label>
+                  <input type="number" v-model.number="bulkForm.defaultGiaNiemYet" class="form-input" placeholder="VND" />
+                </div>
+                <div class="form-group inline-field">
+                  <label class="form-label">Giá bán mặc định</label>
+                  <input type="number" v-model.number="bulkForm.defaultGiaBan" class="form-input" placeholder="VND" />
+                </div>
+                <div class="form-group inline-field">
+                  <label class="form-label">Số lượng tồn kho</label>
+                  <input type="number" v-model.number="bulkForm.defaultSoLuong" class="form-input" placeholder="Cái" />
+                </div>
+              </div>
+
+              <div class="bulk-actions">
+                <button type="button" @click="generateVariantMatrix" class="btn-apply-bulk">
+                  Khởi tạo biến thể & Thêm vào bảng
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Variants Table List -->
+          <div class="variants-table-wrapper" v-if="productForm.bienTheList.length > 0">
+            <table class="variants-table">
+              <thead>
+                <tr>
+                  <th class="col-color">Màu sắc *</th>
+                  <th class="col-size">Kích cỡ *</th>
+                  <th class="col-sku">Mã SKU *</th>
+                  <th class="col-price">Giá niêm yết (VND) *</th>
+                  <th class="col-price">Giá bán (VND) *</th>
+                  <th class="col-stock">Tồn kho *</th>
+                  <th class="col-alert">Hạn mức báo yếu</th>
+                  <th class="col-action">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(v, index) in productForm.bienTheList" :key="index">
+                  <td>
+                    <select v-model="v.idMauSac" class="table-select" @change="generateSkuForIndex(index)">
+                      <option :value="null" disabled>Chọn màu</option>
+                      <option v-for="c in attributes.colors" :key="c.id" :value="c.id">
+                        {{ c.name }}
+                      </option>
+                    </select>
+                  </td>
+                  <td>
+                    <select v-model="v.idKichCo" class="table-select" @change="generateSkuForIndex(index)">
+                      <option :value="null" disabled>Chọn size</option>
+                      <option v-for="s in attributes.sizes" :key="s.id" :value="s.id">
+                        {{ s.value }}
+                      </option>
+                    </select>
+                  </td>
+                  <td>
+                    <div class="sku-input-wrapper">
+                      <input 
+                        type="text" 
+                        v-model="v.maSku" 
+                        class="table-input sku-input" 
+                        placeholder="Ví dụ: NKE-AM-BLK-42"
+                      />
+                      <button 
+                        type="button" 
+                        class="btn-gen-sku-single" 
+                        title="Tự động tạo mã SKU"
+                        @click="generateSkuForIndex(index)"
+                      >
+                        ⚡
+                      </button>
+                    </div>
+                  </td>
+                  <td>
+                    <input 
+                      type="number" 
+                      v-model.number="v.giaNiemYet" 
+                      class="table-input" 
+                      min="0"
+                      placeholder="0"
+                    />
+                  </td>
+                  <td>
+                    <input 
+                      type="number" 
+                      v-model.number="v.giaBan" 
+                      class="table-input" 
+                      min="0"
+                      placeholder="0"
+                    />
+                  </td>
+                  <td>
+                    <input 
+                      type="number" 
+                      v-model.number="v.soLuongTon" 
+                      class="table-input" 
+                      min="0"
+                      placeholder="0"
+                    />
+                  </td>
+                  <td>
+                    <input 
+                      type="number" 
+                      v-model.number="v.mucTonKhoToiThieu" 
+                      class="table-input" 
+                      min="0"
+                      placeholder="5"
+                    />
+                  </td>
+                  <td class="col-action-cell">
+                    <button 
+                      type="button" 
+                      @click="removeVariant(index)" 
+                      class="btn-delete-row"
+                      title="Xóa dòng"
+                    >
+                      &times; Xóa
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="variants-empty" v-else>
+            <div class="empty-icon">⚙️</div>
+            <p>Sản phẩm này chưa có biến thể nào. Vui lòng bấm tạo nhanh hoặc thêm biến thể thủ công.</p>
+          </div>
+        </div>
+
+        <!-- Form Actions Footer -->
+        <div class="form-actions-footer">
+          <router-link to="/admin/products" class="btn-cancel">Hủy bỏ</router-link>
+          <button type="submit" class="btn-save" :disabled="saving">
+            <span v-if="saving">Đang xử lý lưu dữ liệu...</span>
+            <span v-else>{{ isEdit ? 'Lưu cập nhật' : 'Đăng bán sản phẩm' }}</span>
+          </button>
+        </div>
+      </form>
+
+      <!-- Skeleton/Loading state -->
+      <div class="loading-init-state" v-else>
+        <div class="spinner"></div>
+        <p>Đang tải thông tin sản phẩm và thuộc tính...</p>
+      </div>
+    </div>
+  </AdminLayout>
+</template>
+
+<script setup>
+import { ref, onMounted, computed } from 'vue';
+import { useRouter, useRoute } from 'vue-router';
+import AdminLayout from '../components/AdminLayout.vue';
+import api from '../utils/api';
+
+const router = useRouter();
+const route = useRoute();
+
+// States
+const isEdit = computed(() => !!route.params.id);
+const productId = computed(() => route.params.id);
+
+const loadingInit = ref(true);
+const saving = ref(false);
+const errorMessage = ref('');
+
+// Image logic
+const newImageUrl = ref('');
+
+// Dynamic variant list generator helper
+const showBulkGen = ref(false);
+
+const productForm = ref({
+  tenSanPham: '',
+  idThuongHieu: null,
+  idDanhMuc: null,
+  idDeGiay: null,
+  idChatLieu: null,
+  idCoGiay: null,
+  moTaChiTiet: '',
+  khoiLuongGram: null,
+  tieuDeSeo: '',
+  moTaSeo: '',
+  trangThai: 1,
+  hinhAnhList: [],
+  bienTheList: []
+});
+
+const attributes = ref({
+  brands: [],
+  categories: [],
+  soles: [],
+  materials: [],
+  collars: [],
+  sizes: [],
+  colors: []
+});
+
+const bulkForm = ref({
+  selectedColors: [],
+  selectedSizes: [],
+  defaultGiaNiemYet: 1500000,
+  defaultGiaBan: 1200000,
+  defaultSoLuong: 10
+});
+
+// Fetch on mount
+onMounted(async () => {
+  try {
+    await fetchAttributes();
+    if (isEdit.value) {
+      await fetchProductDetails();
+    } else {
+      // Pre-add a blank variant for convenience
+      addBlankVariant();
+    }
+  } catch (error) {
+    errorMessage.value = 'Lỗi khởi tạo màn hình thuộc tính. Vui lòng tải lại trang.';
+    console.error(error);
+  } finally {
+    loadingInit.value = false;
+  }
+});
+
+// Methods
+async function fetchAttributes() {
+  const response = await api.get('/admin/attributes');
+  attributes.value = response.data;
+}
+
+async function fetchProductDetails() {
+  try {
+    const response = await api.get(`/admin/products/${productId.value}`);
+    const data = response.data;
+    
+    // Mapping product properties
+    productForm.value.tenSanPham = data.tenSanPham;
+    productForm.value.idThuongHieu = data.idThuongHieu;
+    productForm.value.idDanhMuc = data.idDanhMuc;
+    productForm.value.idDeGiay = data.idDeGiay;
+    productForm.value.idChatLieu = data.idChatLieu;
+    productForm.value.idCoGiay = data.idCoGiay;
+    productForm.value.moTaChiTiet = data.moTaChiTiet;
+    productForm.value.khoiLuongGram = data.khoiLuongGram;
+    productForm.value.tieuDeSeo = data.tieuDeSeo;
+    productForm.value.moTaSeo = data.moTaSeo;
+    productForm.value.trangThai = data.trangThai;
+    productForm.value.hinhAnhList = data.hinhAnhList || [];
+    
+    // Mapping variants list
+    productForm.value.bienTheList = (data.bienTheList || []).map(v => ({
+      id: v.id,
+      maSku: v.maSku,
+      idKichCo: v.idKichCo,
+      idMauSac: v.idMauSac,
+      giaNiemYet: v.giaNiemYet,
+      giaBan: v.giaBan,
+      soLuongTon: v.soLuongTon,
+      mucTonKhoToiThieu: v.mucTonKhoToiThieu
+    }));
+  } catch (error) {
+    errorMessage.value = 'Không tìm thấy sản phẩm hoặc lỗi nạp thông tin.';
+    console.error(error);
+  }
+}
+
+function handleImageError(e) {
+  e.target.src = 'https://placehold.co/120?text=Loi+Anh';
+}
+
+function addImage() {
+  if (!newImageUrl.value.trim()) return;
+  
+  // Validate basic URL regex pattern
+  const urlPattern = /^(https?:\/\/)?([\w.-]+)+([\w\-_.~:/?#[\]@!$&'()*+,;=.]+)+$/;
+  if (!urlPattern.test(newImageUrl.value)) {
+    alert('Đường dẫn hình ảnh không hợp lệ.');
+    return;
+  }
+  
+  productForm.value.hinhAnhList.push(newImageUrl.value.trim());
+  newImageUrl.value = '';
+}
+
+function removeImage(idx) {
+  productForm.value.hinhAnhList.splice(idx, 1);
+}
+
+// Add dynamic rows for variants
+function addBlankVariant() {
+  productForm.value.bienTheList.push({
+    id: null,
+    maSku: '',
+    idKichCo: null,
+    idMauSac: null,
+    giaNiemYet: null,
+    giaBan: null,
+    soLuongTon: 0,
+    mucTonKhoToiThieu: 5
+  });
+}
+
+function removeVariant(index) {
+  productForm.value.bienTheList.splice(index, 1);
+}
+
+// Generate SKU code based on properties helper
+function generateSkuForIndex(idx) {
+  const v = productForm.value.bienTheList[idx];
+  if (!productForm.value.tenSanPham) return;
+  
+  const sizeObj = attributes.value.sizes.find(s => s.id === v.idKichCo);
+  const colorObj = attributes.value.colors.find(c => c.id === v.idMauSac);
+  
+  // Base name prefix (split words, take first characters or slug)
+  const cleanName = toSimpleSlug(productForm.value.tenSanPham).substring(0, 8).toUpperCase();
+  const sizeVal = sizeObj ? sizeObj.value : 'XX';
+  const colorVal = colorObj ? toSimpleSlug(colorObj.name).substring(0, 3).toUpperCase() : 'COL';
+  const randomSuffix = Math.floor(100 + Math.random() * 900); // 3-digit randomness
+  
+  v.maSku = `${cleanName}-${colorVal}-${sizeVal}-${randomSuffix}`;
+}
+
+function toSimpleSlug(str) {
+  if (!str) return '';
+  return str
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .replace(/[^a-z0-9]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+// Bulk matrix operations
+function openBulkGenModal() {
+  showBulkGen.value = !showBulkGen.value;
+}
+
+function generateVariantMatrix() {
+  if (bulkForm.value.selectedColors.length === 0 || bulkForm.value.selectedSizes.length === 0) {
+    alert('Vui lòng chọn ít nhất 1 màu sắc và 1 kích cỡ!');
+    return;
+  }
+  
+  let count = 0;
+  bulkForm.value.selectedColors.forEach(colorId => {
+    bulkForm.value.selectedSizes.forEach(sizeId => {
+      // Check if this size + color combo already exists in bienTheList
+      const exists = productForm.value.bienTheList.some(v => v.idMauSac === colorId && v.idKichCo === sizeId);
+      
+      if (!exists) {
+        const sizeObj = attributes.value.sizes.find(s => s.id === sizeId);
+        const colorObj = attributes.value.colors.find(c => c.id === colorId);
+        
+        const cleanName = toSimpleSlug(productForm.value.tenSanPham || 'SHO').substring(0, 8).toUpperCase();
+        const sizeVal = sizeObj ? sizeObj.value : 'XX';
+        const colorVal = colorObj ? toSimpleSlug(colorObj.name).substring(0, 3).toUpperCase() : 'COL';
+        const sku = `${cleanName}-${colorVal}-${sizeVal}-${Math.floor(100 + Math.random() * 900)}`;
+
+        productForm.value.bienTheList.push({
+          id: null,
+          maSku: sku,
+          idKichCo: sizeId,
+          idMauSac: colorId,
+          giaNiemYet: bulkForm.value.defaultGiaNiemYet,
+          giaBan: bulkForm.value.defaultGiaBan,
+          soLuongTon: bulkForm.value.defaultSoLuong,
+          mucTonKhoToiThieu: 5
+        });
+        count++;
+      }
+    });
+  });
+  
+  alert(`Đã khởi tạo thành công ${count} biến thể mới vào bảng danh sách.`);
+  showBulkGen.value = false;
+  
+  // Reset checkboxes
+  bulkForm.value.selectedColors = [];
+  bulkForm.value.selectedSizes = [];
+}
+
+// Final Save Submitter
+async function saveProduct() {
+  errorMessage.value = '';
+  
+  // Basic validation checks
+  if (productForm.value.bienTheList.length === 0) {
+    errorMessage.value = 'Sản phẩm phải có ít nhất 1 biến thể (Màu sắc, kích cỡ, giá và số lượng)!';
+    return;
+  }
+
+  // Validate variant fields
+  for (let i = 0; i < productForm.value.bienTheList.length; i++) {
+    const v = productForm.value.bienTheList[i];
+    if (!v.idMauSac || !v.idKichCo || !v.maSku || v.giaBan === null || v.giaNiemYet === null || v.soLuongTon === null) {
+      errorMessage.value = `Dòng biến thể thứ ${i + 1} chứa thông tin rỗng hoặc không hợp lệ. Vui lòng điền đủ tất cả các trường có dấu *.`;
+      return;
+    }
+  }
+
+  saving.value = true;
+  try {
+    if (isEdit.value) {
+      await api.put(`/admin/products/${productId.value}`, productForm.value);
+      alert('Cập nhật sản phẩm thành công!');
+    } else {
+      await api.post('/admin/products', productForm.value);
+      alert('Tạo sản phẩm mới thành công!');
+    }
+    router.push('/admin/products');
+  } catch (error) {
+    console.error('Lỗi khi lưu sản phẩm:', error);
+    if (error.response && error.response.data && error.response.data.message) {
+      errorMessage.value = `Lỗi hệ thống: ${error.response.data.message}`;
+    } else {
+      errorMessage.value = 'Có lỗi xảy ra trong quá trình lưu dữ liệu. Kiểm tra trùng lặp mã SKU và thử lại.';
+    }
+  } finally {
+    saving.value = false;
+  }
+}
+</script>
+
+<style scoped>
+.admin-product-form-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.page-title {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.page-subtitle {
+  font-size: 0.9rem;
+  color: #64748b;
+}
+
+.btn-secondary-admin {
+  background-color: #ffffff;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+  padding: 0.6rem 1.2rem;
+  font-weight: 600;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.btn-secondary-admin:hover {
+  background-color: #f8fafc;
+  color: #1e293b;
+}
+
+/* Grid layout */
+.form-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.error-banner {
+  background-color: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+  padding: 1rem;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  position: relative;
+  animation: slideInDown 0.3s ease;
+}
+
+@keyframes slideInDown {
+  from { transform: translateY(-10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.error-text {
+  font-size: 0.9rem;
+  font-weight: 500;
+  flex-grow: 1;
+}
+
+.close-error {
+  background: none;
+  border: none;
+  font-size: 1.2rem;
+  font-weight: bold;
+  color: #991b1b;
+  cursor: pointer;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1.5rem;
+}
+
+@media (max-width: 1024px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.form-left-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.form-right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.form-card {
+  background-color: #ffffff;
+  border: 1px solid #e3e6f0;
+  border-radius: 12px;
+  padding: 1.5rem;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+}
+
+.card-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #1e293b;
+  margin-bottom: 1.2rem;
+  border-bottom: 1.5px solid #f1f5f9;
+  padding-bottom: 0.6rem;
+}
+
+.form-group {
+  margin-bottom: 1.2rem;
+}
+
+.form-label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 0.4rem;
+}
+
+.form-label.required::after {
+  content: " *";
+  color: #ef4444;
+}
+
+.form-input, .form-select, .form-textarea {
+  width: 100%;
+  padding: 0.65rem 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  outline: none;
+  background-color: #ffffff;
+  color: #334155;
+  transition: all 0.2s ease;
+}
+
+.form-input:focus, .form-select:focus, .form-textarea:focus {
+  border-color: #4e73df;
+  box-shadow: 0 0 0 3px rgba(78, 115, 223, 0.15);
+}
+
+.form-row {
+  display: flex;
+  gap: 1rem;
+}
+
+.col-half {
+  flex: 1;
+}
+
+.form-row-triple {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+
+@media (max-width: 640px) {
+  .form-row-triple {
+    grid-template-columns: 1fr;
+  }
+}
+
+.form-textarea {
+  resize: vertical;
+}
+
+/* Image section */
+.image-input-wrapper {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.text-url {
+  flex-grow: 1;
+}
+
+.btn-add-image {
+  background-color: #1e293b;
+  color: white;
+  padding: 0.6rem 1.2rem;
+  font-weight: 600;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.btn-add-image:hover {
+  background-color: #0f172a;
+}
+
+.image-tip {
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-bottom: 1.2rem;
+}
+
+.image-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 0.8rem;
+  margin-top: 1rem;
+}
+
+.image-item {
+  position: relative;
+  aspect-ratio: 1;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: #f8fafc;
+}
+
+.image-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.badge-main-img {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background-color: rgba(78, 115, 223, 0.85);
+  color: white;
+  text-align: center;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 0.15rem 0;
+}
+
+.btn-remove-image {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: rgba(239, 68, 68, 0.9);
+  color: white;
+  font-size: 1rem;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+.btn-remove-image:hover {
+  background-color: #ef4444;
+}
+
+.image-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed #cbd5e1;
+  border-radius: 8px;
+  padding: 2rem;
+  color: #64748b;
+  text-align: center;
+}
+
+.empty-icon {
+  font-size: 2rem;
+  margin-bottom: 0.5rem;
+}
+
+/* Variant card specific style */
+.variants-card {
+  margin-top: 0.5rem;
+}
+
+.variants-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1.5px solid #f1f5f9;
+  padding-bottom: 0.8rem;
+  margin-bottom: 1.2rem;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.variant-actions-top {
+  display: flex;
+  gap: 0.8rem;
+}
+
+.btn-outline-admin {
+  background-color: #ffffff;
+  color: #4e73df;
+  border: 1px solid #4e73df;
+  padding: 0.6rem 1.2rem;
+  font-weight: 600;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.btn-outline-admin:hover {
+  background-color: rgba(78, 115, 223, 0.05);
+}
+
+.btn-primary-admin {
+  background-color: #4e73df;
+  color: white;
+  padding: 0.6rem 1.2rem;
+  font-weight: 600;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.btn-primary-admin:hover {
+  background-color: #2e59d9;
+}
+
+/* Bulk matrix panel */
+.bulk-generation-panel {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  margin-bottom: 1.5rem;
+  animation: slideInDown 0.3s ease;
+}
+
+.bulk-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.8rem 1.2rem;
+  border-bottom: 1px solid #e2e8f0;
+  background-color: #eaecf0;
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+}
+
+.bulk-header h3 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.close-bulk {
+  background: none;
+  font-size: 1.3rem;
+  font-weight: bold;
+  color: #64748b;
+}
+
+.bulk-body {
+  padding: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+.bulk-selection-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+@media (max-width: 640px) {
+  .bulk-selection-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bulk-group h4 {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 0.6rem;
+}
+
+.checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 0.5rem;
+  max-height: 150px;
+  overflow-y: auto;
+  background: #ffffff;
+  padding: 0.6rem;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: #475569;
+  cursor: pointer;
+}
+
+.color-dot-inline {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid #cbd5e1;
+}
+
+.bulk-defaults-row {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.bulk-defaults-row .inline-field {
+  flex: 1;
+  min-width: 150px;
+}
+
+.bulk-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.btn-apply-bulk {
+  background-color: #10b981;
+  color: white;
+  padding: 0.6rem 1.2rem;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.btn-apply-bulk:hover {
+  background-color: #059669;
+}
+
+/* Variant Table styling */
+.variants-table-wrapper {
+  overflow-x: auto;
+}
+
+.variants-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.variants-table th {
+  padding: 0.8rem 1rem;
+  background-color: #f8f9fc;
+  color: #475569;
+  font-weight: 700;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  border-bottom: 1.5px solid #e3e6f0;
+  text-align: left;
+}
+
+.variants-table td {
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid #e3e6f0;
+  vertical-align: middle;
+}
+
+.col-color { width: 140px; }
+.col-size { width: 100px; }
+.col-sku { width: 220px; }
+.col-price { width: 140px; }
+.col-stock { width: 100px; }
+.col-alert { width: 100px; }
+.col-action { width: 90px; }
+
+.table-select, .table-input {
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  outline: none;
+  background-color: #ffffff;
+}
+
+.table-select:focus, .table-input:focus {
+  border-color: #4e73df;
+}
+
+.sku-input-wrapper {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.btn-gen-sku-single {
+  background-color: #f1f5f9;
+  color: #4e73df;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 0 0.5rem;
+  font-size: 0.8rem;
+}
+
+.btn-gen-sku-single:hover {
+  background-color: #eaecf8;
+}
+
+.btn-delete-row {
+  background-color: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.btn-delete-row:hover {
+  background-color: #ef4444;
+  color: white;
+}
+
+.col-action-cell {
+  text-align: center;
+}
+
+.variants-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3rem;
+  color: #64748b;
+}
+
+/* Actions footer */
+.form-actions-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+  margin-top: 1rem;
+  border-top: 1.5px solid #e3e6f0;
+  padding-top: 1.5rem;
+}
+
+.btn-cancel {
+  background-color: #f1f5f9;
+  color: #475569;
+  padding: 0.7rem 1.5rem;
+  font-weight: 600;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+}
+
+.btn-cancel:hover {
+  background-color: #e2e8f0;
+}
+
+.btn-save {
+  background-color: #4e73df;
+  color: white;
+  padding: 0.7rem 2rem;
+  font-weight: 600;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  box-shadow: 0 4px 6px -1px rgba(78, 115, 223, 0.2);
+}
+
+.btn-save:hover:not(:disabled) {
+  background-color: #2e59d9;
+}
+
+.btn-save:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* Init spinner */
+.loading-init-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8rem 2rem;
+  color: #64748b;
+  gap: 1rem;
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border: 4px solid #f1f5f9;
+  border-top: 4px solid #4e73df;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+</style>
