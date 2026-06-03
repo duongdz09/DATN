@@ -7,6 +7,7 @@ import Checkout from '../views/Checkout.vue';
 import AdminDashboard from '../views/AdminDashboard.vue';
 import AdminProducts from '../views/AdminProducts.vue';
 import AdminProductForm from '../views/AdminProductForm.vue';
+import AdminAttributes from '../views/AdminAttributes.vue';
 
 const routes = [
   {
@@ -55,6 +56,11 @@ const routes = [
     name: 'AdminProductEdit',
     component: AdminProductForm,
     props: true,
+  },
+  {
+    path: '/admin/attributes',
+    name: 'AdminAttributes',
+    component: AdminAttributes,
   }
 ];
 

@@ -1,21 +1,54 @@
 <template>
   <AdminLayout>
     <div class="admin-products-page">
+      <!-- Page Header -->
       <div class="page-header">
         <div>
           <h1 class="page-title">Quản lý Sản phẩm</h1>
-          <p class="page-subtitle">Xem, thêm mới và cập nhật biến thể sản phẩm giày của bạn</p>
+          <p class="page-subtitle">Xem, thêm mới, quản lý giá bán, tồn kho và các biến thể giày của bạn</p>
         </div>
         <router-link to="/admin/products/new" class="btn-primary-admin">+ Thêm sản phẩm</router-link>
       </div>
 
-      <!-- Khung lọc và tìm kiếm -->
+      <!-- KPI Summary Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-content">
+            <span class="kpi-label">Sản phẩm chính</span>
+            <span class="kpi-value">{{ kpis.totalProducts }}</span>
+          </div>
+          <div class="kpi-icon bg-blue">👟</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-content">
+            <span class="kpi-label">Tổng lượng tồn kho</span>
+            <span class="kpi-value">{{ kpis.totalStock }}</span>
+          </div>
+          <div class="kpi-icon bg-green">📦</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-content">
+            <span class="kpi-label">Biến thể báo yếu</span>
+            <span class="kpi-value text-warning">{{ kpis.lowStockCount }}</span>
+          </div>
+          <div class="kpi-icon bg-orange">⚠️</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-content">
+            <span class="kpi-label">Đang tạm ẩn</span>
+            <span class="kpi-value text-muted">{{ kpis.hiddenProducts }}</span>
+          </div>
+          <div class="kpi-icon bg-gray">👁️‍🗨️</div>
+        </div>
+      </div>
+
+      <!-- Filters Panel -->
       <div class="filter-panel">
         <div class="search-box">
           <input 
             type="text" 
             v-model="filters.keyword" 
-            placeholder="Tìm kiếm theo tên sản phẩm..." 
+            placeholder="Tìm theo tên sản phẩm, mô tả..." 
             class="input-search"
             @keyup.enter="searchProducts"
           />
@@ -30,65 +63,166 @@
             <option :value="null">Tất cả danh mục</option>
             <option v-for="c in attributes.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
           </select>
+
+          <select v-model="filters.status" class="select-filter" @change="searchProducts">
+            <option :value="null">Tất cả trạng thái</option>
+            <option :value="1">Đang bán (Hiển thị)</option>
+            <option :value="0">Tạm ẩn (Đã ẩn)</option>
+          </select>
           
           <button @click="searchProducts" class="btn-search-trigger">Tìm kiếm</button>
         </div>
       </div>
 
-      <!-- Danh sách sản phẩm -->
+      <!-- Products Table list with Accordion expansion -->
       <div class="panel-table">
         <div v-if="loading" class="loading-state">
-          Đang tải danh sách...
+          <div class="spinner"></div>
+          <p>Đang tải danh sách sản phẩm...</p>
         </div>
         <div v-else-if="products.length === 0" class="empty-state">
-          Không tìm thấy sản phẩm nào.
+          Không tìm thấy sản phẩm nào khớp bộ lọc.
         </div>
         <div v-else class="table-wrapper">
           <table class="products-table">
             <thead>
               <tr>
+                <th class="col-exp"></th>
                 <th>ẢNH</th>
                 <th>TÊN SẢN PHẨM</th>
-                <th>THƯƠNG HIỆU</th>
-                <th>DANH MỤC</th>
+                <th>THƯƠNG HIỆU / DANH MỤC</th>
                 <th>ĐẾ / CHẤT LIỆU</th>
+                <th>KHOẢNG GIÁ (VND)</th>
+                <th>TỒN KHO</th>
                 <th>TRẠNG THÁI</th>
-                <th>THAO TÁC</th>
+                <th class="col-actions-head">THAO TÁC</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="product in products" :key="product.id">
-                <td class="col-image">
-                  <div class="img-placeholder">
-                    <svg viewBox="0 0 100 100" width="36" height="36">
-                      <path d="M15 65 L45 65 L75 55 L85 35 L75 25 L55 35 L40 50 Z" fill="#4e73df" stroke="#ffffff" stroke-width="1.5" />
-                    </svg>
-                  </div>
-                </td>
-                <td class="col-name">
-                  <span class="product-title-text">{{ product.tenSanPham }}</span>
-                </td>
-                <td>{{ product.tenThuongHieu }}</td>
-                <td>{{ product.tenDanhMuc }}</td>
-                <td class="col-specs">
-                  <span>{{ product.tenDeGiay }}</span><br>
-                  <span class="sub-spec">{{ product.tenChatLieu }}</span>
-                </td>
-                <td>
-                  <span :class="['badge-status', product.trangThai === 1 ? 'active' : 'inactive']">
-                    {{ product.trangThai === 1 ? 'Đang bán' : 'Tạm ẩn' }}
-                  </span>
-                </td>
-                <td class="col-actions">
-                  <button @click="editProduct(product.id)" class="action-btn edit">Sửa</button>
-                  <button @click="deleteProduct(product.id)" class="action-btn delete">Ẩn</button>
-                </td>
-              </tr>
+              <template v-for="product in products" :key="product.id">
+                <!-- Main Product Row -->
+                <tr :class="{ 'row-expanded': expandedProductIds.includes(product.id) }">
+                  <!-- Accordion Toggle Arrow -->
+                  <td class="col-exp">
+                    <button 
+                      type="button" 
+                      @click="toggleExpand(product.id)" 
+                      class="btn-toggle-row"
+                      :title="expandedProductIds.includes(product.id) ? 'Thu gọn' : 'Xem biến thể'"
+                    >
+                      {{ expandedProductIds.includes(product.id) ? '▼' : '▶' }}
+                    </button>
+                  </td>
+                  <td class="col-image">
+                    <div class="img-wrapper">
+                      <img 
+                        v-if="product.hinhAnhList && product.hinhAnhList.length > 0" 
+                        :src="product.hinhAnhList[0]" 
+                        alt="Thumbnail" 
+                        @error="handleImageError"
+                      />
+                      <div v-else class="img-placeholder">👟</div>
+                    </div>
+                  </td>
+                  <td class="col-name">
+                    <span class="product-title-text">{{ product.tenSanPham }}</span>
+                    <span class="product-sku-count" v-if="product.bienTheList">
+                      ({{ product.bienTheList.length }} biến thể)
+                    </span>
+                  </td>
+                  <td>
+                    <span class="badge-tag brand">{{ product.tenThuongHieu }}</span>
+                    <span class="badge-tag category">{{ product.tenDanhMuc }}</span>
+                  </td>
+                  <td class="col-specs">
+                    <span>{{ product.tenDeGiay }}</span><br>
+                    <span class="sub-spec">{{ product.tenChatLieu }}</span>
+                  </td>
+                  <td class="col-price-range">
+                    {{ getPriceRange(product) }}
+                  </td>
+                  <td>
+                    <span :class="['stock-count-badge', getStockStatusClass(product)]">
+                      {{ getSumStock(product) }} đôi
+                    </span>
+                  </td>
+                  <td>
+                    <span :class="['badge-status', product.trangThai === 1 ? 'active' : 'inactive']">
+                      {{ product.trangThai === 1 ? 'Đang bán' : 'Tạm ẩn' }}
+                    </span>
+                  </td>
+                  <td class="col-actions">
+                    <button @click="editProduct(product.id)" class="action-btn edit" title="Sửa thông tin">Sửa</button>
+                    <button 
+                      @click="toggleStatus(product)" 
+                      :class="['action-btn', product.trangThai === 1 ? 'delete' : 'restore']"
+                      :title="product.trangThai === 1 ? 'Ẩn sản phẩm' : 'Hiện sản phẩm'"
+                    >
+                      {{ product.trangThai === 1 ? 'Ẩn' : 'Hiện' }}
+                    </button>
+                  </td>
+                </tr>
+
+                <!-- Expanded Sub-row showing variants details table -->
+                <tr v-if="expandedProductIds.includes(product.id)">
+                  <td colspan="9" class="expanded-detail-cell">
+                    <div class="variants-nested-card">
+                      <div class="nested-header">
+                        <h4>Danh sách biến thể chi tiết của: <strong>{{ product.tenSanPham }}</strong></h4>
+                      </div>
+                      
+                      <table class="nested-variants-table" v-if="product.bienTheList && product.bienTheList.length > 0">
+                        <thead>
+                          <tr>
+                            <th>MÃ SKU</th>
+                            <th>MÀU SẮC</th>
+                            <th>KÍCH CỠ (SIZE)</th>
+                            <th>GIÁ NIÊM YẾT</th>
+                            <th>GIÁ BÁN</th>
+                            <th>TỒN KHO THỰC TẾ</th>
+                            <th>NGƯỠNG BÁO YẾU</th>
+                            <th>TRẠNG THÁI TỒN</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr v-for="v in product.bienTheList" :key="v.id">
+                            <td class="nested-sku">{{ v.maSku }}</td>
+                            <td>
+                              <div class="nested-color">
+                                <span class="color-dot" :style="{ backgroundColor: v.maHexMauSac }"></span>
+                                {{ v.tenMauSac }}
+                              </div>
+                            </td>
+                            <td><strong>Size {{ v.giaTriKichCo }}</strong></td>
+                            <td class="strike-price">{{ formatPrice(v.giaNiemYet) }}</td>
+                            <td class="sell-price">{{ formatPrice(v.giaBan) }}</td>
+                            <td><strong>{{ v.soLuongTon }} đôi</strong></td>
+                            <td>{{ v.mucTonKhoToiThieu }} đôi</td>
+                            <td>
+                              <span 
+                                :class="[
+                                  'nested-stock-badge', 
+                                  v.soLuongTon === 0 ? 'out' : (v.soLuongTon <= v.mucTonKhoToiThieu ? 'warn' : 'ok')
+                                ]"
+                              >
+                                {{ v.soLuongTon === 0 ? 'Hết hàng' : (v.soLuongTon <= v.mucTonKhoToiThieu ? 'Sắp hết' : 'Sẵn sàng') }}
+                              </span>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                      <div class="nested-empty" v-else>
+                        Sản phẩm này hiện chưa có biến thể chi tiết nào được cấu hình.
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              </template>
             </tbody>
           </table>
         </div>
 
-        <!-- Phân trang -->
+        <!-- Pagination -->
         <div class="pagination-bar" v-if="totalPages > 1">
           <button 
             :disabled="currentPage === 0" 
@@ -112,7 +246,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import AdminLayout from '../components/AdminLayout.vue';
 import api from '../utils/api';
@@ -123,10 +257,13 @@ const loading = ref(true);
 const totalPages = ref(0);
 const currentPage = ref(0);
 
+const expandedProductIds = ref([]);
+
 const filters = ref({
   keyword: '',
   brandId: null,
-  categoryId: null
+  categoryId: null,
+  status: null
 });
 
 const attributes = ref({
@@ -134,10 +271,27 @@ const attributes = ref({
   categories: []
 });
 
+const kpis = ref({
+  totalProducts: 0,
+  totalStock: 0,
+  lowStockCount: 0,
+  hiddenProducts: 0
+});
+
 onMounted(() => {
   fetchAttributes();
   fetchProducts();
 });
+
+// Accordion toggle
+function toggleExpand(id) {
+  const index = expandedProductIds.value.indexOf(id);
+  if (index > -1) {
+    expandedProductIds.value.splice(index, 1);
+  } else {
+    expandedProductIds.value.push(id);
+  }
+}
 
 async function fetchAttributes() {
   try {
@@ -152,17 +306,20 @@ async function fetchAttributes() {
 async function fetchProducts() {
   loading.value = true;
   try {
-    const response = await api.get('/admin/products', {
-      params: {
-        keyword: filters.value.keyword || undefined,
-        brandId: filters.value.brandId || undefined,
-        categoryId: filters.value.categoryId || undefined,
-        page: currentPage.value,
-        size: 10
-      }
-    });
+    const params = {
+      page: currentPage.value,
+      size: 10
+    };
+    if (filters.value.keyword) params.keyword = filters.value.keyword;
+    if (filters.value.brandId) params.brandId = filters.value.brandId;
+    if (filters.value.categoryId) params.categoryId = filters.value.categoryId;
+    if (filters.value.status !== null) params.status = filters.value.status;
+
+    const response = await api.get('/admin/products', { params });
     products.value = response.data.content;
     totalPages.value = response.data.totalPages;
+    
+    calculateKpis();
   } catch (error) {
     console.error('Lỗi tải sản phẩm:', error);
   } finally {
@@ -170,13 +327,39 @@ async function fetchProducts() {
   }
 }
 
+// Calculate KPIs on current list dynamically for visual tracking
+function calculateKpis() {
+  let stock = 0;
+  let low = 0;
+  let hidden = 0;
+
+  products.value.forEach(p => {
+    if (p.trangThai === 0) hidden++;
+    if (p.bienTheList) {
+      p.bienTheList.forEach(v => {
+        stock += (v.soLuongTon || 0);
+        if ((v.soLuongTon || 0) <= (v.mucTonKhoToiThieu || 5)) {
+          low++;
+        }
+      });
+    }
+  });
+
+  kpis.value.totalProducts = products.value.length;
+  kpis.value.totalStock = stock;
+  kpis.value.lowStockCount = low;
+  kpis.value.hiddenProducts = hidden;
+}
+
 function searchProducts() {
   currentPage.value = 0;
+  expandedProductIds.value = [];
   fetchProducts();
 }
 
 function changePage(page) {
   currentPage.value = page;
+  expandedProductIds.value = [];
   fetchProducts();
 }
 
@@ -184,16 +367,86 @@ function editProduct(id) {
   router.push(`/admin/products/${id}/edit`);
 }
 
-async function deleteProduct(id) {
-  if (confirm('Bạn có chắc chắn muốn ẩn sản phẩm này không?')) {
+// Enable/Disable Status toggle helper
+async function toggleStatus(product) {
+  const isCurrentlyActive = product.trangThai === 1;
+  const actionName = isCurrentlyActive ? 'ẩn' : 'kích hoạt lại';
+  
+  if (confirm(`Bạn có chắc chắn muốn ${actionName} sản phẩm này không?`)) {
     try {
-      await api.delete(`/admin/products/${id}`);
-      alert('Đã ẩn sản phẩm thành công!');
+      if (isCurrentlyActive) {
+        // Soft delete (hide)
+        await api.delete(`/admin/products/${product.id}`);
+      } else {
+        // Restore (set status=1)
+        const updatedRequest = {
+          tenSanPham: product.tenSanPham,
+          idThuongHieu: product.idThuongHieu,
+          idDanhMuc: product.idDanhMuc,
+          idDeGiay: product.idDeGiay,
+          idChatLieu: product.idChatLieu,
+          idCoGiay: product.idCoGiay,
+          moTaChiTiet: product.moTaChiTiet,
+          khoiLuongGram: product.khoiLuongGram,
+          tieuDeSeo: product.tieuDeSeo,
+          moTaSeo: product.moTaSeo,
+          trangThai: 1, // Set active
+          hinhAnhList: product.hinhAnhList,
+          bienTheList: (product.bienTheList || []).map(v => ({
+            id: v.id,
+            maSku: v.maSku,
+            idKichCo: v.idKichCo,
+            idMauSac: v.idMauSac,
+            giaBan: v.giaBan,
+            giaNiemYet: v.giaNiemYet,
+            soLuongTon: v.soLuongTon,
+            mucTonKhoToiThieu: v.mucTonKhoToiThieu
+          }))
+        };
+        await api.put(`/admin/products/${product.id}`, updatedRequest);
+      }
+      alert(`Đã ${actionName} sản phẩm thành công!`);
       fetchProducts();
     } catch (error) {
-      alert('Không thể xóa sản phẩm. Vui lòng thử lại.');
+      alert('Thao tác trạng thái thất bại. Vui lòng thử lại.');
+      console.error(error);
     }
   }
+}
+
+// Helpers for presentation
+function formatPrice(val) {
+  if (val === null || val === undefined) return '0đ';
+  return 'đ' + new Intl.NumberFormat('vi-VN').format(val);
+}
+
+function getSumStock(product) {
+  if (!product.bienTheList) return 0;
+  return product.bienTheList.reduce((sum, v) => sum + (v.soLuongTon || 0), 0);
+}
+
+function getPriceRange(product) {
+  if (!product.bienTheList || product.bienTheList.length === 0) return 'Chưa có giá';
+  const prices = product.bienTheList.map(v => v.giaBan).filter(p => p !== null);
+  if (prices.length === 0) return 'Chưa có giá';
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  if (min === max) return formatPrice(min);
+  return `${formatPrice(min)} - ${formatPrice(max)}`;
+}
+
+function getStockStatusClass(product) {
+  const sum = getSumStock(product);
+  if (sum === 0) return 'stock-out';
+  
+  // check if any variant is low stock
+  const hasLow = product.bienTheList && product.bienTheList.some(v => v.soLuongTon <= v.mucTonKhoToiThieu);
+  if (hasLow) return 'stock-warn';
+  return 'stock-ok';
+}
+
+function handleImageError(e) {
+  e.target.src = 'https://placehold.co/48?text=Giay';
 }
 </script>
 
@@ -228,15 +481,85 @@ async function deleteProduct(id) {
   font-weight: 600;
   border-radius: 8px;
   font-size: 0.9rem;
-  transition: all 0.2s ease;
 }
 
 .btn-primary-admin:hover {
   background-color: #2e59d9;
-  box-shadow: 0 4px 12px rgba(78, 115, 223, 0.2);
 }
 
-/* Filter panel */
+/* KPIs Top Row */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.5rem;
+}
+
+@media (max-width: 1024px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kpi-card {
+  background-color: #ffffff;
+  border: 1px solid #e3e6f0;
+  border-radius: 12px;
+  padding: 1.2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+}
+
+.kpi-content {
+  display: flex;
+  flex-direction: column;
+}
+
+.kpi-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  margin-bottom: 0.3rem;
+}
+
+.kpi-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.kpi-value.text-warning {
+  color: #f59e0b;
+}
+
+.kpi-value.text-muted {
+  color: #94a3b8;
+}
+
+.kpi-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+}
+
+.kpi-icon.bg-blue { background-color: #eff6ff; }
+.kpi-icon.bg-green { background-color: #ecfdf5; }
+.kpi-icon.bg-orange { background-color: #fff7ed; }
+.kpi-icon.bg-gray { background-color: #f1f5f9; }
+
+/* Filters panel */
 .filter-panel {
   background-color: white;
   border: 1px solid #e3e6f0;
@@ -251,7 +574,7 @@ async function deleteProduct(id) {
 
 .search-box {
   flex-grow: 1;
-  max-width: 400px;
+  max-width: 350px;
 }
 
 .input-search {
@@ -271,6 +594,7 @@ async function deleteProduct(id) {
   display: flex;
   gap: 0.8rem;
   align-items: center;
+  flex-wrap: wrap;
 }
 
 .select-filter {
@@ -311,6 +635,20 @@ async function deleteProduct(id) {
   font-weight: 500;
 }
 
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid #f1f5f9;
+  border-top-color: #4e73df;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin: 0 auto 1rem;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
 .table-wrapper {
   overflow-x: auto;
 }
@@ -323,7 +661,8 @@ async function deleteProduct(id) {
 .products-table th, .products-table td {
   padding: 1rem 1.2rem;
   text-align: left;
-  border-bottom: 1px solid #e3e6f0;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
 }
 
 .products-table th {
@@ -335,34 +674,121 @@ async function deleteProduct(id) {
   letter-spacing: 0.5px;
 }
 
-.col-image {
-  width: 80px;
+/* Rows expand styling */
+.btn-toggle-row {
+  background: transparent;
+  color: #94a3b8;
+  font-size: 0.8rem;
+  padding: 0.4rem;
+  border-radius: 4px;
 }
 
-.img-placeholder {
+.btn-toggle-row:hover {
+  background-color: #f1f5f9;
+  color: #4e73df;
+}
+
+.row-expanded td {
+  background-color: #f8fafc;
+}
+
+.col-exp {
+  width: 40px;
+  text-align: center;
+  padding-right: 0 !important;
+}
+
+.col-image {
+  width: 70px;
+}
+
+.img-wrapper {
   width: 48px;
   height: 48px;
-  background-color: #f1f5f9;
+  background-color: #f8fafc;
   border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+}
+
+.img-wrapper img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.img-placeholder {
+  font-size: 1.5rem;
 }
 
 .product-title-text {
   font-weight: 600;
   color: #1e293b;
   font-size: 0.95rem;
+  display: block;
+}
+
+.product-sku-count {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.badge-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  margin-right: 0.3rem;
+  display: inline-block;
+}
+
+.badge-tag.brand {
+  background-color: #eff6ff;
+  color: #2563eb;
+}
+
+.badge-tag.category {
+  background-color: #f5f3ff;
+  color: #7c3aed;
 }
 
 .col-specs {
   font-size: 0.85rem;
-  font-weight: 500;
 }
 
 .sub-spec {
   color: #64748b;
   font-size: 0.8rem;
+}
+
+.col-price-range {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.stock-count-badge {
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.25rem 0.6rem;
+  border-radius: 6px;
+}
+
+.stock-count-badge.stock-ok {
+  background-color: #ecfdf5;
+  color: #065f46;
+}
+
+.stock-count-badge.stock-warn {
+  background-color: #fff7ed;
+  color: #c2410c;
+}
+
+.stock-count-badge.stock-out {
+  background-color: #fef2f2;
+  color: #991b1b;
 }
 
 .badge-status {
@@ -378,13 +804,20 @@ async function deleteProduct(id) {
 }
 
 .badge-status.inactive {
-  background-color: rgba(239, 68, 68, 0.12);
-  color: #ef4444;
+  background-color: rgba(148, 163, 184, 0.15);
+  color: #64748b;
+}
+
+.col-actions-head {
+  text-align: right;
+  padding-right: 2rem !important;
 }
 
 .col-actions {
   display: flex;
   gap: 0.5rem;
+  justify-content: flex-end;
+  padding-right: 2rem !important;
 }
 
 .action-btn {
@@ -414,6 +847,120 @@ async function deleteProduct(id) {
   color: white;
 }
 
+.action-btn.restore {
+  background-color: rgba(16, 185, 129, 0.1);
+  color: #10b981;
+}
+
+.action-btn.restore:hover {
+  background-color: #10b981;
+  color: white;
+}
+
+/* Expanded Detail Row card styling */
+.expanded-detail-cell {
+  padding: 1.5rem 2rem !important;
+  background-color: #f8fafc;
+  border-bottom: 1.5px solid #e2e8f0 !important;
+}
+
+.variants-nested-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02);
+  overflow: hidden;
+}
+
+.nested-header {
+  padding: 0.8rem 1.2rem;
+  border-bottom: 1px solid #e2e8f0;
+  background-color: #f1f5f9;
+}
+
+.nested-header h4 {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #475569;
+}
+
+.nested-variants-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.nested-variants-table th, .nested-variants-table td {
+  padding: 0.8rem 1.2rem;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.nested-variants-table th {
+  background-color: #ffffff;
+  color: #64748b;
+  font-weight: 600;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+.nested-sku {
+  font-family: monospace;
+  font-weight: 600;
+  color: #334155;
+}
+
+.nested-color {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.color-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid #cbd5e1;
+  display: inline-block;
+}
+
+.strike-price {
+  color: #94a3b8;
+  text-decoration: line-through;
+}
+
+.sell-price {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.nested-stock-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+}
+
+.nested-stock-badge.ok {
+  background-color: #d1fae5;
+  color: #065f46;
+}
+
+.nested-stock-badge.warn {
+  background-color: #fff7ed;
+  color: #c2410c;
+}
+
+.nested-stock-badge.out {
+  background-color: #fef2f2;
+  color: #991b1b;
+}
+
+.nested-empty {
+  padding: 1.5rem;
+  text-align: center;
+  color: #64748b;
+}
+
 /* Pagination */
 .pagination-bar {
   display: flex;
@@ -421,7 +968,7 @@ async function deleteProduct(id) {
   align-items: center;
   gap: 1.5rem;
   padding: 1rem;
-  border-top: 1px solid #e3e6f0;
+  border-top: 1px solid #f1f5f9;
 }
 
 .pag-btn {

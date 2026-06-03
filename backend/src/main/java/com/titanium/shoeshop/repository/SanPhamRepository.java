@@ -18,9 +18,11 @@ public interface SanPhamRepository extends JpaRepository<SanPham, Long> {
     @Query("SELECT s FROM SanPham s WHERE " +
            "(:keyword IS NULL OR LOWER(s.tenSanPham) LIKE LOWER(CONCAT('%', :keyword, '%')) OR LOWER(s.moTaChiTiet) LIKE LOWER(CONCAT('%', :keyword, '%'))) AND " +
            "(:brandId IS NULL OR s.thuongHieu.id = :brandId) AND " +
-           "(:categoryId IS NULL OR s.danhMuc.id = :categoryId)")
+           "(:categoryId IS NULL OR s.danhMuc.id = :categoryId) AND " +
+           "(:status IS NULL OR s.trangThai = :status)")
     Page<SanPham> searchProducts(@Param("keyword") String keyword, 
                                  @Param("brandId") Long brandId, 
                                  @Param("categoryId") Long categoryId, 
+                                 @Param("status") Byte status,
                                  Pageable pageable);
 }

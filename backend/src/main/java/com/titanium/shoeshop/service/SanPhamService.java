@@ -31,8 +31,8 @@ public class SanPhamService {
     private final KichCoRepository kichCoRepository;
     private final MauSacRepository mauSacRepository;
 
-    public Page<SanPhamResponse> getProducts(String keyword, Long brandId, Long categoryId, Pageable pageable) {
-        Page<SanPham> productsPage = sanPhamRepository.searchProducts(keyword, brandId, categoryId, pageable);
+    public Page<SanPhamResponse> getProducts(String keyword, Long brandId, Long categoryId, Byte status, Pageable pageable) {
+        Page<SanPham> productsPage = sanPhamRepository.searchProducts(keyword, brandId, categoryId, status, pageable);
         return productsPage.map(this::mapToResponseSimple);
     }
 
@@ -244,6 +244,23 @@ public class SanPhamService {
         List<HinhAnhSanPham> images = hinhAnhSanPhamRepository.findBySanPhamId(sp.getId());
         List<String> imgUrls = images.stream().map(HinhAnhSanPham::getDuongDanAnh).collect(Collectors.toList());
 
+        List<SanPhamChiTiet> variants = sanPhamChiTietRepository.findBySanPhamId(sp.getId());
+        List<SanPhamChiTietResponse> variantResponses = variants.stream().map(v -> 
+            SanPhamChiTietResponse.builder()
+                    .id(v.getId())
+                    .maSku(v.getMaSku())
+                    .idKichCo(v.getKichCo().getId())
+                    .giaTriKichCo(v.getKichCo().getGiaTri())
+                    .idMauSac(v.getMauSac().getId())
+                    .tenMauSac(v.getMauSac().getTenMau())
+                    .maHexMauSac(v.getMauSac().getMaHex())
+                    .giaBan(v.getGiaBan())
+                    .giaNiemYet(v.getGiaNiemYet())
+                    .soLuongTon(v.getSoLuongTon())
+                    .mucTonKhoToiThieu(v.getMucTonKhoToiThieu())
+                    .build()
+        ).collect(Collectors.toList());
+
         return SanPhamResponse.builder()
                 .id(sp.getId())
                 .tenSanPham(sp.getTenSanPham())
@@ -256,6 +273,7 @@ public class SanPhamService {
                 .khoiLuongGram(sp.getKhoiLuongGram())
                 .trangThai(sp.getTrangThai())
                 .hinhAnhList(imgUrls)
+                .bienTheList(variantResponses)
                 .build();
     }
 

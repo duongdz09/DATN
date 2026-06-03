@@ -37,15 +37,167 @@ api.interceptors.response.use(
       const url = config.url;
       const method = config.method.toUpperCase();
       
-      // 1. Endpoint lấy danh sách thuộc tính cho combobox
+      // 1. Endpoint thuộc tính (Attributes CRUD & dropdown list)
       if (url.includes('/admin/attributes')) {
-        return {
-          data: getMockAttributes(),
-          status: 200,
-          statusText: 'OK',
-          headers: {},
-          config
-        };
+        const attrTypeMatch = url.match(/\/admin\/attributes\/(brands|categories|soles|materials|collars|sizes|colors)(?:\/(\d+))?/);
+        
+        if (attrTypeMatch) {
+          const type = attrTypeMatch[1];
+          const id = attrTypeMatch[2] ? parseInt(attrTypeMatch[2]) : null;
+          
+          if (method === 'GET') {
+            const db = initializeMockAttributes();
+            if (id) {
+              const item = db[type].find(x => x.id === id);
+              if (item) {
+                return {
+                  data: item,
+                  status: 200,
+                  statusText: 'OK',
+                  headers: {},
+                  config
+                };
+              } else {
+                return Promise.reject({
+                  response: {
+                    status: 404,
+                    data: { message: `Không tìm thấy ${type} với ID: ${id}` }
+                  }
+                });
+              }
+            } else {
+              return {
+                data: db[type],
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config
+              };
+            }
+          }
+          
+          if (method === 'POST') {
+            const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+            const db = initializeMockAttributes();
+            const maxId = db[type].reduce((max, x) => x.id > max ? x.id : max, 0);
+            const newId = maxId + 1;
+            
+            const newItem = { id: newId, ...payload };
+            if (type === 'categories') {
+              if (!newItem.duongDanTinh) {
+                newItem.duongDanTinh = newItem.tenDanhMuc.toLowerCase().replace(/[^a-z0-9]/g, '-');
+              }
+            }
+            
+            db[type].push(newItem);
+            localStorage.setItem('mock_attributes_db', JSON.stringify(db));
+            return {
+              data: newItem,
+              status: 201,
+              statusText: 'Created',
+              headers: {},
+              config
+            };
+          }
+          
+          if (method === 'PUT') {
+            if (!id) {
+              return Promise.reject({
+                response: {
+                  status: 400,
+                  data: { message: 'Thiếu ID thuộc tính cần cập nhật' }
+                }
+              });
+            }
+            const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+            const db = initializeMockAttributes();
+            const index = db[type].findIndex(x => x.id === id);
+            if (index !== -1) {
+              db[type][index] = { ...db[type][index], ...payload };
+              db[type][index].id = id;
+              localStorage.setItem('mock_attributes_db', JSON.stringify(db));
+              return {
+                data: db[type][index],
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config
+              };
+            } else {
+              return Promise.reject({
+                response: {
+                  status: 404,
+                  data: { message: `Không tìm thấy ${type} với ID: ${id}` }
+                }
+              });
+            }
+          }
+          
+          if (method === 'DELETE') {
+            if (!id) {
+              return Promise.reject({
+                response: {
+                  status: 400,
+                  data: { message: 'Thiếu ID thuộc tính cần xóa' }
+                }
+              });
+            }
+            const products = initializeMockProducts();
+            let inUse = false;
+            if (type === 'brands') {
+              inUse = products.some(p => p.idThuongHieu === id && p.trangThai !== 0);
+            } else if (type === 'categories') {
+              inUse = products.some(p => p.idDanhMuc === id && p.trangThai !== 0);
+            } else if (type === 'soles') {
+              inUse = products.some(p => p.idDeGiay === id && p.trangThai !== 0);
+            } else if (type === 'materials') {
+              inUse = products.some(p => p.idChatLieu === id && p.trangThai !== 0);
+            } else if (type === 'collars') {
+              inUse = products.some(p => p.idCoGiay === id && p.trangThai !== 0);
+            } else if (type === 'sizes') {
+              inUse = products.some(p => (p.bienTheList || []).some(v => v.idKichCo === id) && p.trangThai !== 0);
+            } else if (type === 'colors') {
+              inUse = products.some(p => (p.bienTheList || []).some(v => v.idMauSac === id) && p.trangThai !== 0);
+            }
+            
+            if (inUse) {
+              return Promise.reject({
+                response: {
+                  status: 400,
+                  data: { message: 'Không thể xóa thuộc tính này! Thuộc tính đang được sử dụng hoặc liên kết với một số sản phẩm tồn tại trong cửa hàng.' }
+                }
+              });
+            }
+            
+            const db = initializeMockAttributes();
+            const index = db[type].findIndex(x => x.id === id);
+            if (index !== -1) {
+              db[type].splice(index, 1);
+              localStorage.setItem('mock_attributes_db', JSON.stringify(db));
+              return {
+                status: 204,
+                statusText: 'No Content',
+                headers: {},
+                config
+              };
+            } else {
+              return Promise.reject({
+                response: {
+                  status: 404,
+                  data: { message: `Không tìm thấy ${type} với ID: ${id}` }
+                }
+              });
+            }
+          }
+        } else {
+          return {
+            data: getMockAttributes(),
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+            config
+          };
+        }
       }
       
       // 2. Endpoint sản phẩm
@@ -78,10 +230,11 @@ api.interceptors.response.use(
           const keyword = config.params?.keyword || '';
           const brandId = config.params?.brandId || null;
           const categoryId = config.params?.categoryId || null;
+          const status = config.params?.status !== undefined ? config.params.status : null;
           const page = config.params?.page || 0;
           const size = config.params?.size || 10;
           
-          const result = getMockProductsList(keyword, brandId, categoryId, page, size);
+          const result = getMockProductsList(keyword, brandId, categoryId, status, page, size);
           return {
             data: result,
             status: 200,
@@ -151,52 +304,70 @@ api.interceptors.response.use(
 
 // --- CƠ SỞ DỮ LIỆU GIẢ LẬP LƯU TRÊN LOCALSTORAGE ---
 
+const defaultAttributes = {
+  brands: [
+    { id: 1, tenThuongHieu: 'Nike', xuatXu: 'Mỹ', moTa: 'Thương hiệu thể thao hàng đầu' },
+    { id: 2, tenThuongHieu: 'Adidas', xuatXu: 'Đức', moTa: 'Không gì là không thể' },
+    { id: 3, tenThuongHieu: 'Puma', xuatXu: 'Đức', moTa: 'Nhanh như báo' },
+    { id: 4, tenThuongHieu: "Biti's Hunter", xuatXu: 'Việt Nam', moTa: 'Nâng niu bàn chân Việt' }
+  ],
+  categories: [
+    { id: 1, tenDanhMuc: 'Giày Chạy Bộ', duongDanTinh: 'giay-chay-bo' },
+    { id: 2, tenDanhMuc: 'Giày Bóng Rổ', duongDanTinh: 'giay-bong-ro' },
+    { id: 3, tenDanhMuc: 'Giày Sneaker', duongDanTinh: 'giay-sneaker' },
+    { id: 4, tenDanhMuc: 'Giày Lười', duongDanTinh: 'giay-luoi' }
+  ],
+  soles: [
+    { id: 1, tenDeGiay: 'Đế Cao Su' },
+    { id: 2, tenDeGiay: 'Đế Phylon' },
+    { id: 3, tenDeGiay: 'Đế Carbon' },
+    { id: 4, tenDeGiay: 'Đế TPU' }
+  ],
+  materials: [
+    { id: 1, tenChatLieu: 'Da Thật' },
+    { id: 2, tenChatLieu: 'Vải Lưới (Mesh)' },
+    { id: 3, tenChatLieu: 'Da Lộn (Suede)' },
+    { id: 4, tenChatLieu: 'Canvas' }
+  ],
+  collars: [
+    { id: 1, tenCoGiay: 'Cổ Thấp (Low-top)' },
+    { id: 2, tenCoGiay: 'Cổ Trung (Mid-top)' },
+    { id: 3, tenCoGiay: 'Cổ Cao (High-top)' }
+  ],
+  sizes: [
+    { id: 1, giaTri: 38 },
+    { id: 2, giaTri: 39 },
+    { id: 3, giaTri: 40 },
+    { id: 4, giaTri: 41 },
+    { id: 5, giaTri: 42 },
+    { id: 6, giaTri: 43 }
+  ],
+  colors: [
+    { id: 1, tenMau: 'Trắng', maHex: '#FFFFFF' },
+    { id: 2, tenMau: 'Đen', maHex: '#000000' },
+    { id: 3, tenMau: 'Đỏ', maHex: '#FF0000' },
+    { id: 4, tenMau: 'Xanh Dương', maHex: '#0000FF' },
+    { id: 5, tenMau: 'Xám', maHex: '#808080' }
+  ]
+};
+
+function initializeMockAttributes() {
+  const existing = localStorage.getItem('mock_attributes_db');
+  if (existing) return JSON.parse(existing);
+  localStorage.setItem('mock_attributes_db', JSON.stringify(defaultAttributes));
+  return defaultAttributes;
+}
+
 function getMockAttributes() {
+  const db = initializeMockAttributes();
   return {
-    brands: [
-      { id: 1, name: 'Nike' },
-      { id: 2, name: 'Adidas' },
-      { id: 3, name: 'Puma' },
-      { id: 4, name: "Biti's Hunter" }
-    ],
-    categories: [
-      { id: 1, name: 'Giày Chạy Bộ' },
-      { id: 2, name: 'Giày Bóng Rổ' },
-      { id: 3, name: 'Giày Sneaker' },
-      { id: 4, name: 'Giày Lười' }
-    ],
-    soles: [
-      { id: 1, name: 'Đế Cao Su' },
-      { id: 2, name: 'Đế Phylon' },
-      { id: 3, name: 'Đế Carbon' },
-      { id: 4, name: 'Đế TPU' }
-    ],
-    materials: [
-      { id: 1, name: 'Da Thật' },
-      { id: 2, name: 'Vải Lưới (Mesh)' },
-      { id: 3, name: 'Da Lộn (Suede)' },
-      { id: 4, name: 'Canvas' }
-    ],
-    collars: [
-      { id: 1, name: 'Cổ Thấp (Low-top)' },
-      { id: 2, name: 'Cổ Trung (Mid-top)' },
-      { id: 3, name: 'Cổ Cao (High-top)' }
-    ],
-    sizes: [
-      { id: 1, value: 38 },
-      { id: 2, value: 39 },
-      { id: 3, value: 40 },
-      { id: 4, value: 41 },
-      { id: 5, value: 42 },
-      { id: 6, value: 43 }
-    ],
-    colors: [
-      { id: 1, name: 'Trắng', hex: '#FFFFFF' },
-      { id: 2, name: 'Đen', hex: '#000000' },
-      { id: 3, name: 'Đỏ', hex: '#FF0000' },
-      { id: 4, name: 'Xanh Dương', hex: '#0000FF' },
-      { id: 5, name: 'Xám', hex: '#808080' }
-    ]
+    brands: db.brands.map(b => ({ id: b.id, name: b.tenThuongHieu })),
+    categories: db.categories.map(c => ({ id: c.id, name: c.tenDanhMuc })),
+    soles: db.soles.map(s => ({ id: s.id, name: s.tenDeGiay })),
+    materials: db.materials.map(m => ({ id: m.id, name: m.tenChatLieu })),
+    collars: db.collars.map(c => ({ id: c.id, name: c.tenCoGiay })),
+    sizes: db.sizes.map(s => ({ id: s.id, value: s.giaTri })),
+    colors: db.colors.map(c => ({ id: c.id, name: c.tenMau, hex: c.maHex }))
   };
 }
 
@@ -300,11 +471,13 @@ function initializeMockProducts() {
   return initial;
 }
 
-function getMockProductsList(keyword, brandId, categoryId, page, size) {
+function getMockProductsList(keyword, brandId, categoryId, status, page, size) {
   let list = initializeMockProducts();
   
-  // Lọc sản phẩm đang hoạt động
-  list = list.filter(p => p.trangThai === 1);
+  // Lọc theo trạng thái nếu có
+  if (status !== null && status !== undefined) {
+    list = list.filter(p => p.trangThai === parseInt(status));
+  }
   
   // Lọc theo từ khóa tìm kiếm
   if (keyword) {

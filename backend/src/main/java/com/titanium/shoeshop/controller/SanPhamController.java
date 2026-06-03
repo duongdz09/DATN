@@ -24,11 +24,12 @@ public class SanPhamController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long brandId,
             @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) Byte status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         
         Pageable pageable = PageRequest.of(page, size);
-        Page<SanPhamResponse> products = sanPhamService.getProducts(keyword, brandId, categoryId, pageable);
+        Page<SanPhamResponse> products = sanPhamService.getProducts(keyword, brandId, categoryId, status, pageable);
         return ResponseEntity.ok(products);
     }
 
