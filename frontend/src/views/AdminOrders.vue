@@ -1,0 +1,1148 @@
+<template>
+  <AdminLayout>
+    <div class="admin-orders-page">
+      <!-- Page Header -->
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Quản lý Đơn Hàng</h1>
+          <p class="page-subtitle">Quản lý và cập nhật tiến độ giao nhận các đơn đặt hàng trực tuyến của hệ thống.</p>
+        </div>
+      </div>
+
+      <!-- Stats Grid -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-info">
+            <span class="stat-label">Tổng đơn hàng</span>
+            <span class="stat-value">{{ stats.total }}</span>
+          </div>
+          <div class="stat-icon-wrapper blue">📦</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-info">
+            <span class="stat-label">Chờ xác nhận</span>
+            <span class="stat-value text-indigo">{{ stats.pending }}</span>
+          </div>
+          <div class="stat-icon-wrapper indigo">⏳</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-info">
+            <span class="stat-label">Đang giao hàng</span>
+            <span class="stat-value text-warning">{{ stats.shipping }}</span>
+          </div>
+          <div class="stat-icon-wrapper yellow">🚚</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-info">
+            <span class="stat-label">Đã hoàn thành</span>
+            <span class="stat-value text-success">{{ stats.completed }}</span>
+          </div>
+          <div class="stat-icon-wrapper green">✅</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-info">
+            <span class="stat-label">Đã hủy đơn</span>
+            <span class="stat-value text-danger">{{ stats.cancelled }}</span>
+          </div>
+          <div class="stat-icon-wrapper red">❌</div>
+        </div>
+      </div>
+
+      <!-- Filter & Search Bar -->
+      <div class="filter-card">
+        <div class="search-box">
+          <span class="search-icon-inline">🔍</span>
+          <input 
+            type="text" 
+            v-model="filters.keyword" 
+            @input="handleSearch" 
+            placeholder="Tìm đơn hàng theo mã, tên khách hàng, SĐT..." 
+            class="filter-input-search"
+          />
+        </div>
+        
+        <div class="filter-actions">
+          <div class="filter-group">
+            <label class="filter-label">Trạng thái:</label>
+            <select v-model="filters.status" @change="fetchOrders" class="filter-select">
+              <option :value="null">Tất cả đơn hàng</option>
+              <option value="0">Chờ xác nhận</option>
+              <option value="1">Chờ giao hàng</option>
+              <option value="2">Đang giao hàng</option>
+              <option value="3">Đã hoàn thành</option>
+              <option value="4">Đã hủy đơn</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Listing Panel -->
+      <div class="orders-panel">
+        <div v-if="loading" class="loading-state">
+          <div class="spinner"></div>
+          <p>Đang tải danh sách đơn hàng...</p>
+        </div>
+        
+        <div v-else class="table-wrapper">
+          <table class="orders-table">
+            <thead>
+              <tr>
+                <th class="col-code">MÃ ĐƠN</th>
+                <th>KHÁCH HÀNG</th>
+                <th>SỐ ĐIỆN THOẠI</th>
+                <th>TỔNG TIỀN</th>
+                <th>NGÀY TẠO</th>
+                <th>TRẠNG THÁI</th>
+                <th class="col-actions">THAO TÁC</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="o in orders" :key="o.id">
+                <td class="col-code-val">#{{ o.orderCode }}</td>
+                <td>
+                  <div class="customer-info-cell">
+                    <div class="cust-name font-bold text-dark">{{ o.customerName }}</div>
+                    <div class="cust-username text-muted">@{{ o.customerUsername || 'Khách lẻ' }}</div>
+                  </div>
+                </td>
+                <td>{{ o.customerPhone || 'Không có' }}</td>
+                <td class="font-bold text-indigo">{{ formatPrice(o.totalAmount) }}</td>
+                <td class="text-muted">{{ formatDateTime(o.createdDate) }}</td>
+                <td>
+                  <span :class="['status-badge-inline', getStatusClass(o.status)]">
+                    {{ getStatusText(o.status) }}
+                  </span>
+                </td>
+                <td class="col-actions-cell">
+                  <button @click="openDetailModal(o)" class="btn-action edit">Chi tiết</button>
+                </td>
+              </tr>
+              <tr v-if="orders.length === 0">
+                <td colspan="7" class="empty-row">Không tìm thấy đơn hàng nào khớp với điều kiện.</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <!-- Pagination -->
+          <div class="pagination" v-if="totalPages > 1">
+            <button 
+              :disabled="pageIndex === 0" 
+              @click="goToPage(pageIndex - 1)" 
+              class="pagination-btn"
+            >
+              &laquo; Trước
+            </button>
+            <span class="pagination-info">Trang {{ pageIndex + 1 }} / {{ totalPages }}</span>
+            <button 
+              :disabled="pageIndex === totalPages - 1" 
+              @click="goToPage(pageIndex + 1)" 
+              class="pagination-btn"
+            >
+              Sau &raquo;
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Order Details Modal -->
+      <div class="modal-overlay" v-if="showModal" @click.self="closeModal">
+        <div class="modal-card modal-large">
+          <div class="modal-header">
+            <h3>Chi tiết hóa đơn #{{ selectedOrder.orderCode }}</h3>
+            <button class="close-modal-btn" @click="closeModal">&times;</button>
+          </div>
+          
+          <div class="modal-body">
+            <div class="order-details-grid">
+              <!-- Left section: Receiver Info & Items -->
+              <div class="details-left">
+                <h4 class="details-section-title">Thông tin giao nhận & Thanh toán</h4>
+                <div class="info-block">
+                  <div class="info-row"><span class="info-lbl">Họ tên người nhận:</span> {{ selectedOrder.customerName }}</div>
+                  <div class="info-row"><span class="info-lbl">Số điện thoại:</span> {{ selectedOrder.customerPhone || 'Chưa cập nhật' }}</div>
+                  <div class="info-row"><span class="info-lbl">Địa chỉ nhận hàng:</span> {{ selectedOrder.deliveryAddress || 'Mua trực tiếp tại quầy' }}</div>
+                  <div class="info-row"><span class="info-lbl">Thanh toán bằng:</span> {{ selectedOrder.paymentMethod }}</div>
+                  <div class="info-row" v-if="selectedOrder.note"><span class="info-lbl">Ghi chú:</span> {{ selectedOrder.note }}</div>
+                </div>
+
+                <h4 class="details-section-title items-margin">Danh sách sản phẩm mua</h4>
+                <table class="items-table">
+                  <thead>
+                    <tr>
+                      <th>Sản phẩm</th>
+                      <th class="text-center">Số lượng</th>
+                      <th class="text-right">Đơn giá</th>
+                      <th class="text-right">Thành tiền</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="item in selectedOrder.orderDetails" :key="item.id">
+                      <td>
+                        <div class="item-name-variant">
+                          <span class="font-bold text-dark">{{ item.productName }}</span>
+                          <span class="text-muted text-xs">SKU: {{ item.sku }} | Size: {{ item.size }} | Màu: {{ item.color }}</span>
+                        </div>
+                      </td>
+                      <td class="text-center">{{ item.quantity }} đôi</td>
+                      <td class="text-right">{{ formatPrice(item.unitPrice) }}</td>
+                      <td class="text-right font-bold text-indigo">{{ formatPrice(item.subTotal) }}</td>
+                    </tr>
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colspan="3" class="text-right font-bold">Tổng thanh toán:</td>
+                      <td class="text-right font-bold text-indigo text-lg">{{ formatPrice(selectedOrder.totalAmount) }}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+
+              <!-- Right section: Status & Action Timeline -->
+              <div class="details-right">
+                <h4 class="details-section-title">Trạng thái đơn hàng</h4>
+                
+                <!-- Status Timeline -->
+                <div class="status-timeline">
+                  <div :class="['timeline-step', { active: selectedOrder.status >= 0, current: selectedOrder.status === 0 }]">
+                    <div class="step-icon">📝</div>
+                    <div class="step-content">
+                      <div class="step-title">Tạo đơn hàng</div>
+                      <div class="step-desc">Đơn hàng được ghi nhận trên hệ thống.</div>
+                    </div>
+                  </div>
+                  <div :class="['timeline-step', { active: selectedOrder.status >= 1, current: selectedOrder.status === 1 }]" v-if="selectedOrder.status !== 4 || selectedOrder.status >= 1">
+                    <div class="step-icon">✔</div>
+                    <div class="step-content">
+                      <div class="step-title">Xác nhận đơn</div>
+                      <div class="step-desc">Nhân viên xác nhận đơn hàng đủ tồn kho.</div>
+                    </div>
+                  </div>
+                  <div :class="['timeline-step', { active: selectedOrder.status >= 2, current: selectedOrder.status === 2 }]" v-if="selectedOrder.status !== 4 || selectedOrder.status >= 2">
+                    <div class="step-icon">🚚</div>
+                    <div class="step-content">
+                      <div class="step-title">Đang giao hàng</div>
+                      <div class="step-desc">Đơn hàng được bàn giao cho đơn vị vận chuyển.</div>
+                    </div>
+                  </div>
+                  <div :class="['timeline-step', { active: selectedOrder.status === 3 }]" v-if="selectedOrder.status !== 4 || selectedOrder.status === 3">
+                    <div class="step-icon">🤝</div>
+                    <div class="step-content">
+                      <div class="step-title">Đã hoàn thành</div>
+                      <div class="step-desc">Đơn hàng đã được thanh toán và giao thành công.</div>
+                    </div>
+                  </div>
+                  <div :class="['timeline-step', 'cancelled', { active: selectedOrder.status === 4 }]" v-if="selectedOrder.status === 4">
+                    <div class="step-icon">❌</div>
+                    <div class="step-content">
+                      <div class="step-title">Đã hủy đơn</div>
+                      <div class="step-desc">Đơn hàng đã bị hủy, sản phẩm hoàn lại kho.</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Update Status Controls -->
+                <div class="status-actions-box" v-if="selectedOrder.status !== 3 && selectedOrder.status !== 4">
+                  <h4 class="details-section-title text-sm">Cập nhật tiến độ</h4>
+                  
+                  <div class="action-buttons-stack">
+                    <button 
+                      v-if="selectedOrder.status === 0" 
+                      @click="updateStatus(1)" 
+                      class="btn-status-action btn-confirm"
+                    >
+                      Xác nhận đơn hàng
+                    </button>
+                    <button 
+                      v-if="selectedOrder.status === 1" 
+                      @click="updateStatus(2)" 
+                      class="btn-status-action btn-shipping"
+                    >
+                      Bàn giao giao hàng
+                    </button>
+                    <button 
+                      v-if="selectedOrder.status === 2" 
+                      @click="updateStatus(3)" 
+                      class="btn-status-action btn-completed"
+                    >
+                      Đã giao & Hoàn thành
+                    </button>
+                    
+                    <button 
+                      @click="cancelOrder" 
+                      class="btn-status-action btn-cancel-order"
+                    >
+                      Hủy đơn hàng này
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <div class="modal-footer">
+            <button type="button" class="btn-modal-cancel" @click="closeModal">Đóng</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </AdminLayout>
+</template>
+
+<script setup>
+import { ref, onMounted } from 'vue';
+import AdminLayout from '../components/AdminLayout.vue';
+import api from '../utils/api';
+
+// State variables
+const orders = ref([]);
+const totalPages = ref(0);
+const pageIndex = ref(0);
+const pageSize = ref(10);
+const loading = ref(true);
+
+const stats = ref({
+  total: 0,
+  pending: 0,
+  shipping: 0,
+  completed: 0,
+  cancelled: 0
+});
+
+const filters = ref({
+  keyword: '',
+  status: null
+});
+
+// Modal state
+const showModal = ref(false);
+const selectedOrder = ref({});
+
+let searchTimeout = null;
+
+onMounted(() => {
+  fetchOrders();
+});
+
+// Fetch Order List from API
+async function fetchOrders() {
+  loading.value = true;
+  try {
+    const params = {
+      page: pageIndex.value,
+      size: pageSize.value,
+      orderType: 'WEB'
+    };
+    if (filters.value.keyword) params.keyword = filters.value.keyword;
+    if (filters.value.status !== null) params.status = filters.value.status;
+
+    const response = await api.get('/admin/orders', { params });
+    orders.value = response.value ? response.value.content : (response.data ? response.data.content : []);
+    totalPages.value = response.value ? response.value.totalPages : (response.data ? response.data.totalPages : 0);
+    
+    await computeStatistics();
+  } catch (error) {
+    console.error('Lỗi khi nạp danh sách đơn hàng:', error);
+  } finally {
+    loading.value = false;
+  }
+}
+
+// Compute statistics
+async function computeStatistics() {
+  try {
+    const response = await api.get('/admin/orders', { params: { page: 0, size: 1000, orderType: 'WEB' } });
+    const list = response.value ? response.value.content : (response.data ? response.data.content : []);
+    
+    stats.value.total = list.length;
+    stats.value.pending = list.filter(o => o.status === 0).length;
+    stats.value.shipping = list.filter(o => o.status === 2).length;
+    stats.value.completed = list.filter(o => o.status === 3).length;
+    stats.value.cancelled = list.filter(o => o.status === 4).length;
+  } catch (error) {
+    console.error('Lỗi tính toán thống kê đơn hàng:', error);
+  }
+}
+
+// Handle debounced search input
+function handleSearch() {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(() => {
+    pageIndex.value = 0;
+    fetchOrders();
+  }, 400);
+}
+
+function goToPage(pIdx) {
+  pageIndex.value = pIdx;
+  fetchOrders();
+}
+
+// Detail Modal Handling
+async function openDetailModal(order) {
+  try {
+    const response = await api.get(`/admin/orders/${order.id}`);
+    selectedOrder.value = response.value ? response.value : (response.data ? response.data : order);
+    showModal.value = true;
+  } catch (error) {
+    console.error('Lỗi nạp chi tiết đơn hàng:', error);
+    alert('Không thể mở thông tin chi tiết đơn hàng.');
+  }
+}
+
+function closeModal() {
+  showModal.value = false;
+  selectedOrder.value = {};
+}
+
+// Update Order status
+async function updateStatus(newStatus) {
+  try {
+    const response = await api.put(`/admin/orders/${selectedOrder.value.id}/status`, { status: newStatus });
+    selectedOrder.value = response.value ? response.value : (response.data ? response.data : selectedOrder.value);
+    
+    // Refresh lists
+    fetchOrders();
+  } catch (error) {
+    console.error('Lỗi khi cập nhật trạng thái đơn hàng:', error);
+    alert('Cập nhật trạng thái không thành công.');
+  }
+}
+
+async function cancelOrder() {
+  if (confirm('Bạn có chắc chắn muốn HỦY đơn hàng này không? Tất cả sản phẩm chi tiết của đơn hàng sẽ được tự động cộng trả lại tồn kho.')) {
+    await updateStatus(4);
+  }
+}
+
+// Life cycle display status
+function getStatusText(status) {
+  switch (status) {
+    case 0: return 'Chờ xác nhận';
+    case 1: return 'Chờ giao hàng';
+    case 2: return 'Đang giao';
+    case 3: return 'Đã giao';
+    case 4: return 'Đã hủy';
+    default: return 'Không rõ';
+  }
+}
+
+function getStatusClass(status) {
+  switch (status) {
+    case 0: return 'pending';
+    case 1: return 'confirmed';
+    case 2: return 'shipping';
+    case 3: return 'completed';
+    case 4: return 'cancelled';
+    default: return '';
+  }
+}
+
+// Formatters
+function formatPrice(value) {
+  if (value === undefined || value === null) return '0đ';
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
+}
+
+function formatDateTime(dateStr) {
+  if (!dateStr) return 'Chưa rõ';
+  const date = new Date(dateStr);
+  return date.toLocaleString('vi-VN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+</script>
+
+<style scoped>
+.admin-orders-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.page-title {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.5px;
+}
+
+.page-subtitle {
+  font-size: 0.9rem;
+  color: #64748b;
+}
+
+/* Stats Cards Grid Layout */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 1.25rem;
+}
+
+@media (max-width: 992px) {
+  .stats-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.stat-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 1.25rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.02);
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(59, 130, 246, 0.25);
+  box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.05);
+}
+
+.stat-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.stat-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.stat-value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.text-success { color: #10b981 !important; }
+.text-danger { color: #ef4444 !important; }
+.text-indigo { color: #3b82f6 !important; }
+.text-warning { color: #f59e0b !important; }
+
+.stat-icon-wrapper {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+}
+
+.stat-icon-wrapper.blue { background-color: rgba(59, 130, 246, 0.08); color: #3b82f6; }
+.stat-icon-wrapper.indigo { background-color: rgba(99, 102, 241, 0.08); color: #6366f1; }
+.stat-icon-wrapper.yellow { background-color: rgba(245, 158, 11, 0.08); color: #f59e0b; }
+.stat-icon-wrapper.green { background-color: rgba(16, 185, 129, 0.08); color: #10b981; }
+.stat-icon-wrapper.red { background-color: rgba(239, 68, 68, 0.08); color: #ef4444; }
+
+/* Filter Card Panel */
+.filter-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 1rem 1.25rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.5rem;
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.01);
+}
+
+@media (max-width: 768px) {
+  .filter-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.search-box {
+  position: relative;
+  flex-grow: 1;
+  max-width: 400px;
+}
+
+.search-icon-inline {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+}
+
+.filter-input-search {
+  width: 100%;
+  padding: 0.55rem 1rem 0.55rem 2.2rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  outline: none;
+  background-color: #f8fafc;
+  transition: all 0.2s;
+}
+
+.filter-input-search:focus {
+  border-color: #3b82f6;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.filter-actions {
+  display: flex;
+  gap: 1rem;
+}
+
+.filter-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.filter-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.filter-select {
+  padding: 0.5rem 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  outline: none;
+  background-color: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.filter-select:focus {
+  border-color: #3b82f6;
+}
+
+/* Orders Table Panel styling */
+.orders-panel {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.02);
+}
+
+.loading-state {
+  text-align: center;
+  padding: 4rem 2rem;
+  color: #64748b;
+}
+
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid #f1f5f9;
+  border-top-color: #3b82f6;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin: 0 auto 1rem;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+.orders-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.orders-table th, .orders-table td {
+  padding: 1rem 1.25rem;
+  text-align: left;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.orders-table th {
+  background-color: #f8fafc;
+  color: #475569;
+  font-weight: 700;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.col-code { width: 140px; }
+.col-code-val { font-weight: 800; color: #0f172a; font-family: monospace; font-size: 0.95rem; }
+.col-actions { width: 100px; text-align: right; }
+.col-actions-cell { text-align: right; }
+
+.customer-info-cell {
+  display: flex;
+  flex-direction: column;
+}
+
+.cust-name {
+  font-size: 0.88rem;
+}
+
+.cust-username {
+  font-size: 0.75rem;
+}
+
+.text-dark { color: #0f172a; }
+.font-bold { font-weight: 600; }
+.text-muted { color: #64748b; }
+
+/* Status Badges */
+.status-badge-inline {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 50px;
+  text-transform: uppercase;
+  display: inline-block;
+  letter-spacing: 0.3px;
+}
+
+.status-badge-inline.pending {
+  background-color: rgba(59, 130, 246, 0.08);
+  color: #3b82f6;
+}
+
+.status-badge-inline.confirmed {
+  background-color: rgba(6, 182, 212, 0.08);
+  color: #06b6d4;
+}
+
+.status-badge-inline.shipping {
+  background-color: rgba(245, 158, 11, 0.08);
+  color: #f59e0b;
+}
+
+.status-badge-inline.completed {
+  background-color: rgba(16, 185, 129, 0.08);
+  color: #10b981;
+}
+
+.status-badge-inline.cancelled {
+  background-color: rgba(239, 68, 68, 0.08);
+  color: #ef4444;
+}
+
+.empty-row {
+  text-align: center;
+  padding: 3rem !important;
+  color: #94a3b8;
+}
+
+.btn-action {
+  padding: 0.4rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition: all 0.2s;
+  cursor: pointer;
+  border: none;
+}
+
+.btn-action.edit {
+  background-color: rgba(59, 130, 246, 0.08);
+  color: #3b82f6;
+}
+
+.btn-action.edit:hover {
+  background-color: #3b82f6;
+  color: white;
+}
+
+/* Pagination Control */
+.pagination {
+  padding: 1rem 1.25rem;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 1rem;
+}
+
+.pagination-btn {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  padding: 0.4rem 0.85rem;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.pagination-btn:hover:not(:disabled) {
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+
+.pagination-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pagination-info {
+  font-size: 0.82rem;
+  color: #64748b;
+  font-weight: 550;
+}
+
+/* Modal Styling */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(15, 23, 42, 0.35);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  animation: fadeIn 0.22s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.modal-card {
+  background-color: #ffffff;
+  border-radius: 18px;
+  width: 100%;
+  max-width: 550px;
+  box-shadow: 0 20px 25px -5px rgba(0,0,0,0.06), 0 10px 10px -5px rgba(0,0,0,0.02);
+  overflow: hidden;
+  animation: scaleIn 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.modal-large {
+  max-width: 900px !important;
+}
+
+@keyframes scaleIn {
+  from { transform: scale(0.96); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.modal-header {
+  padding: 1.25rem 1.75rem;
+  border-bottom: 1px solid #f1f5f9;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: #f8fafc;
+}
+
+.modal-header h3 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+  letter-spacing: -0.3px;
+}
+
+.close-modal-btn {
+  background: transparent;
+  font-size: 1.5rem;
+  color: #94a3b8;
+  font-weight: bold;
+  border: none;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.close-modal-btn:hover {
+  color: #475569;
+}
+
+.modal-body {
+  padding: 1.75rem;
+  max-height: 480px;
+  overflow-y: auto;
+}
+
+/* Order detail specific layouts */
+.order-details-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 1.5rem;
+}
+
+@media (max-width: 768px) {
+  .order-details-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.details-left {
+  border-right: 1px solid #f1f5f9;
+  padding-right: 1.5rem;
+}
+
+@media (max-width: 768px) {
+  .details-left {
+    border-right: none;
+    padding-right: 0;
+  }
+}
+
+.details-section-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin: 0 0 0.85rem 0;
+  border-left: 3px solid #3b82f6;
+  padding-left: 0.5rem;
+}
+
+.items-margin {
+  margin-top: 1.5rem;
+}
+
+.info-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background-color: #f8fafc;
+  padding: 1rem;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+}
+
+.info-row {
+  font-size: 0.85rem;
+  color: #334155;
+}
+
+.info-lbl {
+  font-weight: 700;
+  color: #64748b;
+  margin-right: 0.4rem;
+}
+
+/* Items Table */
+.items-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  border: 1px solid #f1f5f9;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.items-table th {
+  background-color: #f8fafc;
+  color: #475569;
+  font-weight: 700;
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.items-table td {
+  padding: 0.75rem;
+  border-bottom: 1px solid #f1f5f9;
+  color: #334155;
+}
+
+.item-name-variant {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.text-xs { font-size: 0.72rem; }
+.text-lg { font-size: 1.15rem; }
+.text-center { text-align: center; }
+.text-right { text-align: right; }
+
+.items-table tfoot td {
+  padding: 1.25rem 0.75rem 0.75rem 0.75rem;
+  border-bottom: none;
+}
+
+/* Timeline details on right panel */
+.status-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 0.5rem;
+}
+
+.timeline-step {
+  display: flex;
+  gap: 0.85rem;
+  opacity: 0.45;
+  transition: all 0.22s ease;
+}
+
+.timeline-step.active {
+  opacity: 1;
+}
+
+.step-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background-color: #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: bold;
+  flex-shrink: 0;
+  border: 2px solid transparent;
+}
+
+.timeline-step.active .step-icon {
+  background-color: rgba(59, 130, 246, 0.08);
+  color: #3b82f6;
+  border-color: rgba(59, 130, 246, 0.2);
+}
+
+.timeline-step.current .step-icon {
+  background-color: #3b82f6;
+  color: white;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+}
+
+.timeline-step.cancelled.active .step-icon {
+  background-color: rgba(239, 68, 68, 0.08);
+  color: #ef4444;
+  border-color: rgba(239, 68, 68, 0.2);
+}
+
+.step-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.step-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.step-desc {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+/* Status Update Button stack */
+.status-actions-box {
+  margin-top: 1.5rem;
+  background-color: #fffbeb;
+  border: 1px dashed #f59e0b;
+  padding: 1rem;
+  border-radius: 12px;
+}
+
+.action-buttons-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.btn-status-action {
+  width: 100%;
+  padding: 0.6rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s;
+}
+
+.btn-confirm {
+  background-color: #06b6d4;
+  color: white;
+}
+.btn-confirm:hover { background-color: #0891b2; }
+
+.btn-shipping {
+  background-color: #f59e0b;
+  color: white;
+}
+.btn-shipping:hover { background-color: #d97706; }
+
+.btn-completed {
+  background-color: #10b981;
+  color: white;
+}
+.btn-completed:hover { background-color: #059669; }
+
+.btn-cancel-order {
+  background-color: rgba(239, 68, 68, 0.08);
+  color: #ef4444;
+  margin-top: 0.25rem;
+}
+.btn-cancel-order:hover {
+  background-color: #ef4444;
+  color: white;
+}
+
+/* Modal Footer */
+.modal-footer {
+  padding: 1rem 1.75rem;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  justify-content: flex-end;
+  background-color: #f8fafc;
+}
+
+.btn-modal-cancel {
+  background-color: #e2e8f0;
+  color: #475569;
+  padding: 0.55rem 1.25rem;
+  font-weight: 600;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.btn-modal-cancel:hover {
+  background-color: #cbd5e1;
+}
+</style>

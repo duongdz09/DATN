@@ -814,7 +814,7 @@ async function saveProduct() {
 }
 
 .form-input:focus, .form-select:focus, .form-textarea:focus {
-  border-color: #4e73df;
+  border-color: var(--accent-color);
   box-shadow: 0 0 0 3px rgba(78, 115, 223, 0.15);
 }
 
@@ -969,8 +969,8 @@ async function saveProduct() {
 
 .btn-outline-admin {
   background-color: #ffffff;
-  color: #4e73df;
-  border: 1px solid #4e73df;
+  color: var(--accent-color);
+  border: 1px solid var(--accent-color);
   padding: 0.6rem 1.2rem;
   font-weight: 600;
   border-radius: 8px;
@@ -982,7 +982,7 @@ async function saveProduct() {
 }
 
 .btn-primary-admin {
-  background-color: #4e73df;
+  background-color: var(--accent-color);
   color: white;
   padding: 0.6rem 1.2rem;
   font-weight: 600;
@@ -991,7 +991,7 @@ async function saveProduct() {
 }
 
 .btn-primary-admin:hover {
-  background-color: #2e59d9;
+  background-color: var(--accent-hover);
 }
 
 /* Bulk matrix panel */
@@ -1156,7 +1156,7 @@ async function saveProduct() {
 }
 
 .table-select:focus, .table-input:focus {
-  border-color: #4e73df;
+  border-color: var(--accent-color);
 }
 
 .sku-input-wrapper {
@@ -1166,7 +1166,7 @@ async function saveProduct() {
 
 .btn-gen-sku-single {
   background-color: #f1f5f9;
-  color: #4e73df;
+  color: var(--accent-color);
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   padding: 0 0.5rem;
@@ -1229,7 +1229,7 @@ async function saveProduct() {
 }
 
 .btn-save {
-  background-color: #4e73df;
+  background-color: var(--accent-color);
   color: white;
   padding: 0.7rem 2rem;
   font-weight: 600;
@@ -1239,7 +1239,7 @@ async function saveProduct() {
 }
 
 .btn-save:hover:not(:disabled) {
-  background-color: #2e59d9;
+  background-color: var(--accent-hover);
 }
 
 .btn-save:disabled {
@@ -1262,7 +1262,7 @@ async function saveProduct() {
   width: 40px;
   height: 40px;
   border: 4px solid #f1f5f9;
-  border-top: 4px solid #4e73df;
+  border-top: 4px solid var(--accent-color);
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }

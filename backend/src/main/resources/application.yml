@@ -6,12 +6,13 @@ spring:
     driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
   jpa:
     hibernate:
-      ddl-auto: update # Tự động tạo các bảng và thuộc tính thiếu nếu cơ sở dữ liệu chưa có
+      ddl-auto: update # Tự động đồng bộ các thay đổi schema mà không xóa dữ liệu
     show-sql: true
     properties:
       hibernate:
         format_sql: true
         dialect: org.hibernate.dialect.SQLServerDialect
+        use_nationalized_character_data: true # Ánh xạ mọi String thành NVARCHAR trong SQL Server để lưu chữ tiếng Việt có dấu
 
 server:
   port: 8080

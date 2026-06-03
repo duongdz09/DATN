@@ -8,6 +8,14 @@ import AdminDashboard from '../views/AdminDashboard.vue';
 import AdminProducts from '../views/AdminProducts.vue';
 import AdminProductForm from '../views/AdminProductForm.vue';
 import AdminAttributes from '../views/AdminAttributes.vue';
+import AdminCustomers from '../views/AdminCustomers.vue';
+import AdminStaffs from '../views/AdminStaffs.vue';
+import AdminPromotions from '../views/AdminPromotions.vue';
+import AdminAnalytics from '../views/AdminAnalytics.vue';
+import AdminOrders from '../views/AdminOrders.vue';
+import AdminInvoices from '../views/AdminInvoices.vue';
+import AdminPOS from '../views/AdminPOS.vue';
+import AdminVouchers from '../views/AdminVouchers.vue';
 
 const routes = [
   {
@@ -61,6 +69,46 @@ const routes = [
     path: '/admin/attributes',
     name: 'AdminAttributes',
     component: AdminAttributes,
+  },
+  {
+    path: '/admin/customers',
+    name: 'AdminCustomers',
+    component: AdminCustomers,
+  },
+  {
+    path: '/admin/staffs',
+    name: 'AdminStaffs',
+    component: AdminStaffs,
+  },
+  {
+    path: '/admin/promotions',
+    name: 'AdminPromotions',
+    component: AdminPromotions,
+  },
+  {
+    path: '/admin/vouchers',
+    name: 'AdminVouchers',
+    component: AdminVouchers,
+  },
+  {
+    path: '/admin/analytics',
+    name: 'AdminAnalytics',
+    component: AdminAnalytics,
+  },
+  {
+    path: '/admin/orders',
+    name: 'AdminOrders',
+    component: AdminOrders,
+  },
+  {
+    path: '/admin/invoices',
+    name: 'AdminInvoices',
+    component: AdminInvoices,
+  },
+  {
+    path: '/admin/pos',
+    name: 'AdminPOS',
+    component: AdminPOS,
   }
 ];
 

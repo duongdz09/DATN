@@ -200,6 +200,598 @@ api.interceptors.response.use(
         }
       }
       
+      // 1.5 Endpoint khách hàng (Customers CRUD)
+      if (url.includes('/admin/customers')) {
+        if (method === 'GET') {
+          // Lấy chi tiết khách hàng: /admin/customers/:id
+          const matchDetail = url.match(/\/admin\/customers\/(\d+)/);
+          if (matchDetail) {
+            const id = parseInt(matchDetail[1]);
+            const list = initializeMockCustomers();
+            const customer = list.find(c => c.id === id);
+            if (customer) {
+              return {
+                data: customer,
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config
+              };
+            } else {
+              return Promise.reject({
+                response: {
+                  status: 404,
+                  data: { message: 'Không tìm thấy khách hàng mock với ID: ' + id }
+                }
+              });
+            }
+          }
+          
+          // Lấy danh sách khách hàng phân trang & bộ lọc
+          const keyword = config.params?.keyword || '';
+          const active = config.params?.active !== undefined ? config.params.active : null;
+          const page = config.params?.page || 0;
+          const size = config.params?.size || 10;
+          
+          const result = getMockCustomersList(keyword, active, page, size);
+          return {
+            data: result,
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+            config
+          };
+        }
+        
+        // Thêm mới khách hàng
+        if (method === 'POST') {
+          const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+          try {
+            const newCustomer = createMockCustomer(payload);
+            return {
+              data: newCustomer,
+              status: 201,
+              statusText: 'Created',
+              headers: {},
+              config
+            };
+          } catch (err) {
+            return Promise.reject(err);
+          }
+        }
+        
+        // Cập nhật khách hàng
+        if (method === 'PUT') {
+          const matchDetail = url.match(/\/admin\/customers\/(\d+)/);
+          if (matchDetail) {
+            const id = parseInt(matchDetail[1]);
+            const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+            try {
+              const updated = updateMockCustomer(id, payload);
+              return {
+                data: updated,
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config
+              };
+            } catch (err) {
+              return Promise.reject(err);
+            }
+          }
+        }
+        
+        // Xóa khách hàng
+        if (method === 'DELETE') {
+          const matchDetail = url.match(/\/admin\/customers\/(\d+)/);
+          if (matchDetail) {
+            const id = parseInt(matchDetail[1]);
+            deleteMockCustomer(id);
+            return {
+              status: 204,
+              statusText: 'No Content',
+              headers: {},
+              config
+            };
+          }
+        }
+      }
+      
+      // 1.7 Endpoint nhân viên (Staffs CRUD)
+      if (url.includes('/admin/staffs')) {
+        if (method === 'GET') {
+          // Lấy chi tiết nhân viên: /admin/staffs/:id
+          const matchDetail = url.match(/\/admin\/staffs\/(\d+)/);
+          if (matchDetail) {
+            const id = parseInt(matchDetail[1]);
+            const list = initializeMockStaffs();
+            const staff = list.find(s => s.id === id);
+            if (staff) {
+              return {
+                data: staff,
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config
+              };
+            } else {
+              return Promise.reject({
+                response: {
+                  status: 404,
+                  data: { message: 'Không tìm thấy nhân viên mock với ID: ' + id }
+                }
+              });
+            }
+          }
+          
+          // Lấy danh sách nhân viên phân trang & bộ lọc
+          const keyword = config.params?.keyword || '';
+          const active = config.params?.active !== undefined ? config.params.active : null;
+          const page = config.params?.page || 0;
+          const size = config.params?.size || 10;
+          
+          const result = getMockStaffsList(keyword, active, page, size);
+          return {
+            data: result,
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+            config
+          };
+        }
+        
+        // Thêm mới nhân viên
+        if (method === 'POST') {
+          const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+          try {
+            const newStaff = createMockStaff(payload);
+            return {
+              data: newStaff,
+              status: 201,
+              statusText: 'Created',
+              headers: {},
+              config
+            };
+          } catch (err) {
+            return Promise.reject(err);
+          }
+        }
+        
+        // Cập nhật nhân viên
+        if (method === 'PUT') {
+          const matchDetail = url.match(/\/admin\/staffs\/(\d+)/);
+          if (matchDetail) {
+            const id = parseInt(matchDetail[1]);
+            const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+            try {
+              const updated = updateMockStaff(id, payload);
+              return {
+                data: updated,
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config
+              };
+            } catch (err) {
+              return Promise.reject(err);
+            }
+          }
+        }
+        
+        // Xóa nhân viên
+        if (method === 'DELETE') {
+          const matchDetail = url.match(/\/admin\/staffs\/(\d+)/);
+          if (matchDetail) {
+            const id = parseInt(matchDetail[1]);
+            deleteMockStaff(id);
+            return {
+              status: 204,
+              statusText: 'No Content',
+              headers: {},
+              config
+            };
+          }
+        }
+      }
+
+      // 1.9 Endpoint đợt giảm giá (Promotions CRUD)
+      if (url.includes('/admin/promotions')) {
+        if (method === 'GET') {
+          // Lấy chi tiết đợt giảm giá: /admin/promotions/:id
+          const matchDetail = url.match(/\/admin\/promotions\/(\d+)/);
+          if (matchDetail) {
+            const id = parseInt(matchDetail[1]);
+            const list = initializeMockPromotions();
+            const promo = list.find(p => p.id === id);
+            if (promo) {
+              return {
+                data: promo,
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config
+              };
+            } else {
+              return Promise.reject({
+                response: {
+                  status: 404,
+                  data: { message: 'Không tìm thấy đợt giảm giá mock với ID: ' + id }
+                }
+              });
+            }
+          }
+          
+          // Lấy danh sách đợt giảm giá phân trang & bộ lọc
+          const keyword = config.params?.keyword || '';
+          const page = config.params?.page || 0;
+          const size = config.params?.size || 10;
+          
+          const result = getMockPromotionsList(keyword, page, size);
+          return {
+            data: result,
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+            config
+          };
+        }
+        
+        // Thêm mới đợt giảm giá
+        if (method === 'POST') {
+          const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+          try {
+            const newPromo = createMockPromotion(payload);
+            return {
+              data: newPromo,
+              status: 201,
+              statusText: 'Created',
+              headers: {},
+              config
+            };
+          } catch (err) {
+            return Promise.reject(err);
+          }
+        }
+        
+        // Cập nhật đợt giảm giá
+        if (method === 'PUT') {
+          const matchDetail = url.match(/\/admin\/promotions\/(\d+)/);
+          if (matchDetail) {
+            const id = parseInt(matchDetail[1]);
+            const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+            try {
+              const updated = updateMockPromotion(id, payload);
+              return {
+                data: updated,
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config
+              };
+            } catch (err) {
+              return Promise.reject(err);
+            }
+          }
+        }
+        
+        // Xóa đợt giảm giá
+        if (method === 'DELETE') {
+          const matchDetail = url.match(/\/admin\/promotions\/(\d+)/);
+          if (matchDetail) {
+            const id = parseInt(matchDetail[1]);
+            deleteMockPromotion(id);
+            return {
+              status: 204,
+              statusText: 'No Content',
+              headers: {},
+              config
+            };
+          }
+        }
+      }
+
+      // 1.91 Endpoint mã giảm giá (Vouchers CRUD)
+      if (url.includes('/admin/vouchers')) {
+        if (method === 'GET') {
+          // Lấy chi tiết voucher: /admin/vouchers/:id
+          const matchDetail = url.match(/\/admin\/vouchers\/(\d+)/);
+          if (matchDetail) {
+            const id = parseInt(matchDetail[1]);
+            const list = initializeMockVouchers();
+            const voucher = list.find(v => v.id === id);
+            if (voucher) {
+              return {
+                data: voucher,
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config
+              };
+            } else {
+              return Promise.reject({
+                response: {
+                  status: 404,
+                  data: { message: 'Không tìm thấy voucher mock với ID: ' + id }
+                }
+              });
+            }
+          }
+          
+          // Lấy danh sách voucher phân trang & bộ lọc
+          const keyword = config.params?.keyword || '';
+          const status = config.params?.status !== undefined ? (config.params.status !== null ? parseInt(config.params.status) : null) : null;
+          const page = config.params?.page || 0;
+          const size = config.params?.size || 10;
+          
+          const result = getMockVouchersList(keyword, status, page, size);
+          return {
+            data: result,
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+            config
+          };
+        }
+        
+        // Thêm mới voucher
+        if (method === 'POST') {
+          const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+          try {
+            const newVoucher = createMockVoucher(payload);
+            return {
+              data: newVoucher,
+              status: 201,
+              statusText: 'Created',
+              headers: {},
+              config
+            };
+          } catch (err) {
+            return Promise.reject(err);
+          }
+        }
+        
+        // Cập nhật voucher
+        if (method === 'PUT') {
+          const matchDetail = url.match(/\/admin\/vouchers\/(\d+)/);
+          if (matchDetail) {
+            const id = parseInt(matchDetail[1]);
+            const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+            try {
+              const updated = updateMockVoucher(id, payload);
+              return {
+                data: updated,
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config
+              };
+            } catch (err) {
+              return Promise.reject(err);
+            }
+          }
+        }
+        
+        // Xóa voucher
+        if (method === 'DELETE') {
+          const matchDetail = url.match(/\/admin\/vouchers\/(\d+)/);
+          if (matchDetail) {
+            const id = parseInt(matchDetail[1]);
+            deleteMockVoucher(id);
+            return {
+              status: 204,
+              statusText: 'No Content',
+              headers: {},
+              config
+            };
+          }
+        }
+      }
+
+      // 1.92 Endpoint áp dụng voucher công khai
+      if (url.includes('/vouchers/apply')) {
+        if (method === 'GET') {
+          const code = config.params?.code || '';
+          const orderAmount = parseFloat(config.params?.orderAmount || 0);
+          try {
+            const voucher = applyMockVoucher(code, orderAmount);
+            return {
+              data: voucher,
+              status: 200,
+              statusText: 'OK',
+              headers: {},
+              config
+            };
+          } catch (err) {
+            return Promise.reject(err);
+          }
+        }
+      }
+
+      // 1.98 Endpoint hóa đơn (Orders CRUD)
+      if (url.includes('/admin/orders')) {
+        if (method === 'GET') {
+          // Lấy chi tiết đơn hàng: /admin/orders/:id
+          const matchDetail = url.match(/\/admin\/orders\/(\d+)/);
+          if (matchDetail) {
+            const id = parseInt(matchDetail[1]);
+            const list = initializeMockOrders();
+            const order = list.find(o => o.id === id);
+            if (order) {
+              return {
+                data: order,
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config
+              };
+            } else {
+              return Promise.reject({
+                response: {
+                  status: 404,
+                  data: { message: 'Không tìm thấy hóa đơn mock với ID: ' + id }
+                }
+              });
+            }
+          }
+          
+          // Lấy danh sách đơn hàng phân trang & bộ lọc
+          const keyword = config.params?.keyword || '';
+          const status = config.params?.status !== undefined ? (config.params.status !== null ? parseInt(config.params.status) : null) : null;
+          const orderType = config.params?.orderType || null;
+          const page = config.params?.page || 0;
+          const size = config.params?.size || 10;
+          
+          const result = getMockOrdersList(keyword, status, orderType, page, size);
+          return {
+            data: result,
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+            config
+          };
+        }
+        
+        // Thêm mới đơn hàng (POS checkout hoặc Online Checkout)
+        if (method === 'POST') {
+          const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+          try {
+            const newOrder = createMockOrder(payload);
+            return {
+              data: newOrder,
+              status: 201,
+              statusText: 'Created',
+              headers: {},
+              config
+            };
+          } catch (err) {
+            return Promise.reject(err);
+          }
+        }
+        
+        // Cập nhật trạng thái đơn hàng
+        if (method === 'PUT') {
+          const matchStatus = url.match(/\/admin\/orders\/(\d+)\/status/);
+          if (matchStatus) {
+            const id = parseInt(matchStatus[1]);
+            const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+            try {
+              const updated = updateMockOrderStatus(id, payload.status);
+              return {
+                data: updated,
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config
+              };
+            } catch (err) {
+              return Promise.reject(err);
+            }
+          }
+        }
+      }
+
+      // 1.95 Endpoint thống kê & báo cáo (Analytics / Dashboard Metrics)
+      if (url.includes('/admin/analytics')) {
+        if (method === 'GET') {
+          const products = initializeMockProducts();
+          const customers = initializeMockCustomers();
+          
+          let lowStockProducts = [];
+          let lowStockCount = 0;
+          
+          products.forEach(p => {
+            (p.bienTheList || []).forEach(v => {
+              const stock = v.soLuongTon || 0;
+              const minStock = v.mucTonKhoToiThieu || 5;
+              if (stock <= minStock) {
+                lowStockCount++;
+                lowStockProducts.push({
+                  variantId: v.id,
+                  sku: v.maSku,
+                  productName: p.tenSanPham,
+                  size: v.giaTriKichCo || 40,
+                  color: v.tenMauSac || 'Trắng',
+                  stock: stock,
+                  minStock: minStock
+                });
+              }
+            });
+          });
+          
+          let brandData = {};
+          products.forEach(p => {
+            const brand = p.tenThuongHieu || 'Khác';
+            brandData[brand] = (brandData[brand] || 0) + 1;
+          });
+          
+          let categoryData = {};
+          products.forEach(p => {
+            const category = p.tenDanhMuc || 'Khác';
+            categoryData[category] = (categoryData[category] || 0) + 1;
+          });
+          
+          const monthlyRevenue = [
+            45000000.0, 52400000.0, 60100000.0, 48900000.0, 
+            58200000.0, 65000000.0, 72100000.0, 80400000.0, 
+            75200000.0, 85000000.0, 92500000.0, 105000000.0
+          ];
+          
+          const monthlyOrders = [
+            150, 180, 210, 160, 195, 230, 250, 280, 260, 290, 320, 380
+          ];
+          
+          const totalOrders = monthlyOrders.reduce((sum, val) => sum + val, 0);
+          const totalRevenue = monthlyRevenue.reduce((sum, val) => sum + val, 0);
+          
+          let topProducts = [];
+          const activeProducts = products.filter(p => p.trangThai === 1).slice(0, 5);
+          const mockQuantities = [120, 95, 80, 65, 50];
+          const mockRevenues = [300000000.0, 237500000.0, 192000000.0, 149500000.0, 115000000.0];
+          
+          activeProducts.forEach((p, idx) => {
+            topProducts.push({
+              productId: p.id,
+              productName: p.tenSanPham,
+              brandName: p.tenThuongHieu || 'Khác',
+              quantitySold: mockQuantities[idx % mockQuantities.length],
+              revenue: mockRevenues[idx % mockRevenues.length]
+            });
+          });
+          
+          if (topProducts.length === 0) {
+            topProducts.push({
+              productId: 1,
+              productName: "Giày Thể Thao Nike Air Max 90",
+              brandName: "Nike",
+              quantitySold: 150,
+              revenue: 375000000.0
+            });
+          }
+          
+          const result = {
+            totalProducts: products.length,
+            totalOrders,
+            totalCustomers: customers.length,
+            totalRevenue,
+            lowStockCount,
+            brandData,
+            categoryData,
+            monthlyRevenue,
+            monthlyOrders,
+            topProducts,
+            lowStockProducts
+          };
+          
+          return {
+            data: result,
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+            config
+          };
+        }
+      }
+      
       // 2. Endpoint sản phẩm
       if (url.includes('/admin/products')) {
         if (method === 'GET') {
@@ -424,6 +1016,19 @@ function initializeMockProducts() {
           giaBan: 2400000,
           soLuongTon: 22,
           mucTonKhoToiThieu: 5
+        },
+        {
+          id: 13,
+          maSku: 'NKE-AM90-WHT-39',
+          idKichCo: 2,
+          giaTriKichCo: 39,
+          idMauSac: 1,
+          tenMauSac: 'Trắng',
+          maHexMauSac: '#FFFFFF',
+          giaNiemYet: 2800000,
+          giaBan: 2500000,
+          soLuongTon: 3,
+          mucTonKhoToiThieu: 5
         }
       ]
     },
@@ -462,6 +1067,134 @@ function initializeMockProducts() {
           giaBan: 3900000,
           soLuongTon: 8,
           mucTonKhoToiThieu: 3
+        },
+        {
+          id: 22,
+          maSku: 'ADI-UB22-BLK-41',
+          idKichCo: 4,
+          giaTriKichCo: 41,
+          idMauSac: 2,
+          tenMauSac: 'Đen',
+          maHexMauSac: '#000000',
+          giaNiemYet: 4500000,
+          giaBan: 3900000,
+          soLuongTon: 12,
+          mucTonKhoToiThieu: 3
+        },
+        {
+          id: 23,
+          maSku: 'ADI-UB22-BLU-42',
+          idKichCo: 5,
+          giaTriKichCo: 42,
+          idMauSac: 4,
+          tenMauSac: 'Xanh Dương',
+          maHexMauSac: '#0000FF',
+          giaNiemYet: 4500000,
+          giaBan: 3800000,
+          soLuongTon: 0,
+          mucTonKhoToiThieu: 3
+        }
+      ]
+    },
+    {
+      id: 3,
+      tenSanPham: 'Giày Sneaker Puma Cali Classic',
+      duongDanTinh: 'giay-sneaker-puma-cali-classic',
+      idThuongHieu: 3,
+      tenThuongHieu: 'Puma',
+      idDanhMuc: 3,
+      tenDanhMuc: 'Giày Sneaker',
+      idDeGiay: 1,
+      tenDeGiay: 'Đế Cao Su',
+      idChatLieu: 1,
+      tenChatLieu: 'Da Thật',
+      idCoGiay: 1,
+      tenCoGiay: 'Cổ Thấp (Low-top)',
+      moTaChiTiet: 'Giày thời trang Puma Cali mang nét thiết kế cổ điển phong cách bờ Tây nước Mỹ năng động, thanh lịch.',
+      khoiLuongGram: 340,
+      tieuDeSeo: 'Giày Puma Cali Classic thời thượng',
+      moTaSeo: 'Độc quyền giày Puma Cali chất liệu da thật cực mềm, đế cao su bám tốt, trẻ trung.',
+      trangThai: 1,
+      hinhAnhList: [
+        'https://images.unsplash.com/photo-1608231387042-66d1773070a5'
+      ],
+      bienTheList: [
+        {
+          id: 31,
+          maSku: 'PMA-CALI-WHT-40',
+          idKichCo: 3,
+          giaTriKichCo: 40,
+          idMauSac: 1,
+          tenMauSac: 'Trắng',
+          maHexMauSac: '#FFFFFF',
+          giaNiemYet: 2200000,
+          giaBan: 1950000,
+          soLuongTon: 20,
+          mucTonKhoToiThieu: 5
+        },
+        {
+          id: 32,
+          maSku: 'PMA-CALI-WHT-41',
+          idKichCo: 4,
+          giaTriKichCo: 41,
+          idMauSac: 1,
+          tenMauSac: 'Trắng',
+          maHexMauSac: '#FFFFFF',
+          giaNiemYet: 2200000,
+          giaBan: 1950000,
+          soLuongTon: 18,
+          mucTonKhoToiThieu: 5
+        }
+      ]
+    },
+    {
+      id: 4,
+      tenSanPham: 'Giày Đi Học Biti\'s Hunter Street',
+      duongDanTinh: 'giay-di-hoc-bitis-hunter-street',
+      idThuongHieu: 4,
+      tenThuongHieu: 'Biti\'s Hunter',
+      idDanhMuc: 3,
+      tenDanhMuc: 'Giày Sneaker',
+      idDeGiay: 1,
+      tenDeGiay: 'Đế Cao Su',
+      idChatLieu: 4,
+      tenChatLieu: 'Canvas',
+      idCoGiay: 1,
+      tenCoGiay: 'Cổ Thấp (Low-top)',
+      moTaChiTiet: 'Mẫu giày Hunter Street với chất liệu Canvas nhẹ, thoáng khí, cực bền phù hợp cho học sinh đi học và đi chơi hàng ngày.',
+      khoiLuongGram: 300,
+      tieuDeSeo: 'Biti\'s Hunter Street Canvas chính hãng',
+      moTaSeo: 'Mua Biti\'s Hunter Street nhẹ, êm ái, giảm giá cực sâu tại ShoesShop.',
+      trangThai: 1,
+      hinhAnhList: [
+        'https://images.unsplash.com/photo-1600185365483-26d7a4cc7519'
+      ],
+      bienTheList: [
+        {
+          id: 41,
+          maSku: 'BTS-HTS-BLK-40',
+          idKichCo: 3,
+          giaTriKichCo: 40,
+          idMauSac: 2,
+          tenMauSac: 'Đen',
+          maHexMauSac: '#000000',
+          giaNiemYet: 950000,
+          giaBan: 850000,
+          soLuongTon: 30,
+          mucTonKhoToiThieu: 10
+        },
+        {
+          id: 42,
+          maSku: 'BTS-HTS-WHT-42',
+          idKichCo: 5,
+          giaTriKichCo: 42,
+          idMauSac: 1,
+          tenMauSac: 'Trắng',
+          maHexMauSac: '#FFFFFF',
+          giaNiemYet: 950000,
+          giaBan: 850000,
+          soLuongTon: 25,
+          mucTonKhoToiThieu: 10
         }
       ]
     }
@@ -631,6 +1364,1094 @@ function deleteMockProduct(id) {
     list[index].trangThai = 0; // Ẩn sản phẩm
     localStorage.setItem('mock_products_db', JSON.stringify(list));
   }
+}
+
+// --- MOCK CUSTOMERS DB IMPLEMENTATION ---
+
+const defaultCustomers = [
+  {
+    id: 1,
+    tenDangNhap: 'khiemnv',
+    email: 'khiemnv@gmail.com',
+    hoTen: 'Nguyễn Văn Khiêm',
+    soDienThoai: '0912345678',
+    anhDaiDien: '',
+    diemTichLuy: 450,
+    hangThanhVien: 'GOLD',
+    trangThaiHoatDong: true,
+    ngayTao: '2026-06-01T10:00:00'
+  },
+  {
+    id: 2,
+    tenDangNhap: 'hoangth',
+    email: 'hoangth@gmail.com',
+    hoTen: 'Trần Huy Hoàng',
+    soDienThoai: '0987654321',
+    anhDaiDien: '',
+    diemTichLuy: 120,
+    hangThanhVien: 'SILVER',
+    trangThaiHoatDong: true,
+    ngayTao: '2026-06-02T11:30:00'
+  },
+  {
+    id: 3,
+    tenDangNhap: 'phuongltt',
+    email: 'phuongltt@gmail.com',
+    hoTen: 'Lê Thị Thanh Phương',
+    soDienThoai: '0934567890',
+    anhDaiDien: '',
+    diemTichLuy: 1200,
+    hangThanhVien: 'DIAMOND',
+    trangThaiHoatDong: true,
+    ngayTao: '2026-06-03T09:15:00'
+  }
+];
+
+function initializeMockCustomers() {
+  const existing = localStorage.getItem('mock_customers_db');
+  if (existing) return JSON.parse(existing);
+  localStorage.setItem('mock_customers_db', JSON.stringify(defaultCustomers));
+  return defaultCustomers;
+}
+
+function calculateMockMembershipRank(points) {
+  if (points < 100) return 'BRONZE';
+  if (points < 300) return 'SILVER';
+  if (points < 800) return 'GOLD';
+  return 'DIAMOND';
+}
+
+function getMockCustomersList(keyword, active, page, size) {
+  let list = initializeMockCustomers();
+  
+  // Filter by active status
+  if (active !== null && active !== undefined) {
+    const isActive = active === 'true' || active === true;
+    list = list.filter(c => c.trangThaiHoatDong === isActive);
+  }
+  
+  // Filter by keyword
+  if (keyword) {
+    const kw = keyword.toLowerCase();
+    list = list.filter(c => 
+      c.hoTen.toLowerCase().includes(kw) || 
+      c.email.toLowerCase().includes(kw) || 
+      c.soDienThoai.includes(kw)
+    );
+  }
+  
+  // Pagination
+  const start = page * size;
+  const end = start + size;
+  const content = list.slice(start, end);
+  const totalPages = Math.ceil(list.length / size);
+  
+  return {
+    content,
+    totalPages,
+    totalElements: list.length,
+    size,
+    number: page
+  };
+}
+
+function createMockCustomer(data) {
+  const list = initializeMockCustomers();
+  
+  // Check duplicates
+  if (list.some(c => c.tenDangNhap === data.tenDangNhap)) {
+    throw { response: { status: 400, data: { message: 'Tên đăng nhập đã tồn tại trong hệ thống' } } };
+  }
+  if (list.some(c => c.email === data.email)) {
+    throw { response: { status: 400, data: { message: 'Email đã được đăng ký bởi tài khoản khác' } } };
+  }
+  
+  const points = data.diemTichLuy || 0;
+  const newCustomer = {
+    id: Math.floor(100 + Math.random() * 900),
+    tenDangNhap: data.tenDangNhap,
+    email: data.email,
+    hoTen: data.hoTen,
+    soDienThoai: data.soDienThoai || '',
+    anhDaiDien: data.anhDaiDien || '',
+    diemTichLuy: points,
+    hangThanhVien: calculateMockMembershipRank(points),
+    trangThaiHoatDong: data.trangThaiHoatDong !== undefined ? data.trangThaiHoatDong : true,
+    ngayTao: new Date().toISOString()
+  };
+  
+  list.push(newCustomer);
+  localStorage.setItem('mock_customers_db', JSON.stringify(list));
+  return newCustomer;
+}
+
+function updateMockCustomer(id, data) {
+  const list = initializeMockCustomers();
+  const idx = list.findIndex(c => c.id === id);
+  if (idx === -1) {
+    throw { response: { status: 404, data: { message: 'Không tìm thấy khách hàng' } } };
+  }
+  
+  // Check duplicates excluding current ID
+  if (list.some(c => c.tenDangNhap === data.tenDangNhap && c.id !== id)) {
+    throw { response: { status: 400, data: { message: 'Tên đăng nhập đã tồn tại trong hệ thống' } } };
+  }
+  if (list.some(c => c.email === data.email && c.id !== id)) {
+    throw { response: { status: 400, data: { message: 'Email đã được đăng ký bởi tài khoản khác' } } };
+  }
+  
+  const points = data.diemTichLuy || 0;
+  const updated = {
+    ...list[idx],
+    tenDangNhap: data.tenDangNhap,
+    email: data.email,
+    hoTen: data.hoTen,
+    soDienThoai: data.soDienThoai || '',
+    anhDaiDien: data.anhDaiDien || '',
+    diemTichLuy: points,
+    hangThanhVien: calculateMockMembershipRank(points),
+    trangThaiHoatDong: data.trangThaiHoatDong !== undefined ? data.trangThaiHoatDong : list[idx].trangThaiHoatDong
+  };
+  
+  list[idx] = updated;
+  localStorage.setItem('mock_customers_db', JSON.stringify(list));
+  return updated;
+}
+
+function deleteMockCustomer(id) {
+  const list = initializeMockCustomers();
+  const index = list.findIndex(c => c.id === id);
+  if (index !== -1) {
+    list.splice(index, 1);
+    localStorage.setItem('mock_customers_db', JSON.stringify(list));
+  }
+}
+
+// --- MOCK STAFFS DB IMPLEMENTATION ---
+
+const defaultStaffs = [
+  {
+    id: 1,
+    tenDangNhap: 'staff1',
+    email: 'staff1@shoeshop.com',
+    hoTen: 'Nguyễn Văn Nhân',
+    soDienThoai: '0988888888',
+    anhDaiDien: '',
+    trangThaiHoatDong: true,
+    ngayTao: '2026-06-01T08:00:00'
+  },
+  {
+    id: 2,
+    tenDangNhap: 'staff2',
+    email: 'staff2@shoeshop.com',
+    hoTen: 'Lê Thị Viên',
+    soDienThoai: '0977777777',
+    anhDaiDien: '',
+    trangThaiHoatDong: true,
+    ngayTao: '2026-06-02T09:30:00'
+  }
+];
+
+function initializeMockStaffs() {
+  const existing = localStorage.getItem('mock_staffs_db');
+  if (existing) return JSON.parse(existing);
+  localStorage.setItem('mock_staffs_db', JSON.stringify(defaultStaffs));
+  return defaultStaffs;
+}
+
+function getMockStaffsList(keyword, active, page, size) {
+  let list = initializeMockStaffs();
+  
+  if (active !== null && active !== undefined) {
+    const isActive = active === 'true' || active === true;
+    list = list.filter(s => s.trangThaiHoatDong === isActive);
+  }
+  
+  if (keyword) {
+    const kw = keyword.toLowerCase();
+    list = list.filter(s => 
+      s.hoTen.toLowerCase().includes(kw) || 
+      s.email.toLowerCase().includes(kw) || 
+      s.soDienThoai.includes(kw)
+    );
+  }
+  
+  const start = page * size;
+  const end = start + size;
+  const content = list.slice(start, end);
+  const totalPages = Math.ceil(list.length / size);
+  
+  return {
+    content,
+    totalPages,
+    totalElements: list.length,
+    size,
+    number: page
+  };
+}
+
+function createMockStaff(data) {
+  const list = initializeMockStaffs();
+  
+  if (list.some(s => s.tenDangNhap === data.tenDangNhap)) {
+    throw { response: { status: 400, data: { message: 'Tên đăng nhập đã tồn tại trong hệ thống' } } };
+  }
+  if (list.some(s => s.email === data.email)) {
+    throw { response: { status: 400, data: { message: 'Email đã được đăng ký bởi tài khoản khác' } } };
+  }
+  
+  const newStaff = {
+    id: Math.floor(100 + Math.random() * 900),
+    tenDangNhap: data.tenDangNhap,
+    email: data.email,
+    hoTen: data.hoTen,
+    soDienThoai: data.soDienThoai || '',
+    anhDaiDien: data.anhDaiDien || '',
+    trangThaiHoatDong: data.trangThaiHoatDong !== undefined ? data.trangThaiHoatDong : true,
+    ngayTao: new Date().toISOString()
+  };
+  
+  list.push(newStaff);
+  localStorage.setItem('mock_staffs_db', JSON.stringify(list));
+  return newStaff;
+}
+
+function updateMockStaff(id, data) {
+  const list = initializeMockStaffs();
+  const idx = list.findIndex(s => s.id === id);
+  if (idx === -1) {
+    throw { response: { status: 404, data: { message: 'Không tìm thấy nhân viên' } } };
+  }
+  
+  if (list.some(s => s.tenDangNhap === data.tenDangNhap && s.id !== id)) {
+    throw { response: { status: 400, data: { message: 'Tên đăng nhập đã tồn tại trong hệ thống' } } };
+  }
+  if (list.some(s => s.email === data.email && s.id !== id)) {
+    throw { response: { status: 400, data: { message: 'Email đã được đăng ký bởi tài khoản khác' } } };
+  }
+  
+  const updated = {
+    ...list[idx],
+    tenDangNhap: data.tenDangNhap,
+    email: data.email,
+    hoTen: data.hoTen,
+    soDienThoai: data.soDienThoai || '',
+    anhDaiDien: data.anhDaiDien || '',
+    trangThaiHoatDong: data.trangThaiHoatDong !== undefined ? data.trangThaiHoatDong : list[idx].trangThaiHoatDong
+  };
+  
+  list[idx] = updated;
+  localStorage.setItem('mock_staffs_db', JSON.stringify(list));
+  return updated;
+}
+
+function deleteMockStaff(id) {
+  const list = initializeMockStaffs();
+  const index = list.findIndex(s => s.id === id);
+  if (index !== -1) {
+    list.splice(index, 1);
+    localStorage.setItem('mock_staffs_db', JSON.stringify(list));
+  }
+}
+
+// --- MOCK PROMOTIONS DB IMPLEMENTATION ---
+
+const defaultPromotions = [
+  {
+    id: 1,
+    tenChienDich: 'Khuyến mãi Chào Hè 2026',
+    giaTriGiam: 15,
+    ngayBatDau: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
+    ngayKetThuc: new Date(Date.now() + 28 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
+    trangThai: 1,
+    productIds: [1, 2],
+    productNames: ['Giày Thể Thao Nike Air Max 90', 'Giày Chạy Bộ Adidas Ultraboost 22'],
+    ngayTao: new Date().toISOString()
+  },
+  {
+    id: 2,
+    tenChienDich: 'Siêu Sale Mùa Thu 2026',
+    giaTriGiam: 20,
+    ngayBatDau: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
+    ngayKetThuc: new Date(Date.now() + 40 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
+    trangThai: 1,
+    productIds: [3],
+    productNames: ['Giày Sneaker Puma Cali Classic'],
+    ngayTao: new Date().toISOString()
+  },
+  {
+    id: 3,
+    tenChienDich: 'Khuyến mãi Tết Ất Tỵ 2025',
+    giaTriGiam: 10,
+    ngayBatDau: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
+    ngayKetThuc: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
+    trangThai: 1,
+    productIds: [4],
+    productNames: ['Giày Đi Học Biti\'s Hunter Street'],
+    ngayTao: new Date().toISOString()
+  },
+  {
+    id: 4,
+    tenChienDich: 'Sự kiện Chạy bộ 2026',
+    giaTriGiam: 5,
+    ngayBatDau: new Date().toISOString().split('.')[0],
+    ngayKetThuc: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
+    trangThai: 0,
+    productIds: [2],
+    productNames: ['Giày Chạy Bộ Adidas Ultraboost 22'],
+    ngayTao: new Date().toISOString()
+  }
+];
+
+function initializeMockPromotions() {
+  const existing = localStorage.getItem('mock_promotions_db');
+  if (existing) return JSON.parse(existing);
+  localStorage.setItem('mock_promotions_db', JSON.stringify(defaultPromotions));
+  return defaultPromotions;
+}
+
+function getMockPromotionsList(keyword, page, size) {
+  let list = initializeMockPromotions();
+  
+  if (keyword) {
+    const kw = keyword.toLowerCase();
+    list = list.filter(p => p.tenChienDich.toLowerCase().includes(kw));
+  }
+  
+  const start = page * size;
+  const end = start + size;
+  const content = list.slice(start, end);
+  const totalPages = Math.ceil(list.length / size);
+  
+  return {
+    content,
+    totalPages,
+    totalElements: list.length,
+    size,
+    number: page
+  };
+}
+
+function createMockPromotion(data) {
+  const list = initializeMockPromotions();
+  
+  // Check duplicates
+  if (list.some(p => p.tenChienDich.toLowerCase() === data.tenChienDich.toLowerCase())) {
+    throw { response: { status: 400, data: { message: 'Tên chiến dịch đã tồn tại trong hệ thống' } } };
+  }
+  
+  // Validate dates
+  const start = new Date(data.ngayBatDau);
+  const end = new Date(data.ngayKetThuc);
+  if (end <= start) {
+    throw { response: { status: 400, data: { message: 'Ngày kết thúc phải sau ngày bắt đầu' } } };
+  }
+  
+  // Resolve product names
+  const products = initializeMockProducts();
+  const productIds = data.productIds || [];
+  const productNames = productIds.map(pid => {
+    const prod = products.find(p => p.id === pid);
+    return prod ? prod.tenSanPham : 'Sản phẩm #' + pid;
+  });
+  
+  const newPromo = {
+    id: Math.floor(100 + Math.random() * 900),
+    tenChienDich: data.tenChienDich,
+    giaTriGiam: data.giaTriGiam,
+    ngayBatDau: data.ngayBatDau,
+    ngayKetThuc: data.ngayKetThuc,
+    trangThai: data.trangThai !== undefined ? data.trangThai : 1,
+    productIds,
+    productNames,
+    ngayTao: new Date().toISOString()
+  };
+  
+  list.push(newPromo);
+  localStorage.setItem('mock_promotions_db', JSON.stringify(list));
+  return newPromo;
+}
+
+function updateMockPromotion(id, data) {
+  const list = initializeMockPromotions();
+  const idx = list.findIndex(p => p.id === id);
+  if (idx === -1) {
+    throw { response: { status: 404, data: { message: 'Không tìm thấy đợt giảm giá' } } };
+  }
+  
+  // Check duplicates excluding current ID
+  if (list.some(p => p.tenChienDich.toLowerCase() === data.tenChienDich.toLowerCase() && p.id !== id)) {
+    throw { response: { status: 400, data: { message: 'Tên chiến dịch đã tồn tại trong hệ thống' } } };
+  }
+  
+  // Validate dates
+  const start = new Date(data.ngayBatDau);
+  const end = new Date(data.ngayKetThuc);
+  if (end <= start) {
+    throw { response: { status: 400, data: { message: 'Ngày kết thúc phải sau ngày bắt đầu' } } };
+  }
+  
+  // Resolve product names
+  const products = initializeMockProducts();
+  const productIds = data.productIds || [];
+  const productNames = productIds.map(pid => {
+    const prod = products.find(p => p.id === pid);
+    return prod ? prod.tenSanPham : 'Sản phẩm #' + pid;
+  });
+  
+  const updated = {
+    ...list[idx],
+    tenChienDich: data.tenChienDich,
+    giaTriGiam: data.giaTriGiam,
+    ngayBatDau: data.ngayBatDau,
+    ngayKetThuc: data.ngayKetThuc,
+    trangThai: data.trangThai !== undefined ? data.trangThai : list[idx].trangThai,
+    productIds,
+    productNames
+  };
+  
+  list[idx] = updated;
+  localStorage.setItem('mock_promotions_db', JSON.stringify(list));
+  return updated;
+}
+
+function deleteMockPromotion(id) {
+  const list = initializeMockPromotions();
+  const index = list.findIndex(p => p.id === id);
+  if (index !== -1) {
+    list.splice(index, 1);
+    localStorage.setItem('mock_promotions_db', JSON.stringify(list));
+  }
+}
+
+// --- MOCK ORDERS DB IMPLEMENTATION ---
+
+const defaultOrders = [
+  {
+    id: 1,
+    orderCode: 'HD-POS-001',
+    customerName: 'Nguyễn Văn Khiêm',
+    customerPhone: '0912345678',
+    deliveryAddress: 'Mua trực tiếp tại quầy POS',
+    createdDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+    totalAmount: 2500000,
+    paymentMethod: 'Tiền mặt',
+    status: 3, // Đã hoàn thành
+    note: 'Khách mua lẻ thanh toán tiền mặt tại quầy',
+    customerUsername: 'khiemnv',
+    staffName: 'Nguyễn Văn Nhân',
+    orderDetails: [
+      {
+        id: 101,
+        productVariantId: 11,
+        sku: 'NKE-AM90-RED-40',
+        productName: 'Giày Thể Thao Nike Air Max 90',
+        size: 40,
+        color: 'Đỏ',
+        quantity: 1,
+        unitPrice: 2500000,
+        subTotal: 2500000
+      }
+    ]
+  },
+  {
+    id: 2,
+    orderCode: 'HD-WEB-002',
+    customerName: 'Trần Huy Hoàng',
+    customerPhone: '0987654321',
+    deliveryAddress: '456 Đường Lê Lợi, Quận Gò Vấp, TP. HCM',
+    createdDate: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
+    totalAmount: 4800000,
+    paymentMethod: 'COD',
+    status: 2, // Đang giao hàng
+    note: 'Khách yêu cầu giao giờ hành chính',
+    customerUsername: 'hoangth',
+    staffName: 'Hệ thống',
+    orderDetails: [
+      {
+        id: 102,
+        productVariantId: 12,
+        sku: 'NKE-AM90-BLK-42',
+        productName: 'Giày Thể Thao Nike Air Max 90',
+        size: 42,
+        color: 'Đen',
+        quantity: 2,
+        unitPrice: 2400000,
+        subTotal: 4800000
+      }
+    ]
+  },
+  {
+    id: 3,
+    orderCode: 'HD-WEB-003',
+    customerName: 'Lê Thị Thanh Phương',
+    customerPhone: '0934567890',
+    deliveryAddress: '789 Trần Hưng Đạo, Quận 1, TP. HCM',
+    createdDate: new Date(Date.now() - 45 * 60 * 1000).toISOString(),
+    totalAmount: 3900000,
+    paymentMethod: 'COD',
+    status: 0, // Chờ xác nhận
+    note: 'Đơn đặt hàng trực tuyến mới tinh',
+    customerUsername: 'phuongltt',
+    staffName: 'Hệ thống',
+    orderDetails: [
+      {
+        id: 103,
+        productVariantId: 21,
+        sku: 'ADI-UB22-WHT-39',
+        productName: 'Giày Chạy Bộ Adidas Ultraboost 22',
+        size: 39,
+        color: 'Trắng',
+        quantity: 1,
+        unitPrice: 3900000,
+        subTotal: 3900000
+      }
+    ]
+  },
+  {
+    id: 4,
+    orderCode: 'HD-WEB-004',
+    customerName: 'Nguyễn Văn Khiêm',
+    customerPhone: '0912345678',
+    deliveryAddress: '123 Phố Huế, Quận Hai Bà Trưng, Hà Nội',
+    createdDate: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+    totalAmount: 1950000,
+    paymentMethod: 'Chuyển khoản',
+    status: 1, // Chờ giao hàng
+    note: 'Đã chuyển khoản qua ngân hàng Techcombank',
+    customerUsername: 'khiemnv',
+    staffName: 'Lê Thị Viên',
+    orderDetails: [
+      {
+        id: 104,
+        productVariantId: 32,
+        sku: 'PMA-CALI-WHT-41',
+        productName: 'Giày Sneaker Puma Cali Classic',
+        size: 41,
+        color: 'Trắng',
+        quantity: 1,
+        unitPrice: 1950000,
+        subTotal: 1950000
+      }
+    ]
+  },
+  {
+    id: 5,
+    orderCode: 'HD-WEB-005',
+    customerName: 'Lê Thị Thanh Phương',
+    customerPhone: '0934567890',
+    deliveryAddress: '66 Đường số 9, Quận 7, TP. HCM',
+    createdDate: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+    totalAmount: 850000,
+    paymentMethod: 'PayPal',
+    status: 3, // Đã hoàn thành
+    note: 'Đã thanh toán qua Paypal quốc tế',
+    customerUsername: 'phuongltt',
+    staffName: 'Nguyễn Văn Nhân',
+    orderDetails: [
+      {
+        id: 105,
+        productVariantId: 41,
+        sku: 'BTS-HTS-BLK-40',
+        productName: 'Giày Đi Học Biti\'s Hunter Street',
+        size: 40,
+        color: 'Đen',
+        quantity: 1,
+        unitPrice: 850000,
+        subTotal: 850000
+      }
+    ]
+  },
+  {
+    id: 6,
+    orderCode: 'HD-WEB-006',
+    customerName: 'Nguyễn Văn Khiêm',
+    customerPhone: '0912345678',
+    deliveryAddress: '123 Phố Huế, Quận Hai Bà Trưng, Hà Nội',
+    createdDate: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
+    totalAmount: 2500000,
+    paymentMethod: 'COD',
+    status: 4, // Đã hủy
+    note: 'Khách gọi điện xin hủy đơn do đi công tác đột xuất',
+    customerUsername: 'khiemnv',
+    staffName: 'Hệ thống',
+    orderDetails: [
+      {
+        id: 106,
+        productVariantId: 11,
+        sku: 'NKE-AM90-RED-40',
+        productName: 'Giày Thể Thao Nike Air Max 90',
+        size: 40,
+        color: 'Đỏ',
+        quantity: 1,
+        unitPrice: 2500000,
+        subTotal: 2500000
+      }
+    ]
+  }
+];
+
+function initializeMockOrders() {
+  const existing = localStorage.getItem('mock_orders_db');
+  if (existing) return JSON.parse(existing);
+  localStorage.setItem('mock_orders_db', JSON.stringify(defaultOrders));
+  return defaultOrders;
+}
+
+function getMockOrdersList(keyword, status, orderType, page, size) {
+  let list = initializeMockOrders();
+  
+  if (orderType === 'POS') {
+    list = list.filter(o => o.orderCode.startsWith('HD-POS-'));
+  } else if (orderType === 'WEB') {
+    list = list.filter(o => o.orderCode.startsWith('HD-WEB-'));
+  }
+
+  if (status !== null && status !== undefined) {
+    list = list.filter(o => o.status === parseInt(status));
+  }
+  
+  if (keyword) {
+    const kw = keyword.toLowerCase();
+    list = list.filter(o => 
+      o.orderCode.toLowerCase().includes(kw) || 
+      o.customerName.toLowerCase().includes(kw) ||
+      o.customerPhone.includes(kw)
+    );
+  }
+  
+  // Sort descending by date
+  list.sort((a, b) => new Date(b.createdDate) - new Date(a.createdDate));
+  
+  const start = page * size;
+  const end = start + size;
+  const content = list.slice(start, end);
+  const totalPages = Math.ceil(list.length / size);
+  
+  return {
+    content,
+    totalPages,
+    totalElements: list.length,
+    size,
+    number: page
+  };
+}
+
+function createMockOrder(data) {
+  const list = initializeMockOrders();
+  const products = initializeMockProducts();
+  const customers = initializeMockCustomers();
+  const staffs = initializeMockStaffs();
+  
+  const orderDetails = [];
+  let totalAmount = 0;
+  
+  // Check inventory first
+  const orderItems = data.orderDetails || [];
+  for (const item of orderItems) {
+    let foundVariant = null;
+    let foundProduct = null;
+    
+    // Find variant in mock products
+    for (const p of products) {
+      const v = (p.bienTheList || []).find(x => x.id === item.productVariantId);
+      if (v) {
+        foundVariant = v;
+        foundProduct = p;
+        break;
+      }
+    }
+    
+    if (!foundVariant) {
+      throw { response: { status: 400, data: { message: 'Không tìm thấy sản phẩm chi tiết ID: ' + item.productVariantId } } };
+    }
+    
+    if (foundVariant.soLuongTon < item.quantity) {
+      throw { response: { status: 400, data: { message: `Sản phẩm '${foundProduct.tenSanPham}' chỉ còn ${foundVariant.soLuongTon} đôi trong kho.` } } };
+    }
+  }
+  
+  // Deduct inventory and build details
+  for (const item of orderItems) {
+    let foundVariant = null;
+    let foundProduct = null;
+    
+    for (const p of products) {
+      const v = (p.bienTheList || []).find(x => x.id === item.productVariantId);
+      if (v) {
+        foundVariant = v;
+        foundProduct = p;
+        break;
+      }
+    }
+    
+    // Subtract stock
+    foundVariant.soLuongTon -= item.quantity;
+    
+    const subTotal = foundVariant.giaBan * item.quantity;
+    totalAmount += subTotal;
+    
+    orderDetails.push({
+      id: Math.floor(1000 + Math.random() * 9000),
+      productVariantId: item.productVariantId,
+      sku: foundVariant.maSku,
+      productName: foundProduct.tenSanPham,
+      size: foundVariant.giaTriKichCo || 40,
+      color: foundVariant.tenMauSac || 'Màu',
+      quantity: item.quantity,
+      unitPrice: foundVariant.giaBan,
+      subTotal
+    });
+  }
+  
+  // Save updated products stock
+  localStorage.setItem('mock_products_db', JSON.stringify(products));
+  
+  // Voucher application
+  let tienGiamGia = 0;
+  let voucherCode = null;
+  if (data.voucherCode) {
+    try {
+      const voucher = applyMockVoucher(data.voucherCode, totalAmount);
+      if (voucher.loaiVoucher === 1) { // Tiền mặt
+        tienGiamGia = voucher.giaTriGiam;
+      } else { // Phần trăm
+        tienGiamGia = totalAmount * (voucher.giaTriGiam / 100);
+        if (voucher.giaTriGiamToiDa && tienGiamGia > voucher.giaTriGiamToiDa) {
+          tienGiamGia = voucher.giaTriGiamToiDa;
+        }
+      }
+      if (tienGiamGia > totalAmount) {
+        tienGiamGia = totalAmount;
+      }
+      voucherCode = voucher.maVoucher;
+
+      // Deduct voucher quantity
+      const vouchersList = initializeMockVouchers();
+      const vIdx = vouchersList.findIndex(v => v.id === voucher.id);
+      if (vIdx !== -1) {
+        vouchersList[vIdx].soLuong -= 1;
+        localStorage.setItem('mock_vouchers_db', JSON.stringify(vouchersList));
+      }
+    } catch (err) {
+      throw err;
+    }
+  }
+
+  const finalAmount = totalAmount - tienGiamGia;
+
+  // Find customer username
+  let customerUsername = 'Khách lẻ';
+  if (data.customerUserId) {
+    const cust = customers.find(c => c.id === data.customerUserId);
+    if (cust) customerUsername = cust.tenDangNhap;
+  }
+  
+  // Find staff name
+  let staffName = 'Hệ thống';
+  if (data.staffUserId) {
+    const stf = staffs.find(s => s.id === data.staffUserId);
+    if (stf) staffName = stf.hoTen;
+  }
+  
+  const status = data.status !== undefined ? data.status : 3; // Default Completed for POS
+  
+  const newOrder = {
+    id: Math.floor(100 + Math.random() * 900),
+    orderCode: 'HD-' + Math.floor(100000 + Math.random() * 900000),
+    customerName: data.customerName || 'Khách lẻ',
+    customerPhone: data.customerPhone || '',
+    deliveryAddress: data.deliveryAddress || 'Mua tại quầy',
+    createdDate: new Date().toISOString(),
+    totalAmount: finalAmount,
+    tienGiamGia,
+    voucherCode,
+    paymentMethod: data.paymentMethod || 'Tiền mặt',
+    status,
+    note: data.note || '',
+    customerUsername,
+    staffName,
+    orderDetails
+  };
+  
+  list.push(newOrder);
+  localStorage.setItem('mock_orders_db', JSON.stringify(list));
+  return newOrder;
+}
+
+function updateMockOrderStatus(id, newStatus) {
+  const list = initializeMockOrders();
+  const idx = list.findIndex(o => o.id === id);
+  if (idx === -1) {
+    throw { response: { status: 404, data: { message: 'Không tìm thấy hóa đơn' } } };
+  }
+  
+  const order = list[idx];
+  const oldStatus = order.status;
+  
+  if (oldStatus === newStatus) return order;
+  
+  const products = initializeMockProducts();
+  
+  // If transitioning to cancelled (4) and not already cancelled
+  if (newStatus === 4 && oldStatus !== 4) {
+    for (const item of order.orderDetails) {
+      for (const p of products) {
+        const v = (p.bienTheList || []).find(x => x.id === item.productVariantId);
+        if (v) {
+          v.soLuongTon += item.quantity;
+          break;
+        }
+      }
+    }
+    localStorage.setItem('mock_products_db', JSON.stringify(products));
+
+    // Restore Voucher quantity
+    if (order.voucherCode) {
+      const vouchersList = initializeMockVouchers();
+      const vIdx = vouchersList.findIndex(v => v.maVoucher === order.voucherCode);
+      if (vIdx !== -1) {
+        vouchersList[vIdx].soLuong += 1;
+        localStorage.setItem('mock_vouchers_db', JSON.stringify(vouchersList));
+      }
+    }
+  }
+  // If restoring from cancelled
+  else if (oldStatus === 4 && newStatus !== 4) {
+    // Check inventory first
+    for (const item of order.orderDetails) {
+      let foundVariant = null;
+      let foundProduct = null;
+      for (const p of products) {
+        const v = (p.bienTheList || []).find(x => x.id === item.productVariantId);
+        if (v) {
+          foundVariant = v;
+          foundProduct = p;
+          break;
+        }
+      }
+      if (foundVariant && foundVariant.soLuongTon < item.quantity) {
+        throw { response: { status: 400, data: { message: `Không thể phục hồi đơn hàng! Sản phẩm '${foundProduct.tenSanPham}' không đủ số lượng tồn trong kho.` } } };
+      }
+    }
+
+    // Check voucher first
+    if (order.voucherCode) {
+      const vouchersList = initializeMockVouchers();
+      const vIdx = vouchersList.findIndex(v => v.maVoucher === order.voucherCode);
+      if (vIdx !== -1 && vouchersList[vIdx].soLuong <= 0) {
+        throw { response: { status: 400, data: { message: 'Không thể phục hồi đơn hàng! Mã voucher đã hết lượt sử dụng.' } } };
+      }
+    }
+    
+    // Deduct inventory
+    for (const item of order.orderDetails) {
+      for (const p of products) {
+        const v = (p.bienTheList || []).find(x => x.id === item.productVariantId);
+        if (v) {
+          v.soLuongTon -= item.quantity;
+          break;
+        }
+      }
+    }
+    localStorage.setItem('mock_products_db', JSON.stringify(products));
+
+    // Deduct voucher quantity
+    if (order.voucherCode) {
+      const vouchersList = initializeMockVouchers();
+      const vIdx = vouchersList.findIndex(v => v.maVoucher === order.voucherCode);
+      if (vIdx !== -1) {
+        vouchersList[vIdx].soLuong -= 1;
+        localStorage.setItem('mock_vouchers_db', JSON.stringify(vouchersList));
+      }
+    }
+  }
+  
+  order.status = newStatus;
+  list[idx] = order;
+  localStorage.setItem('mock_orders_db', JSON.stringify(list));
+  return order;
+}
+
+// --- VOUCHER MOCK DB IMPLEMENTATION ---
+const defaultVouchers = [
+  {
+    id: 1,
+    maVoucher: 'GIAM50K',
+    tenVoucher: 'Giảm 50K đơn từ 350K',
+    loaiVoucher: 1,
+    giaTriGiam: 50000,
+    giaTriGiamToiDa: null,
+    donToiThieu: 350000,
+    soLuong: 100,
+    ngayBatDau: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
+    ngayKetThuc: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
+    trangThai: 1
+  },
+  {
+    id: 2,
+    maVoucher: 'HE2026',
+    tenVoucher: 'Giảm 10% tối đa 100K đơn từ 500K',
+    loaiVoucher: 0,
+    giaTriGiam: 10,
+    giaTriGiamToiDa: 100000,
+    donToiThieu: 500000,
+    soLuong: 50,
+    ngayBatDau: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
+    ngayKetThuc: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
+    trangThai: 1
+  },
+  {
+    id: 3,
+    maVoucher: 'SVIP',
+    tenVoucher: 'Khách hàng siêu VIP giảm 20%',
+    loaiVoucher: 0,
+    giaTriGiam: 20,
+    giaTriGiamToiDa: null,
+    donToiThieu: 0,
+    soLuong: 10,
+    ngayBatDau: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
+    ngayKetThuc: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
+    trangThai: 1
+  },
+  {
+    id: 4,
+    maVoucher: 'EXPIRED',
+    tenVoucher: 'Mã giảm giá hết hạn',
+    loaiVoucher: 1,
+    giaTriGiam: 100000,
+    giaTriGiamToiDa: null,
+    donToiThieu: 200000,
+    soLuong: 5,
+    ngayBatDau: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
+    ngayKetThuc: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
+    trangThai: 1
+  }
+];
+
+function initializeMockVouchers() {
+  const existing = localStorage.getItem('mock_vouchers_db');
+  if (existing) return JSON.parse(existing);
+  localStorage.setItem('mock_vouchers_db', JSON.stringify(defaultVouchers));
+  return defaultVouchers;
+}
+
+function getMockVouchersList(keyword, status, page, size) {
+  let list = initializeMockVouchers();
+  if (keyword) {
+    const kw = keyword.toLowerCase();
+    list = list.filter(v => v.maVoucher.toLowerCase().includes(kw) || v.tenVoucher.toLowerCase().includes(kw));
+  }
+  if (status !== null && status !== undefined) {
+    list = list.filter(v => v.trangThai === status);
+  }
+  const start = page * size;
+  const end = start + size;
+  const content = list.slice(start, end);
+  const totalPages = Math.ceil(list.length / size);
+  return {
+    content,
+    totalPages,
+    totalElements: list.length,
+    size,
+    number: page
+  };
+}
+
+function createMockVoucher(data) {
+  const list = initializeMockVouchers();
+  const cleanCode = data.maVoucher.trim().toUpperCase();
+  if (list.some(v => v.maVoucher.toUpperCase() === cleanCode)) {
+    throw { response: { status: 400, data: { message: `Mã voucher '${cleanCode}' đã tồn tại trong hệ thống` } } };
+  }
+  const start = new Date(data.ngayBatDau);
+  const end = new Date(data.ngayKetThuc);
+  if (end <= start) {
+    throw { response: { status: 400, data: { message: 'Ngày kết thúc phải sau ngày bắt đầu' } } };
+  }
+  const newVoucher = {
+    id: Math.floor(100 + Math.random() * 900),
+    maVoucher: cleanCode,
+    tenVoucher: data.tenVoucher,
+    loaiVoucher: parseInt(data.loaiVoucher),
+    giaTriGiam: parseFloat(data.giaTriGiam),
+    giaTriGiamToiDa: data.giaTriGiamToiDa ? parseFloat(data.giaTriGiamToiDa) : null,
+    donToiThieu: data.donToiThieu ? parseFloat(data.donToiThieu) : 0,
+    soLuong: parseInt(data.soLuong),
+    ngayBatDau: data.ngayBatDau,
+    ngayKetThuc: data.ngayKetThuc,
+    trangThai: data.trangThai !== undefined ? parseInt(data.trangThai) : 1,
+    ngayTao: new Date().toISOString()
+  };
+  list.push(newVoucher);
+  localStorage.setItem('mock_vouchers_db', JSON.stringify(list));
+  return newVoucher;
+}
+
+function updateMockVoucher(id, data) {
+  const list = initializeMockVouchers();
+  const idx = list.findIndex(v => v.id === id);
+  if (idx === -1) {
+    throw { response: { status: 404, data: { message: 'Không tìm thấy voucher với ID: ' + id } } };
+  }
+  const cleanCode = data.maVoucher.trim().toUpperCase();
+  if (list.some((v, index) => v.maVoucher.toUpperCase() === cleanCode && index !== idx)) {
+    throw { response: { status: 400, data: { message: `Mã voucher '${cleanCode}' đã tồn tại trong hệ thống` } } };
+  }
+  const start = new Date(data.ngayBatDau);
+  const end = new Date(data.ngayKetThuc);
+  if (end <= start) {
+    throw { response: { status: 400, data: { message: 'Ngày kết thúc phải sau ngày bắt đầu' } } };
+  }
+  list[idx] = {
+    ...list[idx],
+    maVoucher: cleanCode,
+    tenVoucher: data.tenVoucher,
+    loaiVoucher: parseInt(data.loaiVoucher),
+    giaTriGiam: parseFloat(data.giaTriGiam),
+    giaTriGiamToiDa: data.giaTriGiamToiDa ? parseFloat(data.giaTriGiamToiDa) : null,
+    donToiThieu: data.donToiThieu ? parseFloat(data.donToiThieu) : 0,
+    soLuong: parseInt(data.soLuong),
+    ngayBatDau: data.ngayBatDau,
+    ngayKetThuc: data.ngayKetThuc,
+    trangThai: data.trangThai !== undefined ? parseInt(data.trangThai) : 1
+  };
+  localStorage.setItem('mock_vouchers_db', JSON.stringify(list));
+  return list[idx];
+}
+
+function deleteMockVoucher(id) {
+  const list = initializeMockVouchers();
+  const idx = list.findIndex(v => v.id === id);
+  if (idx !== -1) {
+    list.splice(idx, 1);
+    localStorage.setItem('mock_vouchers_db', JSON.stringify(list));
+  }
+}
+
+function applyMockVoucher(code, orderAmount) {
+  const list = initializeMockVouchers();
+  const cleanCode = code.trim().toUpperCase();
+  const voucher = list.find(v => v.maVoucher.toUpperCase() === cleanCode && v.trangThai === 1);
+  if (!voucher) {
+    throw { response: { status: 400, data: { message: 'Mã voucher không tồn tại hoặc đã bị ngừng kích hoạt' } } };
+  }
+  const now = new Date();
+  const start = new Date(voucher.ngayBatDau);
+  const end = new Date(voucher.ngayKetThuc);
+  if (now < start) {
+    throw { response: { status: 400, data: { message: 'Mã giảm giá này chưa đến thời hạn áp dụng' } } };
+  }
+  if (now > end) {
+    throw { response: { status: 400, data: { message: 'Mã giảm giá này đã hết hạn sử dụng' } } };
+  }
+  if (voucher.soLuong <= 0) {
+    throw { response: { status: 400, data: { message: 'Mã giảm giá này đã hết lượt sử dụng' } } };
+  }
+  if (orderAmount < voucher.donToiThieu) {
+    throw { response: { status: 400, data: { message: `Giá trị đơn hàng chưa đạt tối thiểu để áp dụng mã này (Tối thiểu: ${voucher.donToiThieu.toLocaleString()}đ)` } } };
+  }
+  return voucher;
 }
 
 export default api;

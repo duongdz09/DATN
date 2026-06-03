@@ -475,7 +475,7 @@ function handleImageError(e) {
 }
 
 .btn-primary-admin {
-  background-color: #4e73df;
+  background-color: var(--accent-color);
   color: white;
   padding: 0.6rem 1.2rem;
   font-weight: 600;
@@ -484,7 +484,7 @@ function handleImageError(e) {
 }
 
 .btn-primary-admin:hover {
-  background-color: #2e59d9;
+  background-color: var(--accent-hover);
 }
 
 /* KPIs Top Row */
@@ -587,7 +587,7 @@ function handleImageError(e) {
 }
 
 .input-search:focus {
-  border-color: #4e73df;
+  border-color: var(--accent-color);
 }
 
 .filter-dropdowns {
@@ -639,7 +639,7 @@ function handleImageError(e) {
   width: 32px;
   height: 32px;
   border: 3px solid #f1f5f9;
-  border-top-color: #4e73df;
+  border-top-color: var(--accent-color);
   border-radius: 50%;
   animation: spin 1s linear infinite;
   margin: 0 auto 1rem;
@@ -685,7 +685,7 @@ function handleImageError(e) {
 
 .btn-toggle-row:hover {
   background-color: #f1f5f9;
-  color: #4e73df;
+  color: var(--accent-color);
 }
 
 .row-expanded td {
@@ -829,11 +829,11 @@ function handleImageError(e) {
 
 .action-btn.edit {
   background-color: rgba(78, 115, 223, 0.1);
-  color: #4e73df;
+  color: var(--accent-color);
 }
 
 .action-btn.edit:hover {
-  background-color: #4e73df;
+  background-color: var(--accent-color);
   color: white;
 }
 

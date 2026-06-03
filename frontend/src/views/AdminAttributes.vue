@@ -478,7 +478,7 @@ async function deleteItem(id) {
 }
 
 .btn-primary-admin {
-  background-color: #4e73df;
+  background-color: var(--accent-color);
   color: white;
   padding: 0.6rem 1.2rem;
   font-weight: 600;
@@ -487,7 +487,7 @@ async function deleteItem(id) {
 }
 
 .btn-primary-admin:hover {
-  background-color: #2e59d9;
+  background-color: var(--accent-hover);
 }
 
 /* Tabs Navigation Styling */
@@ -523,7 +523,7 @@ async function deleteItem(id) {
 
 .tab-btn.active {
   background-color: #eaecf8;
-  color: #4e73df;
+  color: var(--accent-color);
 }
 
 .tab-icon {
@@ -549,7 +549,7 @@ async function deleteItem(id) {
   width: 32px;
   height: 32px;
   border: 3px solid #f1f5f9;
-  border-top-color: #4e73df;
+  border-top-color: var(--accent-color);
   border-radius: 50%;
   animation: spin 1s linear infinite;
   margin: 0 auto 1rem;
@@ -663,11 +663,11 @@ async function deleteItem(id) {
 
 .btn-action.edit {
   background-color: rgba(78, 115, 223, 0.1);
-  color: #4e73df;
+  color: var(--accent-color);
 }
 
 .btn-action.edit:hover {
-  background-color: #4e73df;
+  background-color: var(--accent-color);
   color: white;
 }
 
@@ -786,7 +786,7 @@ async function deleteItem(id) {
 }
 
 .form-input:focus, .form-textarea:focus {
-  border-color: #4e73df;
+  border-color: var(--accent-color);
   box-shadow: 0 0 0 3px rgba(78, 115, 223, 0.15);
 }
 
@@ -839,7 +839,7 @@ async function deleteItem(id) {
 }
 
 .btn-modal-submit {
-  background-color: #4e73df;
+  background-color: var(--accent-color);
   color: white;
   padding: 0.55rem 1.5rem;
   font-weight: 600;
@@ -848,7 +848,7 @@ async function deleteItem(id) {
 }
 
 .btn-modal-submit:hover:not(:disabled) {
-  background-color: #2e59d9;
+  background-color: var(--accent-hover);
 }
 
 .btn-modal-submit:disabled {

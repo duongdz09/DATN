@@ -34,9 +34,17 @@
           <span class="menu-icon">🏷️</span>
           <span class="menu-text" v-if="!isSidebarCollapsed">% Giảm giá</span>
         </router-link>
+        <router-link to="/admin/vouchers" class="menu-item" active-class="active">
+          <span class="menu-icon">🎟️</span>
+          <span class="menu-text" v-if="!isSidebarCollapsed">Mã giảm giá</span>
+        </router-link>
         <router-link to="/admin/orders" class="menu-item" active-class="active">
           <span class="menu-icon">🛒</span>
           <span class="menu-text" v-if="!isSidebarCollapsed">Đơn hàng</span>
+        </router-link>
+        <router-link to="/admin/invoices" class="menu-item" active-class="active">
+          <span class="menu-icon">📄</span>
+          <span class="menu-text" v-if="!isSidebarCollapsed">Hóa đơn</span>
         </router-link>
         <router-link to="/admin/customers" class="menu-item" active-class="active">
           <span class="menu-icon">👥</span>
@@ -117,32 +125,36 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+
 .admin-layout {
   /* Force clean light theme variables in admin sub-tree */
-  --bg-primary: #f8f9fc;
+  --bg-primary: #f5f7fb;
   --bg-secondary: #ffffff;
-  --bg-tertiary: #f8f9fc;
-  --accent-color: #4e73df;
-  --accent-hover: #2e59d9;
-  --text-primary: #1e293b;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
-  --glass-bg: #ffffff;
-  --glass-border: #e3e6f0;
-  --glass-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  --bg-tertiary: #f5f7fb;
+  --accent-color: #3b82f6; /* Modern Blue */
+  --accent-hover: #1d4ed8;
+  --text-primary: #0f172a; /* Slate 900 */
+  --text-secondary: #475569; /* Slate 600 */
+  --text-muted: #94a3b8; /* Slate 400 */
+  --glass-bg: rgba(255, 255, 255, 0.85);
+  --glass-border: #e2e8f0;
+  --glass-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.03), 0 4px 6px -4px rgba(15, 23, 42, 0.03);
 
   display: flex;
   min-height: 100vh;
   width: 100vw;
   background-color: var(--bg-primary);
   color: var(--text-primary);
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* Sidebar styling */
 .admin-sidebar {
-  width: 250px;
+  width: 260px;
   background-color: #ffffff;
-  border-right: 1px solid #e3e6f0;
+  border-right: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -151,7 +163,7 @@ onUnmounted(() => {
 }
 
 .admin-sidebar.collapsed {
-  width: 70px;
+  width: 80px;
 }
 
 .sidebar-brand {
@@ -160,7 +172,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 0.8rem;
   padding: 0 1.5rem;
-  border-bottom: 1px solid #e3e6f0;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .admin-sidebar.collapsed .sidebar-brand {
@@ -171,27 +183,27 @@ onUnmounted(() => {
 .brand-logo-box {
   width: 36px;
   height: 36px;
-  background-color: #4e73df;
-  border-radius: 8px;
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 4px 6px rgba(78, 115, 223, 0.2);
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
 }
 
 .brand-text {
   font-weight: 800;
   font-size: 1.25rem;
-  color: #1e293b;
-  letter-spacing: 0.5px;
+  color: #0f172a;
+  letter-spacing: -0.5px;
 }
 
 .sidebar-menu {
   display: flex;
   flex-direction: column;
-  padding: 1rem 0.5rem;
-  gap: 0.4rem;
+  padding: 1.25rem 0.75rem;
+  gap: 0.35rem;
 }
 
 .menu-item {
@@ -199,11 +211,12 @@ onUnmounted(() => {
   align-items: center;
   gap: 1rem;
   padding: 0.8rem 1rem;
-  border-radius: 8px;
-  color: #475569;
-  font-weight: 500;
-  transition: all 0.2s ease;
-  font-size: 0.95rem;
+  border-radius: 10px;
+  color: #64748b;
+  font-weight: 550;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  font-size: 0.92rem;
+  position: relative;
 }
 
 .admin-sidebar.collapsed .menu-item {
@@ -212,20 +225,41 @@ onUnmounted(() => {
 }
 
 .menu-icon {
-  font-size: 1.1rem;
-  width: 20px;
+  font-size: 1.2rem;
+  width: 24px;
   text-align: center;
+  transition: transform 0.2s ease;
 }
 
 .menu-item:hover {
-  background-color: #f1f5f9;
-  color: #1e293b;
+  background-color: #f8fafc;
+  color: #0f172a;
+  transform: translateX(4px);
+}
+
+.admin-sidebar.collapsed .menu-item:hover {
+  transform: none;
+}
+
+.menu-item:hover .menu-icon {
+  transform: scale(1.15);
 }
 
 .menu-item.active {
-  background-color: #eaecf8;
-  color: #4e73df;
+  background-color: rgba(59, 130, 246, 0.08);
+  color: #3b82f6;
   font-weight: 600;
+}
+
+.menu-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 25%;
+  height: 50%;
+  width: 4px;
+  background-color: #3b82f6;
+  border-radius: 0 4px 4px 0;
 }
 
 /* Main Area styling */
@@ -238,8 +272,10 @@ onUnmounted(() => {
 
 .admin-header {
   height: 70px;
-  background-color: #ffffff;
-  border-bottom: 1px solid #e3e6f0;
+  background-color: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid #e2e8f0;
   display: flex;
   align-items: center;
   padding: 0 2rem;
@@ -251,41 +287,53 @@ onUnmounted(() => {
 
 .toggle-btn {
   background: transparent;
-  color: #858796;
+  color: #64748b;
   border: none;
   cursor: pointer;
   outline: none;
+  padding: 8px;
+  border-radius: 8px;
+  transition: background-color 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toggle-btn:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
 }
 
 .header-search {
   position: relative;
-  width: 300px;
+  width: 320px;
 }
 
 .search-icon {
   position: absolute;
-  left: 12px;
+  left: 14px;
   top: 50%;
   transform: translateY(-50%);
-  color: #a0aec0;
+  color: #94a3b8;
+  font-size: 0.9rem;
 }
 
 .search-input {
   width: 100%;
-  background-color: #f8f9fc;
-  border: 1px solid #e3e6f0;
-  border-radius: 10px;
-  padding: 0.6rem 1rem 0.6rem 2.2rem;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 0.6rem 1rem 0.6rem 2.4rem;
   outline: none;
-  font-size: 0.85rem;
-  color: #495057;
+  font-size: 0.88rem;
+  color: #0f172a;
   transition: all 0.2s ease;
 }
 
 .search-input:focus {
-  border-color: #4e73df;
+  border-color: #3b82f6;
   background-color: #ffffff;
-  box-shadow: 0 0 0 3px rgba(78, 115, 223, 0.15);
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
 }
 
 .header-actions {
@@ -297,48 +345,83 @@ onUnmounted(() => {
 .noti-badge-wrapper {
   position: relative;
   cursor: pointer;
-  font-size: 1.2rem;
-  color: #858796;
+  font-size: 1.25rem;
+  color: #64748b;
+  padding: 8px;
+  border-radius: 8px;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.noti-badge-wrapper:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
 }
 
 .noti-dot {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: 6px;
+  right: 6px;
   width: 8px;
   height: 8px;
-  background-color: #e74a3b;
+  background-color: #ef4444;
   border-radius: 50%;
-  border: 1.5px solid white;
+  border: 2px solid white;
 }
 
 .admin-profile {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.75rem;
   cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 10px;
+  transition: background-color 0.2s;
+}
+
+.admin-profile:hover {
+  background-color: #f1f5f9;
 }
 
 .profile-avatar {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background-color: #4e73df;
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
   color: white;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 4px rgba(78,115,223,0.2);
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.2);
+  border: 2px solid #e2e8f0;
 }
 
 .profile-name {
   font-size: 0.9rem;
   font-weight: 600;
-  color: #1e293b;
+  color: #0f172a;
 }
 
 .admin-content-area {
   padding: 2rem;
   flex-grow: 1;
+}
+
+/* Custom Scrollbar for sidebar and scroll areas */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }
 </style>
