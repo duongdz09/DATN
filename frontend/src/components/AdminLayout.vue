@@ -46,6 +46,10 @@
           <span class="menu-icon">📄</span>
           <span class="menu-text" v-if="!isSidebarCollapsed">Hóa đơn</span>
         </router-link>
+        <router-link to="/admin/returns" class="menu-item" active-class="active">
+          <span class="menu-icon">🔄</span>
+          <span class="menu-text" v-if="!isSidebarCollapsed">Đổi / Trả hàng</span>
+        </router-link>
         <router-link to="/admin/customers" class="menu-item" active-class="active">
           <span class="menu-icon">👥</span>
           <span class="menu-text" v-if="!isSidebarCollapsed">Khách hàng</span>

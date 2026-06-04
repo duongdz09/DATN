@@ -33,6 +33,7 @@ public class DataInitializer implements CommandLineRunner {
     private final HoaDonRepository hoaDonRepository;
     private final HoaDonChiTietRepository hoaDonChiTietRepository;
     private final VoucherRepository voucherRepository;
+    private final DoiTraHangRepository doiTraHangRepository;
 
     @Override
     @Transactional
@@ -498,6 +499,62 @@ public class DataInitializer implements CommandLineRunner {
                         .build();
                 hd6 = hoaDonRepository.save(hd6);
                 hoaDonChiTietRepository.save(HoaDonChiTiet.builder().hoaDon(hd6).sanPhamChiTiet(var1).soLuong(1).donGia(var1.getGiaBan()).build());
+            }
+        }
+
+        // 11. Seed DoiTraHang (Returns & Exchanges)
+        if (doiTraHangRepository.count() == 0) {
+            List<HoaDon> orders = hoaDonRepository.findAll();
+            if (orders.size() >= 5) {
+                HoaDon hd1 = orders.stream().filter(h -> h.getMaHoaDon().equals("HD-POS-001")).findFirst().orElse(null);
+                HoaDon hd5 = orders.stream().filter(h -> h.getMaHoaDon().equals("HD-WEB-005")).findFirst().orElse(null);
+                
+                NguoiDung staff1 = nguoiDungRepository.findByTenDangNhap("staff1").orElse(null);
+
+                if (hd1 != null && !hd1.getChiTietHoaDons().isEmpty()) {
+                    HoaDonChiTiet dt1 = hd1.getChiTietHoaDons().get(0);
+                    // Đổi hàng: đổi từ size 40 sang size 41
+                    List<SanPhamChiTiet> variants = sanPhamChiTietRepository.findAll();
+                    SanPhamChiTiet newVar = variants.stream()
+                            .filter(v -> v.getSanPham().getId().equals(dt1.getSanPhamChiTiet().getSanPham().getId()) && v.getKichCo().getGiaTri() == 41)
+                            .findFirst().orElse(null);
+
+                    doiTraHangRepository.save(DoiTraHang.builder()
+                            .maYeuCau("DT-00000001")
+                            .hoaDon(hd1)
+                            .hoaDonChiTiet(dt1)
+                            .soLuong(1)
+                            .kieuYeuCau(1) // Đổi hàng
+                            .lyDo("Size 40 hơi chật, đổi sang size 41")
+                            .ngayTao(LocalDateTime.now().minusDays(1))
+                            .ngayXuLy(LocalDateTime.now())
+                            .trangThai(2) // Đã hoàn thành
+                            .sanPhamChiTietMoi(newVar)
+                            .phiDoiTra(BigDecimal.ZERO)
+                            .tienHoanTra(BigDecimal.ZERO)
+                            .ghiChu("Đã đổi hàng thành công tại quầy")
+                            .nhanVien(staff1)
+                            .build());
+                }
+
+                if (hd5 != null && !hd5.getChiTietHoaDons().isEmpty()) {
+                    HoaDonChiTiet dt5 = hd5.getChiTietHoaDons().get(0);
+                    // Trả hàng: rách da
+                    doiTraHangRepository.save(DoiTraHang.builder()
+                            .maYeuCau("DT-00000002")
+                            .hoaDon(hd5)
+                            .hoaDonChiTiet(dt5)
+                            .soLuong(1)
+                            .kieuYeuCau(0) // Trả hàng hoàn tiền
+                            .lyDo("Đế giày bị bong keo nhẹ")
+                            .ngayTao(LocalDateTime.now().minusHours(4))
+                            .trangThai(0) // Chờ xử lý
+                            .phiDoiTra(BigDecimal.ZERO)
+                            .tienHoanTra(dt5.getDonGia())
+                            .ghiChu("Khách gửi bưu điện yêu cầu hoàn tiền")
+                            .nhanVien(null)
+                            .build());
+                }
             }
         }
     }

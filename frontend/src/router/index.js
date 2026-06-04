@@ -16,6 +16,7 @@ import AdminOrders from '../views/AdminOrders.vue';
 import AdminInvoices from '../views/AdminInvoices.vue';
 import AdminPOS from '../views/AdminPOS.vue';
 import AdminVouchers from '../views/AdminVouchers.vue';
+import AdminReturns from '../views/AdminReturns.vue';
 
 const routes = [
   {
@@ -109,6 +110,11 @@ const routes = [
     path: '/admin/pos',
     name: 'AdminPOS',
     component: AdminPOS,
+  },
+  {
+    path: '/admin/returns',
+    name: 'AdminReturns',
+    component: AdminReturns,
   }
 ];
 
