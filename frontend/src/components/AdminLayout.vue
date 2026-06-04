@@ -14,7 +14,7 @@
       </div>
 
       <nav class="sidebar-menu">
-        <router-link to="/admin" class="menu-item" exact-active-class="active">
+        <router-link v-if="authStore.isAdmin" to="/admin" class="menu-item" exact-active-class="active">
           <span class="menu-icon">🏠</span>
           <span class="menu-text" v-if="!isSidebarCollapsed">Tổng quan</span>
         </router-link>
@@ -26,15 +26,23 @@
           <span class="menu-icon">👟</span>
           <span class="menu-text" v-if="!isSidebarCollapsed">Sản phẩm</span>
         </router-link>
-        <router-link to="/admin/attributes" class="menu-item" active-class="active">
+        <router-link v-if="authStore.isAdmin" to="/admin/attributes" class="menu-item" active-class="active">
           <span class="menu-icon">⚙️</span>
           <span class="menu-text" v-if="!isSidebarCollapsed">Thuộc tính</span>
         </router-link>
-        <router-link to="/admin/promotions" class="menu-item" active-class="active">
+        <router-link v-if="authStore.isAdmin" to="/admin/suppliers" class="menu-item" active-class="active">
+          <span class="menu-icon">🚚</span>
+          <span class="menu-text" v-if="!isSidebarCollapsed">Nhà cung cấp</span>
+        </router-link>
+        <router-link v-if="authStore.isAdmin" to="/admin/imports" class="menu-item" active-class="active">
+          <span class="menu-icon">📦</span>
+          <span class="menu-text" v-if="!isSidebarCollapsed">Nhập kho</span>
+        </router-link>
+        <router-link v-if="authStore.isAdmin" to="/admin/promotions" class="menu-item" active-class="active">
           <span class="menu-icon">🏷️</span>
           <span class="menu-text" v-if="!isSidebarCollapsed">% Giảm giá</span>
         </router-link>
-        <router-link to="/admin/vouchers" class="menu-item" active-class="active">
+        <router-link v-if="authStore.isAdmin" to="/admin/vouchers" class="menu-item" active-class="active">
           <span class="menu-icon">🎟️</span>
           <span class="menu-text" v-if="!isSidebarCollapsed">Mã giảm giá</span>
         </router-link>
@@ -54,11 +62,11 @@
           <span class="menu-icon">👥</span>
           <span class="menu-text" v-if="!isSidebarCollapsed">Khách hàng</span>
         </router-link>
-        <router-link to="/admin/staffs" class="menu-item" active-class="active">
+        <router-link v-if="authStore.isAdmin" to="/admin/staffs" class="menu-item" active-class="active">
           <span class="menu-icon">👨‍💼</span>
           <span class="menu-text" v-if="!isSidebarCollapsed">Nhân viên</span>
         </router-link>
-        <router-link to="/admin/analytics" class="menu-item" active-class="active">
+        <router-link v-if="authStore.isAdmin" to="/admin/analytics" class="menu-item" active-class="active">
           <span class="menu-icon">📊</span>
           <span class="menu-text" v-if="!isSidebarCollapsed">Thống kê</span>
         </router-link>
@@ -83,6 +91,15 @@
         </div>
 
         <div class="header-actions">
+          <!-- Role Switcher for testing/demo purposes -->
+          <div class="test-role-switcher">
+            <span class="switcher-lbl">Quyền test:</span>
+            <select @change="handleRoleSwitch($event)" class="test-role-select">
+              <option value="ADMIN" :selected="authStore.isAdmin">🔑 ADMIN</option>
+              <option value="STAFF" :selected="authStore.isStaff">👨‍💼 STAFF</option>
+            </select>
+          </div>
+
           <div class="noti-badge-wrapper">
             <span class="noti-icon">🔔</span>
             <span class="noti-dot"></span>
@@ -94,7 +111,12 @@
                 <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
               </svg>
             </div>
-            <span class="profile-name">Admin</span>
+            <div class="profile-info-block">
+              <span class="profile-name">{{ authStore.user?.hoTen || 'Quản trị viên' }}</span>
+              <span :class="['profile-role-badge', authStore.isAdmin ? 'role-admin' : 'role-staff']">
+                {{ authStore.isAdmin ? 'Quản trị' : 'Nhân viên' }}
+              </span>
+            </div>
           </div>
         </div>
       </header>
@@ -109,11 +131,30 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue';
+import { useRouter } from 'vue-router';
+import { useAuthStore } from '../stores/auth';
+
+const router = useRouter();
+const authStore = useAuthStore();
 
 const isSidebarCollapsed = ref(false);
 
 function toggleSidebar() {
   isSidebarCollapsed.value = !isSidebarCollapsed.value;
+}
+
+function handleRoleSwitch(event) {
+  const selectedRole = event.target.value;
+  authStore.switchRole(selectedRole);
+  if (selectedRole === 'STAFF') {
+    router.push('/admin/pos');
+  } else {
+    router.push('/admin');
+  }
+  // Force reload to completely rebuild page states with new permissions
+  setTimeout(() => {
+    window.location.reload();
+  }, 100);
 }
 
 // Override body background on mount to prevent black theme leaks
@@ -427,5 +468,61 @@ onUnmounted(() => {
 
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
+}
+
+/* Demo Role Switcher styling */
+.test-role-switcher {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: #f1f5f9;
+  padding: 0.4rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+}
+
+.switcher-lbl {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.test-role-select {
+  border: none;
+  background: transparent;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0f172a;
+  outline: none;
+  cursor: pointer;
+}
+
+.profile-info-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+}
+
+.profile-role-badge {
+  font-size: 0.62rem;
+  font-weight: 800;
+  padding: 0.05rem 0.35rem;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
+.profile-role-badge.role-admin {
+  background-color: rgba(239, 68, 68, 0.08);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.profile-role-badge.role-staff {
+  background-color: rgba(245, 158, 11, 0.08);
+  color: #f59e0b;
+  border: 1px solid rgba(245, 158, 11, 0.2);
 }
 </style>

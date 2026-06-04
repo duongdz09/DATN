@@ -38,6 +38,14 @@
             </div>
             <div class="stat-icon-wrapper indigo">đ</div>
           </div>
+          <!-- Card 1.5: Lợi nhuận gộp -->
+          <div class="stat-card">
+            <div class="stat-info">
+              <span class="stat-label">Lợi nhuận gộp</span>
+              <span class="stat-value text-success">{{ formatPrice(currentStats.profit) }}</span>
+            </div>
+            <div class="stat-icon-wrapper green">📈</div>
+          </div>
           <!-- Card 2: Đơn hàng -->
           <div class="stat-card">
             <div class="stat-info">
@@ -76,11 +84,17 @@
 
         <!-- Charts Section -->
         <div class="charts-section-grid">
-          <!-- Monthly Revenue Line Chart -->
+          <!-- Monthly Revenue & Profit Line Chart -->
           <div class="chart-panel col-span-2">
-            <div class="chart-header">
-              <h3 class="chart-title">Xu hướng doanh thu (12 tháng gần nhất)</h3>
-              <span class="chart-subtitle">Đơn vị: Triệu VND</span>
+            <div class="chart-header flex justify-between items-center">
+              <div>
+                <h3 class="chart-title">Xu hướng Doanh thu & Lợi nhuận gộp</h3>
+                <span class="chart-subtitle">Đơn vị: Triệu VND</span>
+              </div>
+              <div class="chart-legends-inline">
+                <span><span class="legend-indicator blue"></span> Doanh thu</span>
+                <span><span class="legend-indicator green"></span> Lợi nhuận gộp</span>
+              </div>
             </div>
             <div class="chart-body">
               <svg viewBox="0 0 600 220" class="svg-chart">
@@ -89,20 +103,30 @@
                     <stop offset="0%" stop-color="var(--accent-color)" stop-opacity="0.25"/>
                     <stop offset="100%" stop-color="var(--accent-color)" stop-opacity="0.0"/>
                   </linearGradient>
+                  <linearGradient id="profitGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#10b981" stop-opacity="0.25"/>
+                    <stop offset="100%" stop-color="#10b981" stop-opacity="0.0"/>
+                  </linearGradient>
                 </defs>
                 <!-- Grid Lines -->
                 <line v-for="i in 5" :key="i" x1="40" :y1="20 + (i-1)*40" x2="580" :y2="20 + (i-1)*40" stroke="#f1f5f9" stroke-width="1" />
                 
-                <!-- Area path -->
+                <!-- Revenue Area path -->
                 <path :d="revenueChartPaths.area" fill="url(#revenueGrad)" />
                 
-                <!-- Line path -->
+                <!-- Profit Area path -->
+                <path :d="profitChartPaths.area" fill="url(#profitGrad)" />
+                
+                <!-- Revenue Line path -->
                 <path :d="revenueChartPaths.line" fill="none" stroke="var(--accent-color)" stroke-width="3" stroke-linecap="round" />
                 
-                <!-- Dots for each point -->
+                <!-- Profit Line path -->
+                <path :d="profitChartPaths.line" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" />
+                
+                <!-- Revenue Dots for each point -->
                 <circle 
                   v-for="(pt, idx) in revenueChartPoints" 
-                  :key="idx" 
+                  :key="'r-'+idx" 
                   :cx="pt.x" 
                   :cy="pt.y" 
                   r="5" 
@@ -111,6 +135,21 @@
                   stroke-width="2" 
                   class="chart-dot"
                   @mouseover="hoveredPoint = { type: 'revenue', idx, x: pt.x, y: pt.y, val: pt.value }"
+                  @mouseleave="hoveredPoint = null"
+                />
+
+                <!-- Profit Dots for each point -->
+                <circle 
+                  v-for="(pt, idx) in profitChartPoints" 
+                  :key="'p-'+idx" 
+                  :cx="pt.x" 
+                  :cy="pt.y" 
+                  r="5" 
+                  fill="#ffffff" 
+                  stroke="#10b981" 
+                  stroke-width="2" 
+                  class="chart-dot"
+                  @mouseover="hoveredPoint = { type: 'profit', idx, x: pt.x, y: pt.y, val: pt.value }"
                   @mouseleave="hoveredPoint = null"
                 />
 
@@ -127,7 +166,17 @@
                 :style="{ left: hoveredPoint.x + 'px', top: (hoveredPoint.y - 45) + 'px' }"
               >
                 <strong>{{ monthLabels[hoveredPoint.idx] }}</strong>
-                <div>đ{{ (hoveredPoint.val / 1000000).toFixed(1) }}M</div>
+                <div>Doanh thu: đ{{ (hoveredPoint.val / 1000000).toFixed(1) }}M</div>
+              </div>
+
+              <!-- Profit Chart Tooltip -->
+              <div 
+                v-if="hoveredPoint && hoveredPoint.type === 'profit'" 
+                class="chart-tooltip profit-tooltip"
+                :style="{ left: hoveredPoint.x + 'px', top: (hoveredPoint.y - 45) + 'px' }"
+              >
+                <strong>{{ monthLabels[hoveredPoint.idx] }}</strong>
+                <div>Lợi nhuận: đ{{ (hoveredPoint.val / 1000000).toFixed(1) }}M</div>
               </div>
             </div>
           </div>
@@ -203,7 +252,7 @@
                     class="donut-slice"
                   />
                   <!-- Inner text -->
-                  <text x="60" y="58" text-anchor="middle" class="donut-center-val">{{ stats.totalProducts }}</text>
+                  <text x="60" y="58" text-anchor="middle" class="donut-center-val">{{ analyticsData.totalProducts }}</text>
                   <text x="60" y="74" text-anchor="middle" class="donut-center-lbl">Mẫu mã</text>
                 </svg>
 
@@ -293,7 +342,11 @@
                 </thead>
                 <tbody>
                   <tr v-for="item in analyticsData.lowStockProducts" :key="item.variantId">
-                    <td><code class="sku-code">{{ item.sku }}</code></td>
+                    <td>
+                      <router-link :to="`/admin/products?keyword=${item.sku}`" class="sku-link-analytics">
+                        <code class="sku-code">{{ item.sku }}</code>
+                      </router-link>
+                    </td>
                     <td>
                       <div class="prod-desc-cell">
                         <span class="prod-name-lbl font-bold text-dark">{{ item.productName }}</span>
@@ -339,10 +392,12 @@ const analyticsData = ref({
   totalOrders: 0,
   totalCustomers: 0,
   totalRevenue: 0,
+  totalProfit: 0,
   lowStockCount: 0,
   brandData: {},
   categoryData: {},
   monthlyRevenue: [],
+  monthlyProfit: [],
   monthlyOrders: [],
   topProducts: [],
   lowStockProducts: []
@@ -369,6 +424,7 @@ async function fetchAnalytics() {
 // Compute statistics dynamically based on time period
 const currentStats = computed(() => {
   const rev = analyticsData.value.totalRevenue || 0;
+  const prof = analyticsData.value.totalProfit || 0;
   const ords = analyticsData.value.totalOrders || 0;
   const custs = analyticsData.value.totalCustomers || 0;
   const sold = ords * 1.25; // Estimate 1.25 shoes per order
@@ -376,6 +432,7 @@ const currentStats = computed(() => {
   if (selectedPeriod.value === 'today') {
     return {
       revenue: rev * 0.008,
+      profit: prof * 0.008,
       orders: Math.round(ords * 0.008) || 1,
       customers: Math.round(custs * 0.05) || 1,
       shoesSold: Math.round(sold * 0.008) || 1
@@ -383,6 +440,7 @@ const currentStats = computed(() => {
   } else if (selectedPeriod.value === '7days') {
     return {
       revenue: rev * 0.058,
+      profit: prof * 0.058,
       orders: Math.round(ords * 0.058) || 10,
       customers: Math.round(custs * 0.15) || 1,
       shoesSold: Math.round(sold * 0.058) || 12
@@ -390,6 +448,7 @@ const currentStats = computed(() => {
   } else if (selectedPeriod.value === 'month') {
     return {
       revenue: rev * 0.145,
+      profit: prof * 0.145,
       orders: Math.round(ords * 0.145) || 40,
       customers: Math.round(custs * 0.45) || 2,
       shoesSold: Math.round(sold * 0.145) || 50
@@ -397,6 +456,7 @@ const currentStats = computed(() => {
   } else { // year
     return {
       revenue: rev,
+      profit: prof,
       orders: ords,
       customers: custs,
       shoesSold: Math.round(sold)
@@ -456,7 +516,6 @@ const revenueChartPoints = computed(() => {
   if (list.length === 0) return [];
   
   const max = Math.max(...list) || 1;
-  const min = Math.min(...list) || 0;
   const height = 200;
   const width = 600;
   const paddingY = 30;
@@ -464,13 +523,44 @@ const revenueChartPoints = computed(() => {
   
   return list.map((val, idx) => {
     const x = paddingX + idx * ((width - 2 * paddingX) / (list.length - 1));
-    const y = height - paddingY - ((val - min) / (max - min || 1)) * (height - 2 * paddingY);
+    const y = height - paddingY - (val / max) * (height - 2 * paddingY);
     return { x, y, value: val };
   });
 });
 
 const revenueChartPaths = computed(() => {
   const pts = revenueChartPoints.value;
+  if (pts.length === 0) return { line: '', area: '' };
+  
+  let linePath = `M ${pts[0].x} ${pts[0].y}`;
+  for (let i = 1; i < pts.length; i++) {
+    linePath += ` L ${pts[i].x} ${pts[i].y}`;
+  }
+  
+  const areaPath = linePath + ` L ${pts[pts.length-1].x} 170 L ${pts[0].x} 170 Z`;
+  return { line: linePath, area: areaPath };
+});
+
+const profitChartPoints = computed(() => {
+  const revList = analyticsData.value.monthlyRevenue || [];
+  const list = analyticsData.value.monthlyProfit || [];
+  if (list.length === 0) return [];
+  
+  const max = Math.max(...revList) || 1;
+  const height = 200;
+  const width = 600;
+  const paddingY = 30;
+  const paddingX = 40;
+  
+  return list.map((val, idx) => {
+    const x = paddingX + idx * ((width - 2 * paddingX) / (list.length - 1));
+    const y = height - paddingY - (val / max) * (height - 2 * paddingY);
+    return { x, y, value: val };
+  });
+});
+
+const profitChartPaths = computed(() => {
+  const pts = profitChartPoints.value;
   if (pts.length === 0) return { line: '', area: '' };
   
   let linePath = `M ${pts[0].x} ${pts[0].y}`;
@@ -615,11 +705,11 @@ function formatPrice(value) {
 /* Stats KPI Cards Grid */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 1.25rem;
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 1400px) {
   .stats-grid {
     grid-template-columns: repeat(3, 1fr);
   }
@@ -698,6 +788,40 @@ function formatPrice(value) {
 .stat-icon-wrapper.green { background-color: rgba(28, 200, 138, 0.1); color: var(--color-success); }
 .stat-icon-wrapper.yellow { background-color: rgba(246, 194, 62, 0.1); color: var(--color-warning); }
 .stat-icon-wrapper.red { background-color: rgba(231, 74, 59, 0.1); color: var(--color-error); }
+
+.chart-header.flex {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.chart-legends-inline {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.legend-indicator {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.legend-indicator.blue {
+  background-color: var(--accent-color);
+}
+
+.legend-indicator.green {
+  background-color: #10b981;
+}
+
+.profit-tooltip {
+  border: 1px solid #10b981;
+}
 
 /* Charts Panels styling */
 .charts-section-grid {
@@ -1046,5 +1170,13 @@ function formatPrice(value) {
 
 .text-success-text {
   color: #10b981;
+}
+
+.sku-link-analytics {
+  text-decoration: none;
+}
+.sku-link-analytics:hover .sku-code {
+  background-color: rgba(59, 130, 246, 0.15);
+  color: #1d4ed8;
 }
 </style>

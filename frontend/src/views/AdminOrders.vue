@@ -275,6 +275,20 @@
                     </button>
                   </div>
                 </div>
+
+                <!-- Support Return/Exchange for completed orders -->
+                <div class="status-actions-box" v-if="selectedOrder.status === 3">
+                  <h4 class="details-section-title text-sm">Hỗ trợ sau bán hàng</h4>
+                  <div class="action-buttons-stack">
+                    <router-link 
+                      :to="`/admin/returns?action=new&orderCode=${selectedOrder.orderCode}`" 
+                      class="btn-status-action btn-return-exchange text-center"
+                      style="display: block; text-decoration: none; background-color: #f59e0b; color: white;"
+                    >
+                      🔄 Đổi / Trả Hàng
+                    </router-link>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -290,8 +304,11 @@
 
 <script setup>
 import { ref, onMounted } from 'vue';
+import { useRoute } from 'vue-router';
 import AdminLayout from '../components/AdminLayout.vue';
 import api from '../utils/api';
+
+const route = useRoute();
 
 // State variables
 const orders = ref([]);
@@ -319,8 +336,19 @@ const selectedOrder = ref({});
 
 let searchTimeout = null;
 
-onMounted(() => {
-  fetchOrders();
+onMounted(async () => {
+  if (route.query.keyword) {
+    filters.value.keyword = route.query.keyword;
+  }
+  await fetchOrders();
+  
+  if (route.query.orderCode) {
+    // If orderCode parameter is supplied, auto open details modal
+    const target = orders.value.find(o => o.orderCode === route.query.orderCode);
+    if (target) {
+      openDetailModal(target);
+    }
+  }
 });
 
 // Fetch Order List from API

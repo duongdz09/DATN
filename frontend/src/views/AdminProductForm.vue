@@ -239,6 +239,10 @@
               <!-- Default parameters for created variants -->
               <div class="bulk-defaults-row">
                 <div class="form-group inline-field">
+                  <label class="form-label">Giá nhập mặc định</label>
+                  <input type="number" v-model.number="bulkForm.defaultGiaNhap" class="form-input" placeholder="VND" />
+                </div>
+                <div class="form-group inline-field">
                   <label class="form-label">Giá niêm yết mặc định</label>
                   <input type="number" v-model.number="bulkForm.defaultGiaNiemYet" class="form-input" placeholder="VND" />
                 </div>
@@ -268,6 +272,7 @@
                   <th class="col-color">Màu sắc *</th>
                   <th class="col-size">Kích cỡ *</th>
                   <th class="col-sku">Mã SKU *</th>
+                  <th class="col-price">Giá nhập (VND) *</th>
                   <th class="col-price">Giá niêm yết (VND) *</th>
                   <th class="col-price">Giá bán (VND) *</th>
                   <th class="col-stock">Tồn kho *</th>
@@ -310,6 +315,15 @@
                         ⚡
                       </button>
                     </div>
+                  </td>
+                  <td>
+                    <input 
+                      type="number" 
+                      v-model.number="v.giaNhap" 
+                      class="table-input" 
+                      min="0"
+                      placeholder="0"
+                    />
                   </td>
                   <td>
                     <input 
@@ -439,6 +453,7 @@ const attributes = ref({
 const bulkForm = ref({
   selectedColors: [],
   selectedSizes: [],
+  defaultGiaNhap: 720000,
   defaultGiaNiemYet: 1500000,
   defaultGiaBan: 1200000,
   defaultSoLuong: 10
@@ -493,6 +508,7 @@ async function fetchProductDetails() {
       maSku: v.maSku,
       idKichCo: v.idKichCo,
       idMauSac: v.idMauSac,
+      giaNhap: v.giaNhap,
       giaNiemYet: v.giaNiemYet,
       giaBan: v.giaBan,
       soLuongTon: v.soLuongTon,
@@ -533,6 +549,7 @@ function addBlankVariant() {
     maSku: '',
     idKichCo: null,
     idMauSac: null,
+    giaNhap: null,
     giaNiemYet: null,
     giaBan: null,
     soLuongTon: 0,
@@ -604,6 +621,7 @@ function generateVariantMatrix() {
           maSku: sku,
           idKichCo: sizeId,
           idMauSac: colorId,
+          giaNhap: bulkForm.value.defaultGiaNhap || Math.round(bulkForm.value.defaultGiaBan * 0.6),
           giaNiemYet: bulkForm.value.defaultGiaNiemYet,
           giaBan: bulkForm.value.defaultGiaBan,
           soLuongTon: bulkForm.value.defaultSoLuong,
@@ -635,7 +653,7 @@ async function saveProduct() {
   // Validate variant fields
   for (let i = 0; i < productForm.value.bienTheList.length; i++) {
     const v = productForm.value.bienTheList[i];
-    if (!v.idMauSac || !v.idKichCo || !v.maSku || v.giaBan === null || v.giaNiemYet === null || v.soLuongTon === null) {
+    if (!v.idMauSac || !v.idKichCo || !v.maSku || v.giaNhap === null || v.giaBan === null || v.giaNiemYet === null || v.soLuongTon === null) {
       errorMessage.value = `Dòng biến thể thứ ${i + 1} chứa thông tin rỗng hoặc không hợp lệ. Vui lòng điền đủ tất cả các trường có dấu *.`;
       return;
     }

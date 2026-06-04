@@ -100,6 +100,7 @@ public class OrderService {
                     .sanPhamChiTiet(variant)
                     .soLuong(detailReq.getQuantity())
                     .donGia(variant.getGiaBan())
+                    .giaNhap(variant.getGiaNhap() != null ? variant.getGiaNhap() : variant.getGiaBan().multiply(new java.math.BigDecimal("0.6")))
                     .build();
 
             detailEntities.add(orderDetail);
@@ -184,6 +185,14 @@ public class OrderService {
         }
 
         order.setTrangThai(newStatus);
+        HoaDon saved = hoaDonRepository.save(order);
+        return mapToResponse(saved);
+    }
+
+    public OrderResponse updateOrderPaymentMethod(Long id, String paymentMethod) {
+        HoaDon order = hoaDonRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy hóa đơn với ID: " + id));
+        order.setPhuongThucThanhToan(paymentMethod);
         HoaDon saved = hoaDonRepository.save(order);
         return mapToResponse(saved);
     }

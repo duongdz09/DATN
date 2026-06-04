@@ -38,6 +38,9 @@ public class SanPhamChiTiet {
     @Column(name = "gia_niem_yet")
     private BigDecimal giaNiemYet;
 
+    @Column(name = "gia_nhap")
+    private BigDecimal giaNhap;
+
     @Column(name = "so_luong_ton")
     @Builder.Default
     private Integer soLuongTon = 0;

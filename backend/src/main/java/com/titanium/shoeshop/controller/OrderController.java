@@ -57,4 +57,17 @@ public class OrderController {
         OrderResponse response = orderService.updateOrderStatus(id, status);
         return ResponseEntity.ok(response);
     }
+
+    @PutMapping("/{id}/payment-method")
+    public ResponseEntity<OrderResponse> updateOrderPaymentMethod(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> payload) {
+        
+        String paymentMethod = payload.get("paymentMethod");
+        if (paymentMethod == null) {
+            throw new IllegalArgumentException("Thiếu phương thức thanh toán (paymentMethod)");
+        }
+        OrderResponse response = orderService.updateOrderPaymentMethod(id, paymentMethod);
+        return ResponseEntity.ok(response);
+    }
 }

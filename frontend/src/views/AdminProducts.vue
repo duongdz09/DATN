@@ -7,7 +7,7 @@
           <h1 class="page-title">Quản lý Sản phẩm</h1>
           <p class="page-subtitle">Xem, thêm mới, quản lý giá bán, tồn kho và các biến thể giày của bạn</p>
         </div>
-        <router-link to="/admin/products/new" class="btn-primary-admin">+ Thêm sản phẩm</router-link>
+        <router-link v-if="authStore.isAdmin" to="/admin/products/new" class="btn-primary-admin">+ Thêm sản phẩm</router-link>
       </div>
 
       <!-- KPI Summary Cards -->
@@ -95,7 +95,7 @@
                 <th>KHOẢNG GIÁ (VND)</th>
                 <th>TỒN KHO</th>
                 <th>TRẠNG THÁI</th>
-                <th class="col-actions-head">THAO TÁC</th>
+                <th class="col-actions-head" v-if="authStore.isAdmin">THAO TÁC</th>
               </tr>
             </thead>
             <tbody>
@@ -151,7 +151,7 @@
                       {{ product.trangThai === 1 ? 'Đang bán' : 'Tạm ẩn' }}
                     </span>
                   </td>
-                  <td class="col-actions">
+                  <td class="col-actions" v-if="authStore.isAdmin">
                     <button @click="editProduct(product.id)" class="action-btn edit" title="Sửa thông tin">Sửa</button>
                     <button 
                       @click="toggleStatus(product)" 
@@ -165,7 +165,7 @@
 
                 <!-- Expanded Sub-row showing variants details table -->
                 <tr v-if="expandedProductIds.includes(product.id)">
-                  <td colspan="9" class="expanded-detail-cell">
+                  <td :colspan="authStore.isAdmin ? 9 : 8" class="expanded-detail-cell">
                     <div class="variants-nested-card">
                       <div class="nested-header">
                         <h4>Danh sách biến thể chi tiết của: <strong>{{ product.tenSanPham }}</strong></h4>
@@ -177,6 +177,7 @@
                             <th>MÃ SKU</th>
                             <th>MÀU SẮC</th>
                             <th>KÍCH CỠ (SIZE)</th>
+                            <th v-if="authStore.isAdmin">GIÁ NHẬP</th>
                             <th>GIÁ NIÊM YẾT</th>
                             <th>GIÁ BÁN</th>
                             <th>TỒN KHO THỰC TẾ</th>
@@ -194,6 +195,7 @@
                               </div>
                             </td>
                             <td><strong>Size {{ v.giaTriKichCo }}</strong></td>
+                            <td class="cost-price" v-if="authStore.isAdmin">{{ formatPrice(v.giaNhap) }}</td>
                             <td class="strike-price">{{ formatPrice(v.giaNiemYet) }}</td>
                             <td class="sell-price">{{ formatPrice(v.giaBan) }}</td>
                             <td><strong>{{ v.soLuongTon }} đôi</strong></td>
@@ -247,11 +249,15 @@
 
 <script setup>
 import { ref, onMounted, computed } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRouter, useRoute } from 'vue-router';
 import AdminLayout from '../components/AdminLayout.vue';
 import api from '../utils/api';
+import { useAuthStore } from '../stores/auth';
+
+const authStore = useAuthStore();
 
 const router = useRouter();
+const route = useRoute();
 const products = ref([]);
 const loading = ref(true);
 const totalPages = ref(0);
@@ -279,6 +285,9 @@ const kpis = ref({
 });
 
 onMounted(() => {
+  if (route.query.keyword) {
+    filters.value.keyword = route.query.keyword;
+  }
   fetchAttributes();
   fetchProducts();
 });
@@ -931,6 +940,11 @@ function handleImageError(e) {
 .sell-price {
   color: #0f172a;
   font-weight: 700;
+}
+
+.cost-price {
+  color: #475569;
+  font-weight: 600;
 }
 
 .nested-stock-badge {

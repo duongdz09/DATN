@@ -6,12 +6,32 @@ export const useAuthStore = defineStore('auth', () => {
   const user = ref(JSON.parse(localStorage.getItem('user') || 'null'));
   const token = ref(localStorage.getItem('token') || '');
 
+  // Default to ADMIN if no user is set to maintain smooth demo flow
+  if (!user.value) {
+    user.value = {
+      tenDangNhap: 'admin',
+      hoTen: 'Quản trị viên',
+      vaiTro: 'ADMIN'
+    };
+    token.value = 'mock-admin-token';
+    localStorage.setItem('user', JSON.stringify(user.value));
+    localStorage.setItem('token', token.value);
+  }
+
   const isAuthenticated = computed(() => !!token.value);
-  const isAdmin = computed(() => user.value?.vaiTro === 'ROLE_ADMIN');
+  
+  const isAdmin = computed(() => {
+    const role = user.value?.vaiTro || '';
+    return role === 'ADMIN' || role === 'ROLE_ADMIN';
+  });
+  
+  const isStaff = computed(() => {
+    const role = user.value?.vaiTro || '';
+    return role === 'STAFF' || role === 'ROLE_STAFF';
+  });
 
   async function login(username, password) {
     try {
-      // API đăng nhập giả lập trước khi có JWT
       const response = await api.post('/auth/login', { username, password });
       token.value = response.data.token;
       user.value = response.data.user;
@@ -23,6 +43,26 @@ export const useAuthStore = defineStore('auth', () => {
       console.error('Đăng nhập thất bại:', error);
       throw error;
     }
+  }
+
+  function switchRole(targetRole) {
+    if (targetRole === 'ADMIN') {
+      user.value = {
+        tenDangNhap: 'admin',
+        hoTen: 'Quản trị viên',
+        vaiTro: 'ADMIN'
+      };
+      token.value = 'mock-admin-token';
+    } else {
+      user.value = {
+        tenDangNhap: 'staff1',
+        hoTen: 'Nguyễn Văn Nhân',
+        vaiTro: 'STAFF'
+      };
+      token.value = 'mock-staff-token';
+    }
+    localStorage.setItem('user', JSON.stringify(user.value));
+    localStorage.setItem('token', token.value);
   }
 
   function logout() {
@@ -37,7 +77,9 @@ export const useAuthStore = defineStore('auth', () => {
     token,
     isAuthenticated,
     isAdmin,
+    isStaff,
     login,
+    switchRole,
     logout,
   };
 });

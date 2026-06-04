@@ -15,6 +15,7 @@ public class SanPhamChiTietRequest {
     private Integer idMauSac;
     private BigDecimal giaBan;
     private BigDecimal giaNiemYet;
+    private BigDecimal giaNhap;
     private Integer soLuongTon;
     private Integer mucTonKhoToiThieu;
 }

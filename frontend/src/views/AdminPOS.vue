@@ -4,7 +4,7 @@
       <!-- POS Main Grid -->
       <div class="pos-grid">
         
-        <!-- Left Section: Variants Selection -->
+        <!-- Left Section: Grouped Products & Attribute Selection -->
         <div class="pos-left-panel">
           <div class="panel-header-pos">
             <h2 class="panel-title-pos">👟 Chọn sản phẩm giày</h2>
@@ -28,42 +28,81 @@
               <p>Đang tải danh mục sản phẩm...</p>
             </div>
 
-            <div v-else class="variants-grid">
+            <div v-else class="products-grid-pos">
               <div 
-                v-for="v in filteredVariants" 
-                :key="v.variantId" 
-                :class="['variant-card-pos', { 'out-of-stock': v.stock <= 0 }]"
+                v-for="p in filteredProducts" 
+                :key="p.id" 
+                class="product-card-pos"
               >
-                <div class="variant-img-placeholder">👟</div>
-                <div class="variant-card-body">
-                  <div class="variant-card-title font-bold text-dark">{{ v.productName }}</div>
-                  <div class="variant-card-sku text-muted">SKU: {{ v.sku }}</div>
+                <!-- Card Header -->
+                <div class="prod-card-header">
+                  <div class="prod-img-placeholder">👟</div>
+                  <div class="prod-brand-tag">{{ p.tenThuongHieu || 'Không thương hiệu' }}</div>
+                </div>
+                
+                <!-- Card Body -->
+                <div class="prod-card-body">
+                  <div class="prod-title" :title="p.tenSanPham">{{ p.tenSanPham }}</div>
+                  <div class="prod-category text-muted text-xs">{{ p.tenDanhMuc || 'Giày thể thao' }}</div>
                   
-                  <div class="variant-card-attrs">
-                    <span class="attr-tag">Size: {{ v.size }}</span>
-                    <span class="attr-tag">Màu: {{ v.color }}</span>
-                  </div>
-
-                  <div class="variant-card-footer">
-                    <div class="variant-card-price text-indigo font-bold">{{ formatPrice(v.price) }}</div>
-                    <div class="variant-card-stock">
-                      <span :class="['stock-lbl', v.stock > 0 ? 'in-stock' : 'empty']">
-                        {{ v.stock > 0 ? `Tồn: ${v.stock}` : 'Hết hàng' }}
+                  <!-- Selected Variant Info -->
+                  <div class="selected-variant-info">
+                    <div class="sel-sku">SKU: {{ getSelectedVariant(p)?.maSku || 'N/A' }}</div>
+                    <div class="sel-price-stock">
+                      <span class="sel-price text-indigo font-bold">
+                        {{ formatPrice(getSelectedVariant(p)?.giaBan) }}
+                      </span>
+                      <span :class="['stock-badge', (getSelectedVariant(p)?.soLuongTon || 0) > 0 ? 'in-stock' : 'empty']">
+                        {{ (getSelectedVariant(p)?.soLuongTon || 0) > 0 ? `Tồn: ${getSelectedVariant(p).soLuongTon}` : 'Hết hàng' }}
                       </span>
                     </div>
                   </div>
+
+                  <!-- Attribute Selectors (Size & Color pills) -->
+                  <div class="attribute-selectors">
+                    <!-- Size Selector -->
+                    <div class="attr-group-pos">
+                      <div class="attr-group-lbl">Kích cỡ:</div>
+                      <div class="attr-pills-row">
+                        <button 
+                          v-for="size in getAvailableSizes(p)" 
+                          :key="size"
+                          @click="selectAttribute(p.id, 'size', size)"
+                          :class="['attr-pill', { active: getActiveAttribute(p.id, 'size', p) === size }]"
+                        >
+                          {{ size }}
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Color Selector -->
+                    <div class="attr-group-pos">
+                      <div class="attr-group-lbl">Màu sắc:</div>
+                      <div class="attr-pills-row">
+                        <button 
+                          v-for="color in getAvailableColors(p)" 
+                          :key="color"
+                          @click="selectAttribute(p.id, 'color', color)"
+                          :class="['attr-pill', { active: getActiveAttribute(p.id, 'color', p) === color }]"
+                        >
+                          {{ color }}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                
+
+                <!-- Add button -->
                 <button 
-                  @click="addToCart(v)" 
-                  :disabled="v.stock <= 0" 
+                  @click="addProductToCart(p)" 
+                  :disabled="!getSelectedVariant(p) || getSelectedVariant(p).soLuongTon <= 0" 
                   class="btn-add-to-cart-pos"
                 >
-                  {{ v.stock > 0 ? '+ Thêm vào' : 'Hết hàng' }}
+                  {{ (getSelectedVariant(p)?.soLuongTon || 0) > 0 ? '+ Thêm vào giỏ' : 'Hết hàng' }}
                 </button>
               </div>
 
-              <div v-if="filteredVariants.length === 0" class="empty-variants text-center text-muted">
+              <div v-if="filteredProducts.length === 0" class="empty-variants text-center text-muted">
                 Không tìm thấy sản phẩm giày nào khớp với điều kiện lọc.
               </div>
             </div>
@@ -72,12 +111,50 @@
 
         <!-- Right Section: Cart & Cashier Billing -->
         <div class="pos-right-panel">
-          <div class="panel-header-pos border-bottom">
-            <h2 class="panel-title-pos">💳 Giỏ hàng & Thanh toán</h2>
+          
+          <!-- Tab Bar for Pending Bills -->
+          <div class="pos-tabs-container">
+            <div class="tabs-scroll-wrapper">
+              <div 
+                v-for="t in tabs" 
+                :key="t.id"
+                @click="switchTab(t.id)"
+                :class="['pos-tab-button', { active: activeTabId === t.id }]"
+              >
+                <span class="tab-icon">📄</span>
+                <span class="tab-label">{{ t.name }}</span>
+                <span 
+                  class="tab-close-btn" 
+                  @click.stop="removeTab(t.id)"
+                  v-if="tabs.length > 1"
+                >
+                  &times;
+                </span>
+              </div>
+            </div>
+            <button 
+              @click="addNewTab" 
+              class="btn-add-tab-pos" 
+              :disabled="tabs.length >= 5"
+              title="Thêm hóa đơn chờ mới (Tối đa 5)"
+            >
+              + Thêm
+            </button>
           </div>
 
-          <!-- POS Cart list -->
+          <!-- Active Tab Cart list -->
           <div class="pos-cart-list-area">
+            <div class="cart-header-row">
+              <span class="font-bold text-dark text-sm">🛒 Giỏ hàng ({{ cart.length }} món)</span>
+              <button 
+                v-if="cart.length > 0" 
+                @click="clearCart" 
+                class="btn-clear-cart-pos"
+              >
+                Xóa sạch
+              </button>
+            </div>
+            
             <div v-if="cart.length === 0" class="empty-pos-cart text-center text-muted">
               🛒 Giỏ hàng trống. Chọn sản phẩm bên trái để tính tiền.
             </div>
@@ -109,86 +186,479 @@
 
           <!-- Billing Info Panel -->
           <div class="pos-billing-area">
-            <div class="billing-form-group">
-              <label class="billing-label">Chọn Khách Hàng</label>
-              <select v-model="selectedCustomerId" class="billing-select">
-                <option :value="null">Khách lẻ (Không lưu thông tin)</option>
-                <option v-for="c in customerList" :key="c.id" :value="c.id">
-                  {{ c.hoTen }} ({{ c.soDienThoai || 'Không SĐT' }})
-                </option>
-              </select>
-            </div>
-
-            <div class="billing-form-group">
-              <label class="billing-label">Phương thức thanh toán</label>
-              <div class="payment-radios-pos">
-                <label :class="['pay-radio-card', { active: billingForm.paymentMethod === 'Tiền mặt' }]">
-                  <input type="radio" v-model="billingForm.paymentMethod" value="Tiền mặt" />
-                  Tiền mặt
-                </label>
-                <label :class="['pay-radio-card', { active: billingForm.paymentMethod === 'Chuyển khoản VietQR' }]">
-                  <input type="radio" v-model="billingForm.paymentMethod" value="Chuyển khoản VietQR" />
-                  VietQR
-                </label>
-              </div>
-            </div>
-
-            <div class="billing-form-group">
-              <label class="billing-label">Ghi chú đơn hàng</label>
-              <input type="text" v-model="billingForm.note" placeholder="Nhập ghi chú hóa đơn (nếu có)" class="billing-input" />
-            </div>
-
-            <!-- Totals calculation -->
-            <div class="billing-summary-box">
-              <div class="summary-line">
-                <span>Tiền hàng tạm tính:</span>
-                <span class="font-bold">{{ formatPrice(cartTotal) }}</span>
-              </div>
-              <div class="summary-line">
-                <span>Mức giảm giá thủ công:</span>
-                <div class="manual-discount-input-wrapper">
-                  <input type="number" v-model.number="billingForm.discount" min="0" :max="cartTotal" class="input-discount-pos" />
-                  <span>đ</span>
+            <!-- Scrollable Inputs Area to prevent overflow -->
+            <div class="pos-billing-inputs-scroll">
+              <!-- Customer Section with Guest/Member Toggle -->
+              <div class="billing-form-group">
+                <label class="billing-label">Khách mua hàng</label>
+                <div class="customer-type-tabs">
+                  <button 
+                    type="button"
+                    :class="['cust-type-btn', { active: customerType === 'guest' }]" 
+                    @click="customerType = 'guest'"
+                  >
+                    👤 Khách lẻ
+                  </button>
+                  <button 
+                    type="button"
+                    :class="['cust-type-btn', { active: customerType === 'member' }]" 
+                    @click="customerType = 'member'"
+                  >
+                    💳 Thành viên
+                  </button>
                 </div>
               </div>
-              <div class="summary-line total-highlight">
-                <span>Tổng thanh toán:</span>
-                <span class="text-indigo font-bold text-lg">{{ formatPrice(finalTotal) }}</span>
+
+              <!-- Guest Customer Info Fields (if type is guest) -->
+              <div v-if="customerType === 'guest'" class="guest-info-row">
+                <div class="guest-field flex-grow">
+                  <input 
+                    type="text" 
+                    v-model="guestName" 
+                    placeholder="Tên khách lẻ (Tùy chọn)..." 
+                    class="billing-input w-full"
+                  />
+                </div>
+                <div class="guest-field">
+                  <input 
+                    type="text" 
+                    v-model="guestPhone" 
+                    placeholder="SĐT khách (Tùy chọn)..." 
+                    class="billing-input w-full"
+                    style="width: 160px;"
+                  />
+                </div>
+              </div>
+
+              <!-- Member Search Section (if type is member) -->
+              <div v-else class="billing-form-group relative">
+                <div class="flex-row-justify-between" style="margin-bottom: 2px;">
+                  <span class="text-xs text-muted">Tìm kiếm thành viên</span>
+                  <button @click="showAddCustomerModal = true" class="btn-link-action-pos">+ Khách mới</button>
+                </div>
+                
+                <div class="customer-search-input-wrapper">
+                  <input 
+                    type="text" 
+                    v-model="customerQuery" 
+                    @focus="showCustomerDropdown = true"
+                    @input="handleCustomerInput"
+                    placeholder="Nhập tên hoặc số điện thoại..." 
+                    class="billing-input w-full"
+                  />
+                  <button 
+                    v-if="selectedCustomerId" 
+                    @click="clearSelectedCustomer" 
+                    class="btn-clear-customer-pos"
+                  >
+                    &times;
+                  </button>
+                </div>
+
+                <!-- Customer Dropdown List -->
+                <div v-if="showCustomerDropdown && filteredCustomersList.length > 0" class="customer-dropdown-pos">
+                  <div 
+                    v-for="c in filteredCustomersList" 
+                    :key="c.id" 
+                    @click="selectCustomer(c)"
+                    class="dropdown-item-pos"
+                  >
+                    <div class="cust-name-row font-bold">{{ c.hoTen }}</div>
+                    <div class="cust-phone-row text-xs text-muted">SĐT: {{ c.soDienThoai || 'N/A' }} | Hạng: {{ c.hangThanhVien || 'BRONZE' }}</div>
+                  </div>
+                </div>
+                
+                <!-- Selected Customer badge info -->
+                <div v-if="selectedCustomerId && activeCustomer" class="selected-customer-details-pos">
+                  <span class="badge-membership">{{ activeCustomer.hangThanhVien || 'BRONZE' }}</span>
+                  <span class="cust-txt-pos">{{ activeCustomer.hoTen }} - SĐT: {{ activeCustomer.soDienThoai }}</span>
+                </div>
+              </div>
+
+              <!-- Voucher Section -->
+              <div class="billing-form-group">
+                <div class="flex-row-justify-between">
+                  <label class="billing-label">Mã Giảm Giá (Voucher)</label>
+                  <button @click="openVoucherModal" class="btn-link-action-pos">Chọn mã</button>
+                </div>
+                <div class="voucher-input-row">
+                  <input 
+                    type="text" 
+                    v-model="billingForm.voucherCode" 
+                    placeholder="Nhập mã voucher (ví dụ: GIAM50K)..." 
+                    class="billing-input flex-grow"
+                    @keyup.enter="applyVoucherByCode"
+                  />
+                  <button @click="applyVoucherByCode" class="btn-apply-voucher-pos">Áp dụng</button>
+                </div>
+                
+                <!-- Applied voucher display -->
+                <div v-if="billingForm.appliedVoucher" class="applied-voucher-badge">
+                  <span class="v-tag">🎟️ {{ billingForm.appliedVoucher.maVoucher }}</span>
+                  <span class="v-desc text-xs text-muted">{{ billingForm.appliedVoucher.tenVoucher }}</span>
+                  <button @click="removeAppliedVoucher" class="btn-remove-v-pos">&times;</button>
+                </div>
+              </div>
+
+              <!-- Payment Method & Manual discount -->
+              <div class="billing-form-group">
+                <label class="billing-label">Phương thức thanh toán</label>
+                <div class="payment-radios-pos">
+                  <label :class="['pay-radio-card', { active: billingForm.paymentMethod === 'Tiền mặt' }]">
+                    <input type="radio" v-model="billingForm.paymentMethod" value="Tiền mặt" />
+                    💵 Tiền mặt
+                  </label>
+                  <label :class="['pay-radio-card', { active: billingForm.paymentMethod === 'Chuyển khoản VietQR' }]">
+                    <input type="radio" v-model="billingForm.paymentMethod" value="Chuyển khoản VietQR" />
+                    📱 VietQR
+                  </label>
+                </div>
+              </div>
+
+              <div class="billing-form-group">
+                <label class="billing-label">Ghi chú đơn hàng</label>
+                <input type="text" v-model="billingForm.note" placeholder="Nhập ghi chú hóa đơn (nếu có)" class="billing-input" />
               </div>
             </div>
 
-            <!-- Customer cash calculation -->
-            <div class="cash-calculator-box" v-if="billingForm.paymentMethod === 'Tiền mặt'">
-              <div class="calculator-row">
-                <label class="billing-label required">Tiền mặt khách đưa (VNĐ)</label>
-                <input type="number" v-model.number="customerCash" placeholder="Ví dụ: 500000" class="billing-input text-lg-input font-bold" />
+            <!-- Sticky Bottom Summary & Checkout -->
+            <div class="pos-billing-sticky-bottom">
+              <!-- Totals calculation -->
+              <div class="billing-summary-box">
+                <div class="summary-line">
+                  <span>Tiền hàng tạm tính:</span>
+                  <span class="font-bold">{{ formatPrice(cartTotal) }}</span>
+                </div>
+                <div class="summary-line" v-if="voucherDiscount > 0">
+                  <span>Giảm giá Voucher:</span>
+                  <span class="text-danger font-bold">-{{ formatPrice(voucherDiscount) }}</span>
+                </div>
+                <div class="summary-line">
+                  <span>Giảm giá thủ công:</span>
+                  <div class="manual-discount-input-wrapper">
+                    <input type="number" v-model.number="billingForm.discount" min="0" :max="cartTotal - voucherDiscount" class="input-discount-pos" />
+                    <span>đ</span>
+                  </div>
+                </div>
+                <div class="summary-line total-highlight">
+                  <span>Tổng thanh toán:</span>
+                  <span class="text-indigo font-bold text-lg">{{ formatPrice(finalTotal) }}</span>
+                </div>
               </div>
-              <div class="calculator-row change-highlight">
-                <span>Tiền thừa trả lại:</span>
-                <span :class="['change-value', { 'text-danger': changeAmount < 0 }]">
-                  {{ changeAmount >= 0 ? formatPrice(changeAmount) : 'Khách đưa thiếu' }}
-                </span>
-              </div>
-            </div>
 
-            <!-- Checkout Button -->
-            <button 
-              @click="submitCheckout" 
-              :disabled="cart.length === 0 || (billingForm.paymentMethod === 'Tiền mặt' && changeAmount < 0) || checkingOut"
-              class="btn-pos-checkout"
-            >
-              {{ checkingOut ? 'Đang xuất hóa đơn...' : 'Thanh toán & In hóa đơn' }}
-            </button>
+              <!-- Customer cash calculation -->
+              <div class="cash-calculator-box" v-if="billingForm.paymentMethod === 'Tiền mặt'">
+                <div class="calculator-row">
+                  <label class="billing-label required">Tiền mặt khách đưa (VNĐ)</label>
+                  <input type="number" v-model.number="customerCash" placeholder="Ví dụ: 500000" class="billing-input text-lg-input font-bold" />
+                </div>
+                <div class="calculator-row change-highlight">
+                  <span>Tiền thừa trả lại:</span>
+                  <span :class="['change-value', { 'text-danger': changeAmount < 0 }]">
+                    {{ changeAmount >= 0 ? formatPrice(changeAmount) : 'Khách đưa thiếu' }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Checkout Button -->
+              <button 
+                @click="submitCheckout" 
+                :disabled="cart.length === 0 || (billingForm.paymentMethod === 'Tiền mặt' && changeAmount < 0) || checkingOut"
+                class="btn-pos-checkout"
+              >
+                {{ checkingOut ? 'Đang xử lý hóa đơn...' : 'Thanh toán & Xuất hóa đơn' }}
+              </button>
+            </div>
           </div>
         </div>
 
       </div>
     </div>
+
+    <!-- MODAL 1: ADD NEW CUSTOMER -->
+    <div v-if="showAddCustomerModal" class="modal-overlay-pos">
+      <div class="modal-card-pos">
+        <div class="modal-header-pos">
+          <h3>👤 Đăng Ký Nhanh Khách Hàng Mới</h3>
+          <button @click="showAddCustomerModal = false" class="modal-close-icon">&times;</button>
+        </div>
+        <div class="modal-body-pos">
+          <div class="form-group-pos">
+            <label class="form-lbl-pos required">Họ và Tên</label>
+            <input type="text" v-model="newCustomerForm.hoTen" placeholder="Ví dụ: Nguyễn Văn A" class="billing-input" />
+          </div>
+          <div class="form-group-pos">
+            <label class="form-lbl-pos required">Số điện thoại</label>
+            <input type="text" v-model="newCustomerForm.soDienThoai" placeholder="Ví dụ: 0987654321" class="billing-input" />
+          </div>
+          <div class="form-group-pos">
+            <label class="form-lbl-pos">Email (Tùy chọn)</label>
+            <input type="email" v-model="newCustomerForm.email" placeholder="Ví dụ: nguyenvana@gmail.com" class="billing-input" />
+          </div>
+        </div>
+        <div class="modal-footer-pos">
+          <button @click="showAddCustomerModal = false" class="btn-cancel-pos">Hủy bỏ</button>
+          <button @click="quickRegisterCustomer" :disabled="registeringCustomer" class="btn-save-pos">
+            {{ registeringCustomer ? 'Đang tạo...' : 'Tạo & Chọn' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 2: SELECT VOUCHER LIST -->
+    <div v-if="showVoucherModal" class="modal-overlay-pos">
+      <div class="modal-card-pos voucher-modal-card">
+        <div class="modal-header-pos">
+          <h3>🎟️ Danh Sách Mã Giảm Giá Đang Hoạt Động</h3>
+          <button @click="showVoucherModal = false" class="modal-close-icon">&times;</button>
+        </div>
+        <div class="modal-body-pos scroll-y-pos">
+          <div class="vouchers-list-stack">
+            <div 
+              v-for="v in activeVouchers" 
+              :key="v.id"
+              :class="['voucher-item-card-pos', { disabled: cartTotal < v.donToiThieu }]"
+            >
+              <div class="v-card-left">
+                <span class="v-card-icon">🎟️</span>
+                <div class="v-card-code font-bold">{{ v.maVoucher }}</div>
+              </div>
+              <div class="v-card-right">
+                <div class="v-card-title-pos font-bold">{{ v.tenVoucher }}</div>
+                <div class="v-card-limit text-xs text-muted">
+                  Đơn tối thiểu: <span class="font-bold text-dark">{{ formatPrice(v.donToiThieu) }}</span> | Số lượng: {{ v.soLuong }}
+                </div>
+                <div class="v-card-discount-val text-indigo font-bold text-sm">
+                  Trị giá: {{ v.loaiVoucher === 1 ? formatPrice(v.giaTriGiam) : `${v.giaTriGiam}%` }} 
+                  <span v-if="v.giaTriGiamToiDa" class="text-xs text-muted">(Tối đa {{ formatPrice(v.giaTriGiamToiDa) }})</span>
+                </div>
+                
+                <button 
+                  @click="selectVoucherDirect(v)" 
+                  :disabled="cartTotal < v.donToiThieu"
+                  class="btn-apply-v-direct"
+                >
+                  {{ cartTotal >= v.donToiThieu ? 'Áp dụng' : 'Không đủ đ.kiện' }}
+                </button>
+              </div>
+            </div>
+            
+            <div v-if="activeVouchers.length === 0" class="text-center text-muted p-4">
+              Không có mã giảm giá nào đang hoạt động.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 3: VIETQR SCAN CONFIRMATION -->
+    <div v-if="showVietQRModal && checkoutOrder" class="modal-overlay-pos">
+      <div class="modal-card-pos qr-modal-card">
+        <div class="modal-header-pos">
+          <h3>📱 Quét Mã Thanh Toán VietQR</h3>
+          <button @click="cancelVietQROrder" class="modal-close-icon">&times;</button>
+        </div>
+        
+        <!-- Case 1: Switching to Cash Confirmation Form -->
+        <div class="modal-body-pos text-center-pos" v-if="showCashConfirmInQR">
+          <h4 class="font-bold text-dark text-md" style="margin-bottom: 0.75rem;">💵 Chuyển sang thanh toán Tiền mặt</h4>
+          <p class="text-muted text-xs" style="margin-bottom: 1.25rem;">Vui lòng thu tiền mặt của khách và nhập số tiền khách đưa dưới đây để hoàn tất.</p>
+          
+          <div class="cash-calculator-box text-left" style="background-color: #f8fafc; border-radius: 12px; padding: 1.25rem; border: 1px solid #cbd5e1; max-width: 320px; margin: 0 auto 1rem; text-align: left;">
+            <div class="calculator-row" style="margin-bottom: 0.75rem; display: flex; flex-direction: column; gap: 0.25rem;">
+              <span class="billing-label">Tổng tiền cần thu:</span>
+              <span class="font-bold text-dark text-md">{{ formatPrice(checkoutOrder.totalAmount) }}</span>
+            </div>
+            
+            <div class="calculator-row" style="margin-bottom: 0.75rem; display: flex; flex-direction: column; gap: 0.25rem;">
+              <label class="billing-label required">Tiền mặt khách đưa (VNĐ)</label>
+              <input type="number" v-model.number="guestCashInQR" class="billing-input text-lg-input font-bold w-full" placeholder="Nhập số tiền..." />
+            </div>
+            
+            <div class="calculator-row change-highlight" style="display: flex; justify-content: space-between; align-items: center; border-top: 1px dashed #cbd5e1; padding-top: 0.65rem; margin-top: 0.5rem;">
+              <span class="font-bold text-sm">Tiền thừa trả khách:</span>
+              <span :class="['change-value', { 'text-danger': changeAmountInQR < 0 }]" style="font-weight: 800; font-size: 1.05rem;">
+                {{ changeAmountInQR >= 0 ? formatPrice(changeAmountInQR) : 'Khách đưa thiếu' }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Case 2: Standard VietQR Scanning View -->
+        <div class="modal-body-pos text-center-pos" v-else>
+          <p class="qr-intro text-muted">Nhân viên hướng dẫn khách hàng quét mã QR dưới đây để thanh toán hóa đơn.</p>
+          
+          <div class="qr-code-wrapper">
+            <!-- Simulated high-fidelity VietQR using dynamic public API or local layout -->
+            <img 
+              :src="`https://api.vietqr.io/image/970415-102873491823-O9wY3wD.jpg?amount=${checkoutOrder.totalAmount}&addInfo=${checkoutOrder.orderCode}`" 
+              alt="VietQR Payment Code" 
+              class="vietqr-img-mock"
+              @error="handleQRError"
+              v-if="!qrLoadError"
+            />
+            <div class="vietqr-fallback-box" v-else>
+              <div class="qr-svg-simulated">
+                <!-- An elegant SVG mockup of a QR code with branding -->
+                <svg viewBox="0 0 100 100" width="160" height="160" class="qr-matrix-svg">
+                  <rect width="100" height="100" fill="#ffffff" />
+                  <rect x="5" y="5" width="25" height="25" fill="#0f172a" />
+                  <rect x="10" y="10" width="15" height="15" fill="#ffffff" />
+                  <rect x="12" y="12" width="11" height="11" fill="#0f172a" />
+                  
+                  <rect x="70" y="5" width="25" height="25" fill="#0f172a" />
+                  <rect x="75" y="10" width="15" height="15" fill="#ffffff" />
+                  <rect x="77" y="12" width="11" height="11" fill="#0f172a" />
+                  
+                  <rect x="5" y="70" width="25" height="25" fill="#0f172a" />
+                  <rect x="10" y="75" width="15" height="15" fill="#ffffff" />
+                  <rect x="12" y="77" width="11" height="11" fill="#0f172a" />
+                  
+                  <path d="M40 10h10v10H40zm10 20h10v10H50zm10-20h10v10H60zm0 20h10v10H60zM40 50h10v10H40zm20 10h10v10H60zm-10 10h10v10H50zm20 10h10v10H70z" fill="#0f172a" />
+                  <circle cx="50" cy="50" r="10" fill="#3b82f6" opacity="0.3" />
+                </svg>
+                <div class="qr-logo-centered">VietQR</div>
+              </div>
+            </div>
+            <div class="pulse-ring"></div>
+          </div>
+
+          <div class="bank-details-box">
+            <div class="b-row"><span class="b-lbl">Mã Hóa Đơn:</span> <span class="b-val font-bold">#{{ checkoutOrder.orderCode }}</span></div>
+            <div class="b-row"><span class="b-lbl">Ngân Hàng:</span> <span class="b-val font-bold">VietinBank (ICB)</span></div>
+            <div class="b-row"><span class="b-lbl">Số Tài Khoản:</span> <span class="b-val font-bold">102873491823</span></div>
+            <div class="b-row"><span class="b-lbl">Chủ Tài Khoản:</span> <span class="b-val font-bold">SHOESHOP DATN</span></div>
+            <div class="b-row"><span class="b-lbl">Số Tiền:</span> <span class="b-val font-bold text-indigo text-md">{{ formatPrice(checkoutOrder.totalAmount) }}</span></div>
+          </div>
+          
+          <div class="status-indicator">
+            <span class="spinner-small"></span>
+            <span>Hệ thống đang chờ khách hàng chuyển khoản...</span>
+          </div>
+        </div>
+        
+        <div class="modal-footer-pos" v-if="showCashConfirmInQR">
+          <button @click="showCashConfirmInQR = false" class="btn-cancel-pos">Quay lại</button>
+          <button @click="confirmSwitchToCash" :disabled="changeAmountInQR < 0" class="btn-save-pos">Xác nhận & In bill</button>
+        </div>
+        <div class="modal-footer-pos" v-else>
+          <button @click="cancelVietQROrder" class="btn-cancel-pos" style="background-color: #ef4444; color: white; border-color: #ef4444;">❌ Hủy & Chọn lại</button>
+          <button @click="triggerSwitchToCash" class="btn-cancel-pos" style="background-color: #f59e0b; color: white; border-color: #d97706;">💵 Chuyển Tiền mặt</button>
+          <button @click="confirmVietQRPayment" class="btn-save-pos">Xác Nhận Đã Nhận Tiền</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 4: THERMAL RECEIPT PRINT PREVIEW (K80 Format) -->
+    <div v-if="showReceiptModal && checkoutOrder" class="modal-overlay-pos no-print-overlay">
+      <div class="modal-card-pos receipt-modal-card no-print-card">
+        <div class="modal-header-pos">
+          <h3>📄 In Hóa Đơn Bán Lẻ</h3>
+          <button @click="closeReceiptModal" class="modal-close-icon">&times;</button>
+        </div>
+        
+        <!-- Thermal Receipt Container -->
+        <div class="modal-body-pos receipt-scroll-area">
+          <div id="printable-receipt" class="thermal-receipt-layout">
+            <div class="receipt-header">
+              <h2 class="store-name">SHOESHOP DATN</h2>
+              <p class="store-info">123 Đường Trịnh Văn Bô, Nam Từ Liêm, Hà Nội</p>
+              <p class="store-info">SĐT: 0987.654.321 - Website: shoeshop.vn</p>
+              <div class="dashed-line"></div>
+              <h3 class="receipt-title">HÓA ĐƠN THANH TOÁN</h3>
+              <p class="receipt-code">Mã HĐ: #{{ checkoutOrder.orderCode }}</p>
+              <p class="receipt-date">Ngày: {{ formatDateTime(checkoutOrder.createdDate) }}</p>
+            </div>
+
+            <div class="dashed-line"></div>
+
+            <div class="receipt-meta">
+              <div><strong>Thu ngân:</strong> {{ checkoutOrder.staffName || 'Nhân viên quầy' }}</div>
+              <div><strong>Khách hàng:</strong> {{ checkoutOrder.customerName || 'Khách lẻ' }}</div>
+              <div v-if="checkoutOrder.customerPhone"><strong>SĐT khách:</strong> {{ checkoutOrder.customerPhone }}</div>
+              <div><strong>P.thức T.toán:</strong> {{ checkoutOrder.paymentMethod }}</div>
+            </div>
+
+            <div class="dashed-line"></div>
+
+            <!-- Items Table -->
+            <table class="receipt-table">
+              <thead>
+                <tr>
+                  <th align="left">Sản phẩm</th>
+                  <th align="center">SL</th>
+                  <th align="right">Đ.Giá</th>
+                  <th align="right">T.Tiền</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in checkoutOrder.orderDetails" :key="item.id">
+                  <td>
+                    <div>{{ item.productName }}</div>
+                    <div class="item-attrs-receipt">Size: {{ item.size }} | Màu: {{ item.color }}</div>
+                  </td>
+                  <td align="center">{{ item.quantity }}</td>
+                  <td align="right">{{ formatPriceSimple(item.unitPrice) }}</td>
+                  <td align="right">{{ formatPriceSimple(item.subTotal) }}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="dashed-line"></div>
+
+            <!-- Calculations Summary -->
+            <div class="receipt-summary-calc">
+              <div class="calc-row-receipt">
+                <span>Tiền hàng tạm tính:</span>
+                <span>{{ formatPrice(receiptSubtotal) }}</span>
+              </div>
+              <div class="calc-row-receipt" v-if="checkoutOrder.tienGiamGia > 0">
+                <span>Giảm giá Voucher:</span>
+                <span>-{{ formatPrice(checkoutOrder.tienGiamGia) }}</span>
+              </div>
+              <div class="calc-row-receipt" v-if="checkoutOrderManualDiscount > 0">
+                <span>Giảm giá thủ công:</span>
+                <span>-{{ formatPrice(checkoutOrderManualDiscount) }}</span>
+              </div>
+              <div class="calc-row-receipt font-bold-receipt text-lg-receipt">
+                <span>Tổng thanh toán:</span>
+                <span>{{ formatPrice(checkoutOrder.totalAmount) }}</span>
+              </div>
+              
+              <template v-if="checkoutOrder.paymentMethod === 'Tiền mặt'">
+                <div class="calc-row-receipt">
+                  <span>Tiền mặt khách đưa:</span>
+                  <span>{{ formatPrice(checkoutOrderCashGiven) }}</span>
+                </div>
+                <div class="calc-row-receipt">
+                  <span>Tiền thừa trả khách:</span>
+                  <span>{{ formatPrice(checkoutOrderChangeAmount) }}</span>
+                </div>
+              </template>
+            </div>
+
+            <div class="dashed-line"></div>
+
+            <div class="receipt-footer">
+              <p class="thank-you">Cảm ơn Quý khách và hẹn gặp lại!</p>
+              <p class="powered-by">Powered by ShoesShop POS</p>
+              <div class="mock-barcode">||||||||||||||||||||||||||||||||||||||||||||</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer-pos no-print-footer">
+          <button @click="closeReceiptModal" class="btn-cancel-pos">Đóng / Đơn mới</button>
+          <button @click="printReceipt" class="btn-print-receipt-pos">🖨️ In Hóa Đơn</button>
+        </div>
+      </div>
+    </div>
+
   </AdminLayout>
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue';
 import AdminLayout from '../components/AdminLayout.vue';
 import api from '../utils/api';
 
@@ -196,28 +666,83 @@ import api from '../utils/api';
 const productsList = ref([]);
 const customerList = ref([]);
 const brandList = ref([]);
+const activeVouchers = ref([]);
 const loadingProducts = ref(true);
 const checkingOut = ref(false);
 
 const productSearch = ref('');
 const selectedBrand = ref(null);
 
-const cart = ref([]);
-const selectedCustomerId = ref(null);
-const customerCash = ref(null);
+// Customer Auto-suggest search state
+const customerQuery = ref('');
+const showCustomerDropdown = ref(false);
 
-const billingForm = ref({
-  paymentMethod: 'Tiền mặt',
-  note: '',
-  discount: 0
+// Active Selected Attributes on product cards
+const selectedAttributes = ref({}); // productId -> { size: Number, color: String }
+
+// Multi-tabs (Pending Bills) state
+const activeTabId = ref(1);
+const tabs = ref([
+  {
+    id: 1,
+    name: 'Hóa đơn 1',
+    cart: [],
+    selectedCustomerId: null,
+    customerCash: null,
+    customerType: 'guest',
+    guestName: '',
+    guestPhone: '',
+    billingForm: {
+      paymentMethod: 'Tiền mặt',
+      note: '',
+      discount: 0,
+      voucherCode: '',
+      appliedVoucher: null
+    }
+  }
+]);
+
+// MODAL states
+const showAddCustomerModal = ref(false);
+const showVoucherModal = ref(false);
+const showVietQRModal = ref(false);
+const showReceiptModal = ref(false);
+
+// Quick customer registration form state
+const registeringCustomer = ref(false);
+const newCustomerForm = ref({
+  hoTen: '',
+  soDienThoai: '',
+  email: ''
 });
+
+// Checkout states
+const checkoutOrder = ref(null);
+const qrLoadError = ref(false);
 
 onMounted(() => {
   fetchProducts();
   fetchCustomers();
+  fetchVouchers();
 });
 
-// Fetch active products and extract variants list
+// Watch active tab changes to sync the Customer Query string input
+watch(activeTabId, () => {
+  syncCustomerQueryString();
+});
+
+function syncCustomerQueryString() {
+  if (selectedCustomerId.value) {
+    const cust = customerList.value.find(c => c.id === selectedCustomerId.value);
+    if (cust) {
+      customerQuery.value = `${cust.hoTen} (${cust.soDienThoai || 'Không SĐT'})`;
+      return;
+    }
+  }
+  customerQuery.value = '';
+}
+
+// Fetch active products and extract brands
 async function fetchProducts() {
   loadingProducts.value = true;
   try {
@@ -225,7 +750,7 @@ async function fetchProducts() {
     const content = response.value ? response.value.content : (response.data ? response.data.content : []);
     productsList.value = content;
     
-    // Extract brands list
+    // Extract unique brands list
     const brands = new Set();
     content.forEach(p => {
       if (p.tenThuongHieu) brands.add(p.tenThuongHieu);
@@ -243,75 +768,234 @@ async function fetchCustomers() {
   try {
     const response = await api.get('/admin/customers', { params: { page: 0, size: 1000, active: true } });
     customerList.value = response.value ? response.value.content : (response.data ? response.data.content : []);
+    syncCustomerQueryString();
   } catch (error) {
     console.error('Lỗi khi tải danh sách khách hàng:', error);
   }
 }
 
-// Extract variants dynamically from products list
-const allVariants = computed(() => {
-  const list = [];
-  productsList.value.forEach(p => {
-    (p.bienTheList || []).forEach(v => {
-      list.push({
-        variantId: v.id,
-        sku: v.maSku,
-        productName: p.tenSanPham,
-        brandName: p.tenThuongHieu,
-        categoryName: p.tenDanhMuc,
-        size: v.giaTriKichCo || 40,
-        color: v.tenMauSac || 'Trắng',
-        price: v.giaBan,
-        stock: v.soLuongTon
-      });
-    });
-  });
-  return list;
-});
+// Fetch active vouchers database
+async function fetchVouchers() {
+  try {
+    const response = await api.get('/admin/vouchers', { params: { page: 0, size: 1000, status: 1 } });
+    activeVouchers.value = response.value ? response.value.content : (response.data ? response.data.content : []);
+  } catch (error) {
+    console.error('Lỗi khi tải danh sách voucher:', error);
+  }
+}
 
-// Filter variants list in left panel
-const filteredVariants = computed(() => {
-  let list = allVariants.value;
+// Group products and filter in left panel
+const filteredProducts = computed(() => {
+  let list = productsList.value;
   
   if (selectedBrand.value) {
-    list = list.filter(v => v.brandName === selectedBrand.value);
+    list = list.filter(p => p.tenThuongHieu === selectedBrand.value);
   }
   
   if (productSearch.value) {
     const kw = productSearch.value.toLowerCase();
-    list = list.filter(v => 
-      v.productName.toLowerCase().includes(kw) || 
-      v.sku.toLowerCase().includes(kw)
+    list = list.filter(p => 
+      p.tenSanPham.toLowerCase().includes(kw) || 
+      (p.bienTheList || []).some(v => v.maSku.toLowerCase().includes(kw))
     );
   }
   
   return list;
 });
 
-// Add Variant to POS Cart
-function addToCart(v) {
-  const item = cart.value.find(x => x.variantId === v.variantId);
+// Reactively point to active tab references to preserve simple code
+const activeTab = computed(() => {
+  return tabs.value.find(t => t.id === activeTabId.value) || tabs.value[0];
+});
+
+const cart = computed({
+  get: () => activeTab.value.cart,
+  set: (val) => { activeTab.value.cart = val; }
+});
+
+const selectedCustomerId = computed({
+  get: () => activeTab.value.selectedCustomerId,
+  set: (val) => { activeTab.value.selectedCustomerId = val; }
+});
+
+const customerCash = computed({
+  get: () => activeTab.value.customerCash,
+  set: (val) => { activeTab.value.customerCash = val; }
+});
+
+const billingForm = computed({
+  get: () => activeTab.value.billingForm,
+  set: (val) => { activeTab.value.billingForm = val; }
+});
+
+const customerType = computed({
+  get: () => activeTab.value.customerType || 'guest',
+  set: (val) => { activeTab.value.customerType = val; }
+});
+
+const guestName = computed({
+  get: () => activeTab.value.guestName || '',
+  set: (val) => { activeTab.value.guestName = val; }
+});
+
+const guestPhone = computed({
+  get: () => activeTab.value.guestPhone || '',
+  set: (val) => { activeTab.value.guestPhone = val; }
+});
+
+// Find active customer object details
+const activeCustomer = computed(() => {
+  return customerList.value.find(c => c.id === selectedCustomerId.value) || null;
+});
+
+// Filter customer autocomplete
+const filteredCustomersList = computed(() => {
+  if (!customerQuery.value) return customerList.value.slice(0, 10);
+  const kw = customerQuery.value.toLowerCase();
+  return customerList.value.filter(c => 
+    c.hoTen.toLowerCase().includes(kw) || 
+    (c.soDienThoai && c.soDienThoai.includes(kw))
+  );
+});
+
+// Attribute managers for product selector cards
+function getAvailableSizes(product) {
+  const sizes = new Set();
+  (product.bienTheList || []).forEach(v => {
+    sizes.add(v.giaTriKichCo || 40);
+  });
+  return Array.from(sizes).sort((a, b) => a - b);
+}
+
+function getAvailableColors(product) {
+  const colors = new Set();
+  (product.bienTheList || []).forEach(v => {
+    colors.add(v.tenMauSac || 'Trắng');
+  });
+  return Array.from(colors);
+}
+
+function getActiveAttribute(productId, type, product) {
+  const selection = selectedAttributes.value[productId];
+  if (!selection) {
+    // Default select first available variant details
+    if (product.bienTheList && product.bienTheList.length > 0) {
+      const first = product.bienTheList[0];
+      selectedAttributes.value[productId] = {
+        size: first.giaTriKichCo || 40,
+        color: first.tenMauSac || 'Trắng'
+      };
+      return selectedAttributes.value[productId][type];
+    }
+    return null;
+  }
+  return selection[type];
+}
+
+function selectAttribute(productId, type, value) {
+  if (!selectedAttributes.value[productId]) {
+    selectedAttributes.value[productId] = { size: 40, color: 'Trắng' };
+  }
+  selectedAttributes.value[productId][type] = value;
+}
+
+// Find selected variant matching active card dropdown sizes/colors
+function getSelectedVariant(product) {
+  const selection = selectedAttributes.value[product.id];
+  if (!selection) {
+    if (product.bienTheList && product.bienTheList.length > 0) {
+      const first = product.bienTheList[0];
+      selectedAttributes.value[product.id] = {
+        size: first.giaTriKichCo || 40,
+        color: first.tenMauSac || 'Trắng'
+      };
+      return first;
+    }
+    return null;
+  }
+  return (product.bienTheList || []).find(
+    v => (v.giaTriKichCo || 40) === selection.size && (v.tenMauSac || 'Trắng') === selection.color
+  ) || (product.bienTheList && product.bienTheList[0]) || null;
+}
+
+// Add Product Active Variant to POS Cart
+function addProductToCart(product) {
+  const variant = getSelectedVariant(product);
+  if (!variant) return;
+
+  const item = cart.value.find(x => x.variantId === variant.id);
   if (item) {
-    if (item.quantity < v.stock) {
+    if (item.quantity < variant.soLuongTon) {
       item.quantity++;
     } else {
-      alert(`Không thể thêm! Tồn kho tối đa của biến thể này là ${v.stock} đôi.`);
+      alert(`Không thể thêm! Tồn kho tối đa của biến thể này là ${variant.soLuongTon} đôi.`);
     }
   } else {
     cart.value.push({
-      variantId: v.variantId,
-      sku: v.sku,
-      productName: v.productName,
-      size: v.size,
-      color: v.color,
-      price: v.price,
-      stock: v.stock,
+      variantId: variant.id,
+      sku: variant.maSku,
+      productName: product.tenSanPham,
+      size: variant.giaTriKichCo || 40,
+      color: variant.tenMauSac || 'Trắng',
+      price: variant.giaBan,
+      stock: variant.soLuongTon,
       quantity: 1
     });
   }
 }
 
-// Cart actions
+// Multi-tabs managers
+function switchTab(id) {
+  activeTabId.value = id;
+}
+
+function addNewTab() {
+  if (tabs.value.length >= 5) {
+    alert('Hệ thống chỉ hỗ trợ tối đa 5 hóa đơn chờ cùng lúc.');
+    return;
+  }
+  const nextId = Math.max(...tabs.value.map(t => t.id), 0) + 1;
+  tabs.value.push({
+    id: nextId,
+    name: `Hóa đơn ${nextId}`,
+    cart: [],
+    selectedCustomerId: null,
+    customerCash: null,
+    customerType: 'guest',
+    guestName: '',
+    guestPhone: '',
+    billingForm: {
+      paymentMethod: 'Tiền mặt',
+      note: '',
+      discount: 0,
+      voucherCode: '',
+      appliedVoucher: null
+    }
+  });
+  activeTabId.value = nextId;
+}
+
+function removeTab(id) {
+  if (tabs.value.length === 1) {
+    alert('Không thể đóng hóa đơn duy nhất.');
+    return;
+  }
+  const idx = tabs.value.findIndex(t => t.id === id);
+  if (idx !== -1) {
+    const tabToClose = tabs.value[idx];
+    if (tabToClose.cart.length > 0) {
+      if (!confirm(`Hóa đơn chờ "${tabToClose.name}" đang có sản phẩm trong giỏ. Bạn có chắc chắn muốn đóng và hủy hóa đơn này?`)) {
+        return;
+      }
+    }
+    tabs.value.splice(idx, 1);
+    if (activeTabId.value === id) {
+      activeTabId.value = tabs.value[0].id;
+    }
+  }
+}
+
+// Cart items actions
 function removeFromCart(item) {
   const idx = cart.value.findIndex(x => x.variantId === item.variantId);
   if (idx !== -1) {
@@ -344,17 +1028,151 @@ function updateQty(item) {
   }
 }
 
-// Pricing calculation
+function clearCart() {
+  if (confirm('Bạn có muốn xóa sạch toàn bộ sản phẩm trong giỏ hàng không?')) {
+    cart.value = [];
+  }
+}
+
+// Autocomplete customer actions
+function handleCustomerInput() {
+  showCustomerDropdown.value = true;
+  if (!customerQuery.value) {
+    selectedCustomerId.value = null;
+  }
+}
+
+function selectCustomer(cust) {
+  selectedCustomerId.value = cust.id;
+  customerQuery.value = `${cust.hoTen} (${cust.soDienThoai || 'Không SĐT'})`;
+  showCustomerDropdown.value = false;
+}
+
+function clearSelectedCustomer() {
+  selectedCustomerId.value = null;
+  customerQuery.value = '';
+  showCustomerDropdown.value = false;
+}
+
+// Quick customer registration
+async function quickRegisterCustomer() {
+  if (!newCustomerForm.value.hoTen.trim() || !newCustomerForm.value.soDienThoai.trim()) {
+    alert('Họ tên và Số điện thoại không được để trống.');
+    return;
+  }
+  
+  const phone = newCustomerForm.value.soDienThoai.trim();
+  const name = newCustomerForm.value.hoTen.trim();
+  const email = newCustomerForm.value.email.trim() || `${phone}@shoeshop.vn`;
+  const username = `kh_${phone}`;
+
+  registeringCustomer.value = true;
+  
+  const payload = {
+    tenDangNhap: username,
+    matKhau: '123456',
+    email: email,
+    hoTen: name,
+    soDienThoai: phone,
+    diemTichLuy: 0,
+    hangThanhVien: 'BRONZE',
+    trangThaiHoatDong: true
+  };
+
+  try {
+    const response = await api.post('/admin/customers', payload);
+    const newCust = response.value ? response.value : (response.data ? response.data : {});
+    
+    alert(`🎉 Đăng ký thành công khách hàng: ${newCust.hoTen}!`);
+    await fetchCustomers(); // reload list
+    
+    // Auto select
+    selectCustomer(newCust);
+    
+    // Close modal
+    showAddCustomerModal.value = false;
+    newCustomerForm.value = { hoTen: '', soDienThoai: '', email: '' };
+  } catch (error) {
+    console.error('Lỗi đăng ký khách hàng nhanh:', error);
+    if (error.response && error.response.data && error.response.data.message) {
+      alert('Đăng ký thất bại: ' + error.response.data.message);
+    } else {
+      alert('Số điện thoại hoặc Email đã tồn tại trong hệ thống.');
+    }
+  } finally {
+    registeringCustomer.value = false;
+  }
+}
+
+// Voucher codes actions
+function openVoucherModal() {
+  showVoucherModal.value = true;
+}
+
+function selectVoucherDirect(voucher) {
+  billingForm.value.appliedVoucher = voucher;
+  billingForm.value.voucherCode = voucher.maVoucher;
+  showVoucherModal.value = false;
+  alert(`🎟️ Đã áp dụng mã giảm giá: ${voucher.maVoucher}`);
+}
+
+function applyVoucherByCode() {
+  const code = (billingForm.value.voucherCode || '').trim().toUpperCase();
+  if (!code) {
+    alert('Vui lòng nhập mã giảm giá trước.');
+    return;
+  }
+  
+  const voucher = activeVouchers.value.find(v => v.maVoucher.toUpperCase() === code);
+  if (!voucher) {
+    alert(`Mã giảm giá "${code}" không hợp lệ hoặc đã hết hạn.`);
+    return;
+  }
+  
+  if (cartTotal.value < voucher.donToiThieu) {
+    alert(`Không đủ điều kiện! Mã này chỉ áp dụng cho đơn từ ${formatPrice(voucher.donToiThieu)}.`);
+    return;
+  }
+  
+  billingForm.value.appliedVoucher = voucher;
+  billingForm.value.voucherCode = voucher.maVoucher;
+  alert(`🎟️ Đã áp dụng mã giảm giá: ${voucher.maVoucher}`);
+}
+
+function removeAppliedVoucher() {
+  billingForm.value.appliedVoucher = null;
+  billingForm.value.voucherCode = '';
+}
+
+// Calculations
 const cartTotal = computed(() => {
   return cart.value.reduce((sum, item) => sum + item.price * item.quantity, 0);
 });
 
-const finalTotal = computed(() => {
-  const discount = billingForm.value.discount || 0;
-  return Math.max(cartTotal.value - discount, 0);
+const voucherDiscount = computed(() => {
+  const v = billingForm.value.appliedVoucher;
+  if (!v) return 0;
+  if (cartTotal.value < v.donToiThieu) {
+    return 0;
+  }
+  let disc = 0;
+  if (v.loaiVoucher === 1) { // cash
+    disc = v.giaTriGiam;
+  } else { // percentage
+    disc = cartTotal.value * (v.giaTriGiam / 100);
+    if (v.giaTriGiamToiDa && disc > v.giaTriGiamToiDa) {
+      disc = v.giaTriGiamToiDa;
+    }
+  }
+  return Math.min(disc, cartTotal.value);
 });
 
-// Change amount calculation
+const finalTotal = computed(() => {
+  const discountVal = billingForm.value.discount || 0;
+  const voucherVal = voucherDiscount.value;
+  return Math.max(cartTotal.value - discountVal - voucherVal, 0);
+});
+
 const changeAmount = computed(() => {
   if (billingForm.value.paymentMethod !== 'Tiền mặt' || !customerCash.value) return 0;
   return customerCash.value - finalTotal.value;
@@ -371,17 +1189,22 @@ async function submitCheckout() {
   
   checkingOut.value = true;
   
-  // Format request fields matching backend DTO
-  const selectedCust = customerList.value.find(c => c.id === selectedCustomerId.value);
+  const isMember = customerType.value === 'member';
+  const selectedCust = isMember ? activeCustomer.value : null;
   const checkoutPayload = {
-    customerName: selectedCust ? selectedCust.hoTen : 'Khách lẻ',
-    customerPhone: selectedCust ? selectedCust.soDienThoai : '',
+    customerName: isMember 
+      ? (selectedCust ? selectedCust.hoTen : 'Khách lẻ') 
+      : (guestName.value.trim() || 'Khách lẻ'),
+    customerPhone: isMember 
+      ? (selectedCust ? selectedCust.soDienThoai : '') 
+      : guestPhone.value.trim(),
     deliveryAddress: 'Mua trực tiếp tại quầy',
     paymentMethod: billingForm.value.paymentMethod,
     note: billingForm.value.note,
-    customerUserId: selectedCustomerId.value,
-    staffUserId: 1, // Simulated staff identifier
+    customerUserId: isMember ? selectedCustomerId.value : null,
+    staffUserId: 1, // Simulated staff ID
     status: 3, // Immediately Completed
+    voucherCode: billingForm.value.appliedVoucher ? billingForm.value.appliedVoucher.maVoucher : '',
     orderDetails: cart.value.map(item => ({
       productVariantId: item.variantId,
       quantity: item.quantity
@@ -392,21 +1215,22 @@ async function submitCheckout() {
     const response = await api.post('/admin/orders', checkoutPayload);
     const savedOrder = response.value ? response.value : (response.data ? response.data : {});
     
-    let changeMsg = '';
-    if (billingForm.value.paymentMethod === 'Tiền mặt') {
-      changeMsg = `\nSố tiền thừa trả khách: ${formatPrice(changeAmount.value)}`;
+    // Save context for receipt display
+    checkoutOrder.value = {
+      ...savedOrder,
+      discount: billingForm.value.discount || 0,
+      cashGiven: customerCash.value || 0,
+      changeAmt: changeAmount.value >= 0 ? changeAmount.value : 0
+    };
+    
+    if (billingForm.value.paymentMethod === 'Chuyển khoản VietQR') {
+      // Trigger VietQR modal
+      qrLoadError.value = false;
+      showVietQRModal.value = true;
+    } else {
+      // Direct cash payment: open receipt print directly
+      showReceiptModal.value = true;
     }
-    
-    alert(`🎉 Thanh toán thành công!\nMã hóa đơn: #${savedOrder.orderCode}${changeMsg}\nDữ liệu tồn kho của sản phẩm đã được trừ.`);
-    
-    // Clear and reload
-    cart.value = [];
-    selectedCustomerId.value = null;
-    customerCash.value = null;
-    billingForm.value.note = '';
-    billingForm.value.discount = 0;
-    
-    await fetchProducts(); // Reload variants stock counts
   } catch (error) {
     console.error('Lỗi thanh toán hóa đơn POS:', error);
     if (error.response && error.response.data && error.response.data.message) {
@@ -419,10 +1243,132 @@ async function submitCheckout() {
   }
 }
 
+// VietQR Confirmation
+function handleQRError() {
+  qrLoadError.value = true;
+}
+
+function confirmVietQRPayment() {
+  showVietQRModal.value = false;
+  showReceiptModal.value = true;
+}
+
+// Payment adjustment & Cancellation logic inside QR Modal
+const showCashConfirmInQR = ref(false);
+const guestCashInQR = ref(null);
+
+const changeAmountInQR = computed(() => {
+  if (!guestCashInQR.value || !checkoutOrder.value) return 0;
+  return guestCashInQR.value - checkoutOrder.value.totalAmount;
+});
+
+function triggerSwitchToCash() {
+  showCashConfirmInQR.value = true;
+  guestCashInQR.value = checkoutOrder.value.totalAmount;
+}
+
+async function cancelVietQROrder() {
+  if (!checkoutOrder.value) return;
+  if (!confirm("Bạn có chắc chắn muốn hủy giao dịch chuyển khoản này? Đơn hàng đã tạo trên hệ thống sẽ bị hủy để khôi phục tồn kho.")) return;
+  
+  try {
+    await api.put(`/admin/orders/${checkoutOrder.value.id}/status`, { status: 4 });
+    alert("Đã hủy giao dịch chuyển khoản. Hóa đơn gốc đã được chuyển trạng thái hủy và khôi phục số lượng tồn kho sản phẩm.");
+  } catch (error) {
+    console.error("Lỗi khi hủy đơn hàng:", error);
+    alert("Hủy giao dịch chuyển khoản trên cơ sở dữ liệu thất bại.");
+  } finally {
+    showVietQRModal.value = false;
+    showCashConfirmInQR.value = false;
+    checkoutOrder.value = null;
+  }
+}
+
+async function confirmSwitchToCash() {
+  if (!checkoutOrder.value) return;
+  if (changeAmountInQR.value < 0) {
+    alert("Tiền mặt khách đưa chưa đủ!");
+    return;
+  }
+
+  try {
+    // Update payment method to Cash
+    await api.put(`/admin/orders/${checkoutOrder.value.id}/payment-method`, { paymentMethod: 'Tiền mặt' });
+    
+    // Update local print state variables
+    checkoutOrder.value.paymentMethod = 'Tiền mặt';
+    checkoutOrder.value.cashGiven = guestCashInQR.value;
+    checkoutOrder.value.changeAmt = changeAmountInQR.value;
+    
+    alert("Đã cập nhật phương thức thanh toán sang Tiền mặt thành công!");
+    showVietQRModal.value = false;
+    showCashConfirmInQR.value = false;
+    showReceiptModal.value = true;
+  } catch (error) {
+    console.error("Lỗi khi chuyển đổi phương thức thanh toán:", error);
+    alert("Cập nhật phương thức thanh toán trên hệ thống gặp sự cố.");
+  }
+}
+
+// Receipt Modal management
+const receiptSubtotal = computed(() => {
+  if (!checkoutOrder.value || !checkoutOrder.value.orderDetails) return 0;
+  return checkoutOrder.value.orderDetails.reduce((sum, d) => sum + d.unitPrice * d.quantity, 0);
+});
+
+const checkoutOrderManualDiscount = computed(() => {
+  return checkoutOrder.value ? (checkoutOrder.value.discount || 0) : 0;
+});
+
+const checkoutOrderCashGiven = computed(() => {
+  return checkoutOrder.value ? (checkoutOrder.value.cashGiven || 0) : 0;
+});
+
+const checkoutOrderChangeAmount = computed(() => {
+  return checkoutOrder.value ? (checkoutOrder.value.changeAmt || 0) : 0;
+});
+
+function closeReceiptModal() {
+  showReceiptModal.value = false;
+  
+  // Clean active tab cart data
+  cart.value = [];
+  selectedCustomerId.value = null;
+  customerCash.value = null;
+  customerQuery.value = '';
+  customerType.value = 'guest';
+  guestName.value = '';
+  guestPhone.value = '';
+  billingForm.value.note = '';
+  billingForm.value.discount = 0;
+  billingForm.value.voucherCode = '';
+  billingForm.value.appliedVoucher = null;
+  checkoutOrder.value = null;
+  
+  // Reload catalogs
+  fetchProducts();
+  fetchCustomers();
+}
+
+function printReceipt() {
+  window.print();
+}
+
 // Formatting helpers
 function formatPrice(value) {
   if (value === undefined || value === null) return '0đ';
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
+}
+
+function formatPriceSimple(value) {
+  if (value === undefined || value === null) return '0';
+  return new Intl.NumberFormat('vi-VN').format(value) + 'đ';
+}
+
+function formatDateTime(isoString) {
+  if (!isoString) return '';
+  const date = new Date(isoString);
+  return date.toLocaleString('vi-VN');
 }
 </script>
 
@@ -430,14 +1376,13 @@ function formatPrice(value) {
 .admin-pos-page {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 120px);
+  min-height: 100%;
 }
 
 .pos-grid {
   display: grid;
-  grid-template-columns: 1.25fr 0.75fr;
+  grid-template-columns: 1.15fr 0.85fr;
   gap: 1.5rem;
-  height: 100%;
 }
 
 @media (max-width: 1024px) {
@@ -455,18 +1400,11 @@ function formatPrice(value) {
   padding: 1.5rem;
   display: flex;
   flex-direction: column;
-  height: 100%;
   box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.02);
-  overflow: hidden;
 }
 
 .panel-header-pos {
   margin-bottom: 1.25rem;
-}
-
-.panel-header-pos.border-bottom {
-  border-bottom: 1px solid #f1f5f9;
-  padding-bottom: 0.75rem;
 }
 
 .panel-title-pos {
@@ -511,14 +1449,8 @@ function formatPrice(value) {
   transition: all 0.2s;
 }
 
-.filter-select-pos:focus {
-  border-color: #3b82f6;
-}
-
 .variants-scroll-area {
-  flex-grow: 1;
-  overflow-y: auto;
-  padding-right: 0.25rem;
+  margin-top: 0.5rem;
 }
 
 .pos-loading {
@@ -541,138 +1473,187 @@ function formatPrice(value) {
   to { transform: rotate(360deg); }
 }
 
-/* Variant layout cards grid */
-.variants-grid {
+/* Products grid - nested structure */
+.products-grid-pos {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1rem;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.25rem;
 }
 
-@media (max-width: 1200px) {
-  .variants-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 640px) {
-  .variants-grid {
+@media (max-width: 1300px) {
+  .products-grid-pos {
     grid-template-columns: 1fr;
   }
 }
 
-.variant-card-pos {
+.product-card-pos {
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 1rem;
+  border-radius: 14px;
+  padding: 1.25rem;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.85rem;
   position: relative;
-  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
 }
 
-.variant-card-pos:hover:not(.out-of-stock) {
-  border-color: #3b82f6;
+.product-card-pos:hover {
+  border-color: #cbd5e1;
   background-color: #ffffff;
-  transform: translateY(-2px);
-  box-shadow: 0 8px 16px -6px rgba(59, 130, 246, 0.1);
+  box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.05);
 }
 
-.variant-card-pos.out-of-stock {
-  opacity: 0.5;
+.prod-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
 }
 
-.variant-img-placeholder {
-  height: 80px;
-  background-color: rgba(59, 130, 246, 0.04);
+.prod-img-placeholder {
+  width: 50px;
+  height: 50px;
+  background-color: rgba(59, 130, 246, 0.05);
   border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.8rem;
+  font-size: 1.4rem;
   border: 1px dashed rgba(59, 130, 246, 0.1);
 }
 
-.variant-card-body {
+.prod-brand-tag {
+  background-color: rgba(59, 130, 246, 0.08);
+  color: #3b82f6;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: 20px;
+  text-transform: uppercase;
+}
+
+.prod-card-body {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.6rem;
+  flex-grow: 1;
 }
 
-.variant-card-title {
-  font-size: 0.82rem;
-  font-weight: 600;
+.prod-title {
+  font-size: 0.92rem;
+  font-weight: 700;
   color: #0f172a;
-  line-height: 1.3;
-  height: 2.2rem;
+  line-height: 1.35;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
 }
 
-.variant-card-sku {
-  font-size: 0.68rem;
+.selected-variant-info {
+  background-color: #f1f5f9;
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.sel-sku {
   font-family: monospace;
+  font-size: 0.72rem;
   color: #64748b;
 }
 
-.variant-card-attrs {
-  display: flex;
-  gap: 0.4rem;
-}
-
-.attr-tag {
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  font-size: 0.68rem;
-  padding: 0.15rem 0.4rem;
-  border-radius: 4px;
-  font-weight: 600;
-  color: #475569;
-}
-
-.variant-card-footer {
+.sel-price-stock {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 0.25rem;
 }
 
-.variant-card-price {
-  font-size: 0.88rem;
+.sel-price {
+  font-size: 0.95rem;
   color: #3b82f6;
 }
 
-.stock-lbl {
+.stock-badge {
   font-size: 0.68rem;
   font-weight: 700;
-  padding: 0.15rem 0.35rem;
+  padding: 0.15rem 0.4rem;
   border-radius: 4px;
 }
 
-.stock-lbl.in-stock {
-  background-color: rgba(16, 185, 129, 0.08);
+.stock-badge.in-stock {
+  background-color: rgba(16, 185, 129, 0.1);
   color: #10b981;
 }
 
-.stock-lbl.empty {
-  background-color: rgba(239, 68, 68, 0.08);
+.stock-badge.empty {
+  background-color: rgba(239, 68, 68, 0.1);
   color: #ef4444;
+}
+
+/* Attributes selectors Inside Product Card */
+.attribute-selectors {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 0.6rem;
+}
+
+.attr-group-pos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.attr-group-lbl {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+}
+
+.attr-pills-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.attr-pill {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  font-size: 0.75rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.attr-pill:hover {
+  border-color: #cbd5e1;
+}
+
+.attr-pill.active {
+  background-color: #3b82f6;
+  border-color: #3b82f6;
+  color: #ffffff;
 }
 
 .btn-add-to-cart-pos {
   background-color: #3b82f6;
   color: white;
   border: none;
-  padding: 0.5rem;
-  border-radius: 8px;
-  font-size: 0.8rem;
+  padding: 0.65rem;
+  border-radius: 10px;
+  font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.2s;
+  text-align: center;
 }
 
 .btn-add-to-cart-pos:hover:not(:disabled) {
@@ -681,13 +1662,8 @@ function formatPrice(value) {
 
 .btn-add-to-cart-pos:disabled {
   background-color: #cbd5e1;
-  color: var(--text-muted);
+  color: #94a3b8;
   cursor: not-allowed;
-}
-
-.empty-variants {
-  grid-column: 1 / -1;
-  padding: 4rem;
 }
 
 /* Right panel style */
@@ -695,39 +1671,144 @@ function formatPrice(value) {
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 16px;
-  padding: 1.5rem;
+  padding: 1.25rem;
   display: flex;
   flex-direction: column;
-  height: 100%;
   box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.02);
-  overflow: hidden;
+  gap: 1.25rem;
+}
+
+/* Tabs Bar */
+.pos-tabs-container {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 2px solid #f1f5f9;
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.75rem;
+  flex-shrink: 0;
+}
+
+.tabs-scroll-wrapper {
+  display: flex;
+  gap: 0.35rem;
+  overflow-x: auto;
+  flex-grow: 1;
+  padding-bottom: 0.2rem;
+}
+
+.pos-tab-button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.75rem;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #64748b;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.pos-tab-button:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.pos-tab-button.active {
+  background-color: rgba(59, 130, 246, 0.08);
+  border-color: #3b82f6;
+  color: #3b82f6;
+}
+
+.tab-close-btn {
+  font-size: 1rem;
+  line-height: 1;
+  color: #94a3b8;
+  margin-left: 0.2rem;
+  transition: color 0.15s;
+}
+
+.tab-close-btn:hover {
+  color: #ef4444;
+}
+
+.btn-add-tab-pos {
+  padding: 0.4rem 0.65rem;
+  background-color: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #475569;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+
+.btn-add-tab-pos:hover:not(:disabled) {
+  background-color: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.btn-add-tab-pos:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .pos-cart-list-area {
-  flex-grow: 1;
-  overflow-y: auto;
-  padding-right: 0.25rem;
   border-bottom: 1px solid #f1f5f9;
-  margin-bottom: 1rem;
+  margin-bottom: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cart-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.btn-clear-cart-pos {
+  background: transparent;
+  border: none;
+  color: #ef4444;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+}
+
+.btn-clear-cart-pos:hover {
+  background-color: rgba(239, 68, 68, 0.05);
 }
 
 .empty-pos-cart {
-  padding: 5rem 1rem;
+  padding: 4rem 1rem;
   font-size: 0.85rem;
+  flex-grow: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .cart-items-stack {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  padding: 0.5rem 0;
+  gap: 0.5rem;
 }
 
 .cart-item-row-pos {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.75rem 1rem;
+  padding: 0.65rem 0.85rem;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
@@ -748,7 +1829,7 @@ function formatPrice(value) {
 }
 
 .cart-item-name {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: #0f172a;
   white-space: nowrap;
@@ -776,17 +1857,16 @@ function formatPrice(value) {
   background-color: #ffffff;
   border-radius: 6px;
   overflow: hidden;
-  height: 24px;
+  height: 22px;
 }
 
 .btn-qty-pos {
-  width: 24px;
+  width: 22px;
   border: none;
   background-color: #f1f5f9;
   font-weight: bold;
   cursor: pointer;
-  font-size: 0.8rem;
-  transition: background-color 0.15s;
+  font-size: 0.75rem;
 }
 
 .btn-qty-pos:hover {
@@ -794,7 +1874,7 @@ function formatPrice(value) {
 }
 
 .input-qty-pos {
-  width: 32px;
+  width: 28px;
   border: none;
   border-left: 1px solid #cbd5e1;
   border-right: 1px solid #cbd5e1;
@@ -811,20 +1891,19 @@ function formatPrice(value) {
 }
 
 .cart-item-price {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   color: #0f172a;
 }
 
 .btn-remove-item-pos {
   background: transparent;
   color: #94a3b8;
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   font-weight: bold;
   border: none;
   cursor: pointer;
   padding: 0;
   line-height: 1;
-  transition: color 0.15s;
 }
 
 .btn-remove-item-pos:hover {
@@ -835,18 +1914,37 @@ function formatPrice(value) {
 .pos-billing-area {
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
-  flex-shrink: 0;
+  gap: 1.25rem;
 }
 
 .billing-form-group {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.3rem;
+}
+
+.flex-row-justify-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.btn-link-action-pos {
+  background: transparent;
+  border: none;
+  color: #3b82f6;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+
+.btn-link-action-pos:hover {
+  text-decoration: underline;
 }
 
 .billing-label {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
   color: #475569;
   text-transform: uppercase;
@@ -858,52 +1956,11 @@ function formatPrice(value) {
   color: #ef4444;
 }
 
-.billing-select {
-  padding: 0.55rem 0.75rem;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  font-size: 0.85rem;
-  outline: none;
-  background-color: #ffffff;
-  cursor: pointer;
-  transition: border-color 0.2s;
-}
-
-.billing-select:focus {
-  border-color: #3b82f6;
-}
-
-.payment-radios-pos {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-}
-
-.pay-radio-card {
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
-  padding: 0.55rem;
-  font-size: 0.82rem;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  cursor: pointer;
-  background-color: #f8fafc;
-  transition: border-color 0.2s, background-color 0.2s, color 0.2s;
-}
-
-.pay-radio-card.active {
-  border-color: #3b82f6;
-  background-color: rgba(59, 130, 246, 0.05);
-  color: #3b82f6;
-}
-
 .billing-input {
-  padding: 0.55rem 0.75rem;
+  padding: 0.5rem 0.75rem;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  font-size: 0.85rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
   outline: none;
   background-color: #ffffff;
   transition: border-color 0.2s;
@@ -914,7 +1971,170 @@ function formatPrice(value) {
 }
 
 .text-lg-input {
-  font-size: 1.15rem !important;
+  font-size: 1.1rem !important;
+}
+
+/* Customer autocomplete dropdown list */
+.customer-search-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.btn-clear-customer-pos {
+  position: absolute;
+  right: 10px;
+  background: transparent;
+  border: none;
+  font-size: 1.1rem;
+  font-weight: bold;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+.btn-clear-customer-pos:hover {
+  color: #ef4444;
+}
+
+.customer-dropdown-pos {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  z-index: 150;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.dropdown-item-pos {
+  padding: 0.5rem 0.85rem;
+  cursor: pointer;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.dropdown-item-pos:hover {
+  background-color: #f8fafc;
+}
+
+.selected-customer-details-pos {
+  margin-top: 0.35rem;
+  background-color: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 6px;
+  padding: 0.4rem 0.65rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.badge-membership {
+  background-color: #10b981;
+  color: white;
+  font-size: 0.62rem;
+  font-weight: 800;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+}
+
+.cust-txt-pos {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #166534;
+}
+
+/* Voucher items row */
+.voucher-input-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.btn-apply-voucher-pos {
+  background-color: #0f172a;
+  color: white;
+  border: none;
+  padding: 0 0.85rem;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.btn-apply-voucher-pos:hover {
+  background-color: #1e293b;
+}
+
+.applied-voucher-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: rgba(59, 130, 246, 0.05);
+  border: 1px solid rgba(59, 130, 246, 0.2);
+  border-radius: 6px;
+  padding: 0.4rem 0.65rem;
+  margin-top: 0.35rem;
+}
+
+.v-tag {
+  font-weight: 700;
+  font-size: 0.72rem;
+  color: #3b82f6;
+  background-color: rgba(59, 130, 246, 0.1);
+  padding: 0.15rem 0.4rem;
+  border-radius: 4px;
+}
+
+.v-desc {
+  flex-grow: 1;
+}
+
+.btn-remove-v-pos {
+  background: transparent;
+  border: none;
+  font-size: 1.1rem;
+  font-weight: bold;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+.btn-remove-v-pos:hover {
+  color: #ef4444;
+}
+
+/* Payment selection */
+.payment-radios-pos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.pay-radio-card {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 0.6rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  background-color: #f8fafc;
+  transition: all 0.2s;
+}
+
+.pay-radio-card input {
+  display: none;
+}
+
+.pay-radio-card.active {
+  border-color: #3b82f6;
+  background-color: rgba(59, 130, 246, 0.05);
+  color: #3b82f6;
 }
 
 /* Summary breakdown */
@@ -922,10 +2142,10 @@ function formatPrice(value) {
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
-  padding: 1rem;
+  padding: 0.85rem;
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.5rem;
   font-size: 0.82rem;
 }
 
@@ -963,57 +2183,57 @@ function formatPrice(value) {
 
 .total-highlight {
   border-top: 1px solid #e2e8f0;
-  padding-top: 0.75rem;
-  margin-top: 0.4rem;
+  padding-top: 0.65rem;
+  margin-top: 0.2rem;
   font-weight: 700;
   font-size: 0.92rem;
 }
 
 .text-indigo { color: #3b82f6; }
-.text-lg { font-size: 1.15rem; }
+.text-lg { font-size: 1.1rem; }
 
 /* Cash calculation box */
 .cash-calculator-box {
   background-color: #fffbeb;
   border: 1px dashed #f59e0b;
   border-radius: 12px;
-  padding: 1rem;
+  padding: 0.85rem;
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.5rem;
 }
 
 .calculator-row {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.2rem;
 }
 
 .change-highlight {
   display: flex;
   justify-content: space-between;
-  font-size: 0.88rem;
+  font-size: 0.85rem;
   font-weight: 700;
   color: #475569;
   border-top: 1px solid rgba(245, 158, 11, 0.3);
-  padding-top: 0.5rem;
+  padding-top: 0.4rem;
 }
 
 .change-value {
   color: #10b981;
-  font-size: 1.1rem;
+  font-size: 1.05rem;
 }
 
 .change-value.text-danger {
   color: #ef4444;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
 }
 
 /* POS checkout button */
 .btn-pos-checkout {
   background-color: #10b981;
   color: white;
-  padding: 0.85rem;
+  padding: 0.75rem;
   border: none;
   border-radius: 10px;
   font-size: 0.92rem;
@@ -1029,13 +2249,600 @@ function formatPrice(value) {
 
 .btn-pos-checkout:disabled {
   background-color: #cbd5e1;
-  color: var(--text-muted);
+  color: #94a3b8;
   cursor: not-allowed;
   box-shadow: none;
+}
+
+/* Modal overlays generic */
+.modal-overlay-pos {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(15, 23, 42, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-card-pos {
+  background-color: #ffffff;
+  border-radius: 16px;
+  width: 450px;
+  max-width: 90%;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-header-pos {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.modal-header-pos h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.modal-close-icon {
+  background: transparent;
+  border: none;
+  font-size: 1.5rem;
+  color: #94a3b8;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.modal-close-icon:hover {
+  color: #ef4444;
+}
+
+.modal-body-pos {
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.modal-body-pos.scroll-y-pos {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.modal-body-pos.text-center-pos {
+  text-align: center;
+}
+
+.form-group-pos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.form-lbl-pos {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.form-lbl-pos.required::after {
+  content: ' *';
+  color: #ef4444;
+}
+
+.modal-footer-pos {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 1.25rem 1.5rem;
+  border-top: 1px solid #f1f5f9;
+  background-color: #f8fafc;
+}
+
+.btn-cancel-pos {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+  padding: 0.55rem 1rem;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.btn-cancel-pos:hover {
+  background-color: #f8fafc;
+}
+
+.btn-save-pos {
+  background-color: #3b82f6;
+  border: none;
+  color: #ffffff;
+  padding: 0.55rem 1rem;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.btn-save-pos:hover:not(:disabled) {
+  background-color: #1d4ed8;
+}
+
+.btn-save-pos:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Voucher modal style customization */
+.voucher-modal-card {
+  width: 500px;
+}
+
+.vouchers-list-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.voucher-item-card-pos {
+  display: flex;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  background-color: #ffffff;
+  position: relative;
+  transition: border-color 0.2s;
+}
+
+.voucher-item-card-pos:hover:not(.disabled) {
+  border-color: #3b82f6;
+}
+
+.voucher-item-card-pos.disabled {
+  opacity: 0.55;
+  background-color: #f8fafc;
+}
+
+.v-card-left {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  color: white;
+  width: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  flex-shrink: 0;
+  text-align: center;
+  gap: 0.35rem;
+}
+
+.v-card-icon {
+  font-size: 1.6rem;
+}
+
+.v-card-code {
+  font-size: 0.82rem;
+  letter-spacing: 0.5px;
+}
+
+.v-card-right {
+  padding: 0.85rem 1rem;
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  position: relative;
+}
+
+.v-card-title-pos {
+  font-size: 0.82rem;
+  color: #0f172a;
+  line-height: 1.3;
+}
+
+.btn-apply-v-direct {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  background-color: #0f172a;
+  color: white;
+  border: none;
+  padding: 0.35rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-apply-v-direct:hover:not(:disabled) {
+  background-color: #1e293b;
+}
+
+.btn-apply-v-direct:disabled {
+  background-color: #cbd5e1;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+/* QR scan style customization */
+.qr-modal-card {
+  width: 420px;
+}
+
+.qr-intro {
+  font-size: 0.8rem;
+  margin: 0 0 1rem 0;
+}
+
+.qr-code-wrapper {
+  display: inline-block;
+  position: relative;
+  padding: 12px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  margin-bottom: 1rem;
+}
+
+.vietqr-img-mock {
+  width: 190px;
+  height: 190px;
+  object-fit: contain;
+}
+
+.vietqr-fallback-box {
+  width: 190px;
+  height: 190px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #ffffff;
+}
+
+.qr-svg-simulated {
+  position: relative;
+}
+
+.qr-logo-centered {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background-color: #ffffff;
+  border: 2px solid #3b82f6;
+  color: #3b82f6;
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.pulse-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border: 2px solid #10b981;
+  border-radius: 12px;
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  pointer-events: none;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .2; transform: scale(1.02); }
+}
+
+.bank-details-box {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.85rem;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.b-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+}
+
+.b-lbl {
+  color: #64748b;
+}
+
+.b-val {
+  color: #0f172a;
+}
+
+.status-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #10b981;
+}
+
+.spinner-small {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #f1f5f9;
+  border-top-color: #10b981;
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+
+/* Receipt Modal & K80 layouts */
+.receipt-modal-card {
+  width: 400px;
+}
+
+.receipt-scroll-area {
+  max-height: 480px;
+  overflow-y: auto;
+  padding: 1rem 1.5rem !important;
+  background-color: #efefef;
+}
+
+.thermal-receipt-layout {
+  background-color: #ffffff;
+  padding: 1.5rem;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 0.78rem;
+  color: #000000;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.receipt-header {
+  text-align: center;
+}
+
+.store-name {
+  font-size: 1.1rem;
+  font-weight: 900;
+  margin: 0 0 0.35rem 0;
+  letter-spacing: -0.5px;
+}
+
+.store-info {
+  font-size: 0.7rem;
+  margin: 0.15rem 0;
+}
+
+.receipt-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  margin: 0.5rem 0 0.25rem 0;
+}
+
+.receipt-code, .receipt-date {
+  font-size: 0.7rem;
+  margin: 0.15rem 0;
+}
+
+.dashed-line {
+  border-top: 1px dashed #000000;
+  margin: 0.65rem 0;
+}
+
+.receipt-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.receipt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.72rem;
+}
+
+.receipt-table th {
+  border-bottom: 1px dashed #000000;
+  padding-bottom: 0.35rem;
+  font-weight: 800;
+}
+
+.receipt-table td {
+  padding: 0.4rem 0;
+  vertical-align: top;
+}
+
+.item-attrs-receipt {
+  font-size: 0.68rem;
+  color: #555555;
+  margin-top: 0.1rem;
+}
+
+.receipt-summary-calc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.calc-row-receipt {
+  display: flex;
+  justify-content: space-between;
+}
+
+.font-bold-receipt {
+  font-weight: 800;
+}
+
+.text-lg-receipt {
+  font-size: 0.88rem;
+  border-top: 1px dashed #000000;
+  padding-top: 0.35rem;
+  margin-top: 0.15rem;
+}
+
+.receipt-footer {
+  text-align: center;
+  margin-top: 0.85rem;
+}
+
+.thank-you {
+  font-weight: 800;
+  margin: 0 0 0.25rem 0;
+}
+
+.powered-by {
+  font-size: 0.65rem;
+  color: #555555;
+  margin: 0 0 0.5rem 0;
+}
+
+.mock-barcode {
+  font-size: 0.85rem;
+  letter-spacing: 2px;
+}
+
+.btn-print-receipt-pos {
+  background-color: #10b981;
+  color: white;
+  border: none;
+  padding: 0.55rem 1rem;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.btn-print-receipt-pos:hover {
+  background-color: #059669;
 }
 
 .font-bold { font-weight: 600; }
 .text-dark { color: #0f172a; }
 .text-muted { color: #64748b; }
 .text-xs { font-size: 0.75rem; }
+.text-sm { font-size: 0.875rem; }
+.text-lg { font-size: 1.15rem; }
+.w-full { width: 100%; }
+.flex-grow { flex-grow: 1; }
+.relative { position: relative; }
+
+/* Scrollable POS Inputs & Sticky bottom Styles */
+.pos-billing-inputs-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.pos-billing-sticky-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  border-top: 1px solid #f1f5f9;
+  padding-top: 0.75rem;
+}
+
+/* Customer Type Tabs styling */
+.customer-type-tabs {
+  display: flex;
+  background-color: #f1f5f9;
+  border-radius: 8px;
+  padding: 0.2rem;
+  gap: 0.25rem;
+}
+
+.cust-type-btn {
+  flex: 1;
+  padding: 0.45rem;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #64748b;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  transition: all 0.15s;
+}
+
+.cust-type-btn.active {
+  background-color: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.guest-info-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.guest-field {
+  display: flex;
+  flex-direction: column;
+}
+</style>
+
+<!-- GLOBAL PRINT STYLESHEET EXCLUSION -->
+<style>
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .no-print-overlay {
+    background-color: transparent !important;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    display: block !important;
+  }
+  #printable-receipt, #printable-receipt * {
+    visibility: visible;
+  }
+  #printable-receipt {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 80mm;
+    background-color: white !important;
+    padding: 0;
+    margin: 0;
+    box-shadow: none !important;
+  }
+  .no-print-card {
+    border: none !important;
+    box-shadow: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    background-color: transparent !important;
+  }
+  .no-print-footer, .no-print-overlay button, .modal-header-pos {
+    display: none !important;
+  }
+  .receipt-scroll-area {
+    overflow: visible !important;
+    max-height: none !important;
+    background-color: transparent !important;
+    padding: 0 !important;
+  }
+}
 </style>

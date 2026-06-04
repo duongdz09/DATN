@@ -108,6 +108,7 @@ public class SanPhamService {
                         .mauSac(color)
                         .giaBan(variantReq.getGiaBan())
                         .giaNiemYet(variantReq.getGiaNiemYet())
+                        .giaNhap(variantReq.getGiaNhap())
                         .soLuongTon(variantReq.getSoLuongTon() != null ? variantReq.getSoLuongTon() : 0)
                         .mucTonKhoToiThieu(variantReq.getMucTonKhoToiThieu() != null ? variantReq.getMucTonKhoToiThieu() : 5)
                         .build();
@@ -191,6 +192,7 @@ public class SanPhamService {
                     variant.setMauSac(color);
                     variant.setGiaBan(variantReq.getGiaBan());
                     variant.setGiaNiemYet(variantReq.getGiaNiemYet());
+                    variant.setGiaNhap(variantReq.getGiaNhap());
                     variant.setSoLuongTon(variantReq.getSoLuongTon() != null ? variantReq.getSoLuongTon() : variant.getSoLuongTon());
                     variant.setMucTonKhoToiThieu(variantReq.getMucTonKhoToiThieu() != null ? variantReq.getMucTonKhoToiThieu() : variant.getMucTonKhoToiThieu());
                     sanPhamChiTietRepository.save(variant);
@@ -207,6 +209,7 @@ public class SanPhamService {
                             .mauSac(color)
                             .giaBan(variantReq.getGiaBan())
                             .giaNiemYet(variantReq.getGiaNiemYet())
+                            .giaNhap(variantReq.getGiaNhap())
                             .soLuongTon(variantReq.getSoLuongTon() != null ? variantReq.getSoLuongTon() : 0)
                             .mucTonKhoToiThieu(variantReq.getMucTonKhoToiThieu() != null ? variantReq.getMucTonKhoToiThieu() : 5)
                             .build();
@@ -256,6 +259,7 @@ public class SanPhamService {
                     .maHexMauSac(v.getMauSac().getMaHex())
                     .giaBan(v.getGiaBan())
                     .giaNiemYet(v.getGiaNiemYet())
+                    .giaNhap(v.getGiaNhap())
                     .soLuongTon(v.getSoLuongTon())
                     .mucTonKhoToiThieu(v.getMucTonKhoToiThieu())
                     .build()
@@ -293,6 +297,7 @@ public class SanPhamService {
                     .maHexMauSac(v.getMauSac().getMaHex())
                     .giaBan(v.getGiaBan())
                     .giaNiemYet(v.getGiaNiemYet())
+                    .giaNhap(v.getGiaNhap())
                     .soLuongTon(v.getSoLuongTon())
                     .mucTonKhoToiThieu(v.getMucTonKhoToiThieu())
                     .build()

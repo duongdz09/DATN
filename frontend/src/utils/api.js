@@ -788,6 +788,174 @@ api.interceptors.response.use(
         }
       }
 
+      // 1.93 Endpoint nhà cung cấp (Suppliers CRUD)
+      if (url.includes('/admin/suppliers')) {
+        if (method === 'GET') {
+          const matchDetail = url.match(/\/admin\/suppliers\/(\d+)/);
+          if (matchDetail) {
+            const id = parseInt(matchDetail[1]);
+            const list = initializeMockSuppliers();
+            const supplier = list.find(s => s.id === id);
+            if (supplier) {
+              return {
+                data: supplier,
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config
+              };
+            } else {
+              return Promise.reject({
+                response: {
+                  status: 404,
+                  data: { message: 'Không tìm thấy nhà cung cấp với ID: ' + id }
+                }
+              });
+            }
+          }
+          
+          const keyword = config.params?.keyword || '';
+          const active = config.params?.active !== undefined ? config.params.active : null;
+          const page = config.params?.page || 0;
+          const size = config.params?.size || 10;
+          const result = getMockSuppliersList(keyword, active, page, size);
+          return {
+            data: result,
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+            config
+          };
+        }
+        
+        if (method === 'POST') {
+          const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+          try {
+            const newSupplier = createMockSupplier(payload);
+            return {
+              data: newSupplier,
+              status: 201,
+              statusText: 'Created',
+              headers: {},
+              config
+            };
+          } catch (err) {
+            return Promise.reject(err);
+          }
+        }
+        
+        if (method === 'PUT') {
+          const matchDetail = url.match(/\/admin\/suppliers\/(\d+)/);
+          if (matchDetail) {
+            const id = parseInt(matchDetail[1]);
+            const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+            try {
+              const updated = updateMockSupplier(id, payload);
+              return {
+                data: updated,
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config
+              };
+            } catch (err) {
+              return Promise.reject(err);
+            }
+          }
+        }
+        
+        if (method === 'DELETE') {
+          const matchDetail = url.match(/\/admin\/suppliers\/(\d+)/);
+          if (matchDetail) {
+            const id = parseInt(matchDetail[1]);
+            deleteMockSupplier(id);
+            return {
+              status: 204,
+              statusText: 'No Content',
+              headers: {},
+              config
+            };
+          }
+        }
+      }
+
+      // 1.94 Endpoint phiếu nhập kho (Imports / Goods Receipt Notes CRUD)
+      if (url.includes('/admin/imports')) {
+        if (method === 'GET') {
+          const matchDetail = url.match(/\/admin\/imports\/(\d+)/);
+          if (matchDetail) {
+            const id = parseInt(matchDetail[1]);
+            const list = initializeMockImports();
+            const pnk = list.find(i => i.id === id);
+            if (pnk) {
+              return {
+                data: pnk,
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config
+              };
+            } else {
+              return Promise.reject({
+                response: {
+                  status: 404,
+                  data: { message: 'Không tìm thấy phiếu nhập kho với ID: ' + id }
+                }
+              });
+            }
+          }
+          
+          const keyword = config.params?.keyword || '';
+          const status = config.params?.status !== undefined ? config.params.status : null;
+          const page = config.params?.page || 0;
+          const size = config.params?.size || 10;
+          const result = getMockImportsList(keyword, status, page, size);
+          return {
+            data: result,
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+            config
+          };
+        }
+        
+        if (method === 'POST') {
+          const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+          try {
+            const newImport = createMockImport(payload);
+            return {
+              data: newImport,
+              status: 201,
+              statusText: 'Created',
+              headers: {},
+              config
+            };
+          } catch (err) {
+            return Promise.reject(err);
+          }
+        }
+        
+        if (method === 'PUT') {
+          const matchStatus = url.match(/\/admin\/imports\/(\d+)\/status/);
+          if (matchStatus) {
+            const id = parseInt(matchStatus[1]);
+            const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+            try {
+              const updated = updateMockImportStatus(id, payload.status);
+              return {
+                data: updated,
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config
+              };
+            } catch (err) {
+              return Promise.reject(err);
+            }
+          }
+        }
+      }
+
       // 1.95 Endpoint thống kê & báo cáo (Analytics / Dashboard Metrics)
       if (url.includes('/admin/analytics')) {
         if (method === 'GET') {
@@ -833,6 +1001,8 @@ api.interceptors.response.use(
             58200000.0, 65000000.0, 72100000.0, 80400000.0, 
             75200000.0, 85000000.0, 92500000.0, 105000000.0
           ];
+
+          const monthlyProfit = monthlyRevenue.map(rev => rev * 0.4);
           
           const monthlyOrders = [
             150, 180, 210, 160, 195, 230, 250, 280, 260, 290, 320, 380
@@ -840,6 +1010,7 @@ api.interceptors.response.use(
           
           const totalOrders = monthlyOrders.reduce((sum, val) => sum + val, 0);
           const totalRevenue = monthlyRevenue.reduce((sum, val) => sum + val, 0);
+          const totalProfit = monthlyProfit.reduce((sum, val) => sum + val, 0);
           
           let topProducts = [];
           const activeProducts = products.filter(p => p.trangThai === 1).slice(0, 5);
@@ -871,10 +1042,12 @@ api.interceptors.response.use(
             totalOrders,
             totalCustomers: customers.length,
             totalRevenue,
+            totalProfit,
             lowStockCount,
             brandData,
             categoryData,
             monthlyRevenue,
+            monthlyProfit,
             monthlyOrders,
             topProducts,
             lowStockProducts
@@ -1099,6 +1272,7 @@ function initializeMockProducts() {
           maHexMauSac: '#FF0000',
           giaNiemYet: 2800000,
           giaBan: 2500000,
+          giaNhap: 1500000,
           soLuongTon: 15,
           mucTonKhoToiThieu: 5
         },
@@ -1112,6 +1286,7 @@ function initializeMockProducts() {
           maHexMauSac: '#000000',
           giaNiemYet: 2800000,
           giaBan: 2400000,
+          giaNhap: 1400000,
           soLuongTon: 22,
           mucTonKhoToiThieu: 5
         },
@@ -1125,6 +1300,7 @@ function initializeMockProducts() {
           maHexMauSac: '#FFFFFF',
           giaNiemYet: 2800000,
           giaBan: 2500000,
+          giaNhap: 1500000,
           soLuongTon: 3,
           mucTonKhoToiThieu: 5
         }
@@ -1163,6 +1339,7 @@ function initializeMockProducts() {
           maHexMauSac: '#FFFFFF',
           giaNiemYet: 4500000,
           giaBan: 3900000,
+          giaNhap: 2300000,
           soLuongTon: 8,
           mucTonKhoToiThieu: 3
         },
@@ -1176,6 +1353,7 @@ function initializeMockProducts() {
           maHexMauSac: '#000000',
           giaNiemYet: 4500000,
           giaBan: 3900000,
+          giaNhap: 2300000,
           soLuongTon: 12,
           mucTonKhoToiThieu: 3
         },
@@ -1189,6 +1367,7 @@ function initializeMockProducts() {
           maHexMauSac: '#0000FF',
           giaNiemYet: 4500000,
           giaBan: 3800000,
+          giaNhap: 2200000,
           soLuongTon: 0,
           mucTonKhoToiThieu: 3
         }
@@ -1227,6 +1406,7 @@ function initializeMockProducts() {
           maHexMauSac: '#FFFFFF',
           giaNiemYet: 2200000,
           giaBan: 1950000,
+          giaNhap: 1150000,
           soLuongTon: 20,
           mucTonKhoToiThieu: 5
         },
@@ -1240,6 +1420,7 @@ function initializeMockProducts() {
           maHexMauSac: '#FFFFFF',
           giaNiemYet: 2200000,
           giaBan: 1950000,
+          giaNhap: 1150000,
           soLuongTon: 18,
           mucTonKhoToiThieu: 5
         }
@@ -1278,6 +1459,7 @@ function initializeMockProducts() {
           maHexMauSac: '#000000',
           giaNiemYet: 950000,
           giaBan: 850000,
+          giaNhap: 500000,
           soLuongTon: 30,
           mucTonKhoToiThieu: 10
         },
@@ -1291,6 +1473,7 @@ function initializeMockProducts() {
           maHexMauSac: '#FFFFFF',
           giaNiemYet: 950000,
           giaBan: 850000,
+          giaNhap: 500000,
           soLuongTon: 25,
           mucTonKhoToiThieu: 10
         }
@@ -1389,6 +1572,7 @@ function createMockProduct(data) {
         maHexMauSac: colorObj.hex || '#000000',
         giaNiemYet: v.giaNiemYet || 1000000,
         giaBan: v.giaBan || 800000,
+        giaNhap: v.giaNhap || Math.round((v.giaBan || 800000) * 0.6),
         soLuongTon: v.soLuongTon || 10,
         mucTonKhoToiThieu: v.mucTonKhoToiThieu || 5
       };
@@ -1444,6 +1628,7 @@ function updateMockProduct(id, data) {
         maHexMauSac: colorObj.hex || '#000000',
         giaNiemYet: v.giaNiemYet,
         giaBan: v.giaBan,
+        giaNhap: v.giaNhap || Math.round((v.giaBan || 800000) * 0.6),
         soLuongTon: v.soLuongTon,
         mucTonKhoToiThieu: v.mucTonKhoToiThieu
       };
@@ -2846,6 +3031,270 @@ function deleteMockReturn(id) {
     list.splice(idx, 1);
     localStorage.setItem('mock_returns_db', JSON.stringify(list));
   }
+}
+
+// --- MOCK SUPPLIERS & IMPORTS DB IMPLEMENTATION ---
+
+const defaultSuppliers = [
+  {
+    id: 1,
+    maNhaCungCap: 'NCC-NIKE-VN',
+    tenNhaCungCap: 'Công ty TNHH Nike Việt Nam',
+    soDienThoai: '02838248888',
+    email: 'contact@nike.com.vn',
+    diaChi: 'Lầu 8, Tòa nhà Metropolitan, 235 Đồng Khởi, Quận 1, TP. HCM',
+    trangThai: 1
+  },
+  {
+    id: 2,
+    maNhaCungCap: 'NCC-ADI-SEA',
+    tenNhaCungCap: 'Công ty TNHH Adidas Việt Nam',
+    soDienThoai: '02839156000',
+    email: 'contact@adidas.com.vn',
+    diaChi: 'Tầng 22, Tòa nhà Deutsches Haus, 33 Lê Duẩn, Quận 1, TP. HCM',
+    trangThai: 1
+  }
+];
+
+const defaultImports = [
+  {
+    id: 1,
+    maPhieuNhap: 'PNK-2026-0001',
+    idNhaCungCap: 1,
+    tenNhaCungCap: 'Công ty TNHH Nike Việt Nam',
+    ngayNhap: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
+    tongTien: 29000000,
+    trangThai: 1, // Đã nhập kho
+    ghiChu: 'Nhập bổ sung kho đầu tháng',
+    nhanVienName: 'Quản trị viên',
+    chiTietPhieuNhaps: [
+      {
+        id: 1001,
+        idSanPhamChiTiet: 11,
+        sku: 'NKE-AM90-RED-40',
+        productName: 'Giày Thể Thao Nike Air Max 90',
+        size: 40,
+        color: 'Đỏ',
+        soLuong: 10,
+        donGiaNhap: 1500000
+      },
+      {
+        id: 1002,
+        idSanPhamChiTiet: 12,
+        sku: 'NKE-AM90-BLK-42',
+        productName: 'Giày Thể Thao Nike Air Max 90',
+        size: 42,
+        color: 'Đen',
+        soLuong: 10,
+        donGiaNhap: 1400000
+      }
+    ]
+  }
+];
+
+function initializeMockSuppliers() {
+  const existing = localStorage.getItem('mock_suppliers_db');
+  if (existing) return JSON.parse(existing);
+  localStorage.setItem('mock_suppliers_db', JSON.stringify(defaultSuppliers));
+  return defaultSuppliers;
+}
+
+function initializeMockImports() {
+  const existing = localStorage.getItem('mock_imports_db');
+  if (existing) return JSON.parse(existing);
+  localStorage.setItem('mock_imports_db', JSON.stringify(defaultImports));
+  return defaultImports;
+}
+
+function getMockSuppliersList(keyword, active, page, size) {
+  let list = initializeMockSuppliers();
+  if (active !== null && active !== undefined) {
+    list = list.filter(s => s.trangThai === parseInt(active));
+  }
+  if (keyword) {
+    const kw = keyword.toLowerCase();
+    list = list.filter(s => 
+      s.maNhaCungCap.toLowerCase().includes(kw) || 
+      s.tenNhaCungCap.toLowerCase().includes(kw) || 
+      s.soDienThoai.includes(kw)
+    );
+  }
+  const start = page * size;
+  const end = start + size;
+  const content = list.slice(start, end);
+  return {
+    content,
+    totalPages: Math.ceil(list.length / size),
+    totalElements: list.length,
+    size,
+    number: page
+  };
+}
+
+function createMockSupplier(data) {
+  const list = initializeMockSuppliers();
+  const newSupplier = {
+    id: Math.floor(100 + Math.random() * 900),
+    maNhaCungCap: data.maNhaCungCap || `NCC-${Date.now()}`,
+    tenNhaCungCap: data.tenNhaCungCap,
+    soDienThoai: data.soDienThoai || '',
+    email: data.email || '',
+    diaChi: data.diaChi || '',
+    trangThai: data.trangThai !== undefined ? data.trangThai : 1
+  };
+  list.push(newSupplier);
+  localStorage.setItem('mock_suppliers_db', JSON.stringify(list));
+  return newSupplier;
+}
+
+function updateMockSupplier(id, data) {
+  const list = initializeMockSuppliers();
+  const idx = list.findIndex(s => s.id === id);
+  if (idx === -1) {
+    throw { response: { status: 404, data: { message: 'Không tìm thấy nhà cung cấp' } } };
+  }
+  list[idx] = {
+    ...list[idx],
+    tenNhaCungCap: data.tenNhaCungCap,
+    soDienThoai: data.soDienThoai,
+    email: data.email,
+    diaChi: data.diaChi,
+    trangThai: data.trangThai !== undefined ? data.trangThai : list[idx].trangThai
+  };
+  localStorage.setItem('mock_suppliers_db', JSON.stringify(list));
+  return list[idx];
+}
+
+function deleteMockSupplier(id) {
+  const list = initializeMockSuppliers();
+  const idx = list.findIndex(s => s.id === id);
+  if (idx !== -1) {
+    list.splice(idx, 1);
+    localStorage.setItem('mock_suppliers_db', JSON.stringify(list));
+  }
+}
+
+function getMockImportsList(keyword, status, page, size) {
+  let list = initializeMockImports();
+  if (status !== null && status !== undefined) {
+    list = list.filter(i => i.trangThai === parseInt(status));
+  }
+  if (keyword) {
+    const kw = keyword.toLowerCase();
+    list = list.filter(i => 
+      i.maPhieuNhap.toLowerCase().includes(kw) || 
+      i.tenNhaCungCap.toLowerCase().includes(kw)
+    );
+  }
+  // Sort descending
+  list.sort((a, b) => new Date(b.ngayNhap) - new Date(a.ngayNhap));
+  const start = page * size;
+  const end = start + size;
+  const content = list.slice(start, end);
+  return {
+    content,
+    totalPages: Math.ceil(list.length / size),
+    totalElements: list.length,
+    size,
+    number: page
+  };
+}
+
+function createMockImport(data) {
+  const list = initializeMockImports();
+  const suppliers = initializeMockSuppliers();
+  const supplier = suppliers.find(s => s.id === data.idNhaCungCap);
+  if (!supplier) {
+    throw { response: { status: 400, data: { message: 'Không tìm thấy nhà cung cấp' } } };
+  }
+  
+  const products = initializeMockProducts();
+  const chiTietPhieuNhaps = [];
+  let tongTien = 0;
+  
+  const importItems = data.chiTietPhieuNhaps || [];
+  for (const item of importItems) {
+    let foundVariant = null;
+    let foundProduct = null;
+    for (const p of products) {
+      const v = (p.bienTheList || []).find(x => x.id === item.idSanPhamChiTiet);
+      if (v) {
+        foundVariant = v;
+        foundProduct = p;
+        break;
+      }
+    }
+    if (!foundVariant) {
+      throw { response: { status: 400, data: { message: 'Không tìm thấy sản phẩm chi tiết ID: ' + item.idSanPhamChiTiet } } };
+    }
+    
+    const qty = parseInt(item.soLuong);
+    const cost = parseFloat(item.donGiaNhap);
+    const subTotal = qty * cost;
+    tongTien += subTotal;
+    
+    chiTietPhieuNhaps.push({
+      id: Math.floor(1000 + Math.random() * 9000),
+      idSanPhamChiTiet: item.idSanPhamChiTiet,
+      sku: foundVariant.maSku,
+      productName: foundProduct.tenSanPham,
+      size: foundVariant.giaTriKichCo || 40,
+      color: foundVariant.tenMauSac || 'Màu',
+      soLuong: qty,
+      donGiaNhap: cost
+    });
+  }
+  
+  const newImport = {
+    id: Math.floor(100 + Math.random() * 900),
+    maPhieuNhap: `PNK-${Date.now().toString().slice(-6)}`,
+    idNhaCungCap: data.idNhaCungCap,
+    tenNhaCungCap: supplier.tenNhaCungCap,
+    ngayNhap: new Date().toISOString(),
+    tongTien,
+    trangThai: 0, // Chờ nhập kho
+    ghiChu: data.ghiChu || '',
+    nhanVienName: 'Quản trị viên',
+    chiTietPhieuNhaps
+  };
+  
+  list.push(newImport);
+  localStorage.setItem('mock_imports_db', JSON.stringify(list));
+  return newImport;
+}
+
+function updateMockImportStatus(id, status) {
+  const list = initializeMockImports();
+  const idx = list.findIndex(i => i.id === id);
+  if (idx === -1) {
+    throw { response: { status: 404, data: { message: 'Không tìm thấy phiếu nhập kho' } } };
+  }
+  
+  const pnk = list[idx];
+  if (pnk.trangThai !== 0) {
+    throw { response: { status: 400, data: { message: 'Chỉ có thể cập nhật trạng thái phiếu Chờ nhập kho!' } } };
+  }
+  
+  if (status === 1) {
+    // Approve: add stock & update product cost prices
+    const products = initializeMockProducts();
+    for (const item of pnk.chiTietPhieuNhaps) {
+      for (const p of products) {
+        const v = (p.bienTheList || []).find(x => x.id === item.idSanPhamChiTiet);
+        if (v) {
+          v.soLuongTon = (v.soLuongTon || 0) + item.soLuong;
+          v.giaNhap = item.donGiaNhap; // update variant cost price
+          break;
+        }
+      }
+    }
+    localStorage.setItem('mock_products_db', JSON.stringify(products));
+  }
+  
+  pnk.trangThai = status;
+  list[idx] = pnk;
+  localStorage.setItem('mock_imports_db', JSON.stringify(list));
+  return pnk;
 }
 
 export default api;

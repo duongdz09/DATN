@@ -106,7 +106,11 @@
                 </thead>
                 <tbody>
                   <tr v-for="order in orders" :key="order.id">
-                    <td class="col-code">#{{ order.orderCode }}</td>
+                    <td class="col-code">
+                      <router-link :to="`/admin/orders?keyword=${order.orderCode}&orderCode=${order.orderCode}`" class="code-link-dash">
+                        #{{ order.orderCode }}
+                      </router-link>
+                    </td>
                     <td>
                       <div class="customer-cell">
                         <span class="customer-name">{{ order.customerName }}</span>
@@ -487,6 +491,16 @@ function getStatusClass(status) {
   .stat-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.code-link-dash {
+  color: #3b82f6;
+  text-decoration: none;
+  font-weight: 800;
+  font-family: monospace;
+}
+.code-link-dash:hover {
+  text-decoration: underline;
 }
 </style>
 

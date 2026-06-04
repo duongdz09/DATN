@@ -30,4 +30,7 @@ public class HoaDonChiTiet {
 
     @Column(name = "don_gia", nullable = false)
     private BigDecimal donGia;
+
+    @Column(name = "gia_nhap")
+    private BigDecimal giaNhap;
 }

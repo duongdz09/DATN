@@ -11,7 +11,7 @@
 
       <!-- Stats Grid -->
       <div class="stats-grid">
-        <div class="stat-card">
+        <div class="stat-card" v-if="authStore.isAdmin">
           <div class="stat-info">
             <span class="stat-label">Doanh thu đối soát</span>
             <span class="stat-value text-indigo">{{ formatPrice(stats.totalRevenue) }}</span>
@@ -247,8 +247,14 @@
 
 <script setup>
 import { ref, onMounted } from 'vue';
+import { useRoute } from 'vue-router';
 import AdminLayout from '../components/AdminLayout.vue';
 import api from '../utils/api';
+import { useAuthStore } from '../stores/auth';
+
+const authStore = useAuthStore();
+
+const route = useRoute();
 
 const invoices = ref([]);
 const totalPages = ref(0);
@@ -274,6 +280,9 @@ const filters = ref({
 let searchTimeout = null;
 
 onMounted(() => {
+  if (route.query.keyword) {
+    filters.value.keyword = route.query.keyword;
+  }
   fetchInvoices();
 });
 

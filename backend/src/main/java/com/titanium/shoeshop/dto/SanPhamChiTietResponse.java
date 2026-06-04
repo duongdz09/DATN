@@ -18,6 +18,7 @@ public class SanPhamChiTietResponse {
     private String maHexMauSac;
     private BigDecimal giaBan;
     private BigDecimal giaNiemYet;
+    private BigDecimal giaNhap;
     private Integer soLuongTon;
     private Integer mucTonKhoToiThieu;
 }

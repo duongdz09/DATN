@@ -14,6 +14,7 @@ public class AnalyticsResponse {
     private Long totalOrders;
     private Long totalCustomers;
     private Double totalRevenue;
+    private Double totalProfit;
     private Long lowStockCount;
     
     private Map<String, Long> brandData;
@@ -21,6 +22,7 @@ public class AnalyticsResponse {
     
     private List<Double> monthlyRevenue;
     private List<Long> monthlyOrders;
+    private List<Double> monthlyProfit;
     
     private List<TopProductDTO> topProducts;
     private List<LowStockProductDTO> lowStockProducts;

@@ -126,6 +126,9 @@
                   </span>
                 </td>
                 <td class="col-actions-cell">
+                  <router-link :to="`/admin/invoices?keyword=${c.soDienThoai}`" class="btn-action edit" style="text-decoration: none; display: inline-block; background-color: rgba(16, 185, 129, 0.08); color: #10b981; margin-right: 0.25rem;">
+                    📄 Lịch sử
+                  </router-link>
                   <button @click="openEditModal(c)" class="btn-action edit">Sửa</button>
                   <button @click="deleteCustomer(c.id)" class="btn-action delete">Xóa</button>
                 </td>

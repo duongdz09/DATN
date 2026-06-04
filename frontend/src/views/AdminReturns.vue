@@ -486,8 +486,11 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
+import { useRoute } from 'vue-router';
 import AdminLayout from '../components/AdminLayout.vue';
 import api from '../utils/api';
+
+const route = useRoute();
 
 // State
 const loading = ref(false);
@@ -550,9 +553,18 @@ const isFormValid = computed(() => {
 });
 
 // Hooks
-onMounted(() => {
-  fetchReturns();
-  fetchStats();
+onMounted(async () => {
+  await fetchReturns();
+  await fetchStats();
+
+  if (route.query.action === 'new') {
+    showCreateModal.value = true;
+    if (route.query.orderCode) {
+      createForm.orderKeyword = route.query.orderCode;
+      // Auto search order
+      searchOrder();
+    }
+  }
 });
 
 // Methods

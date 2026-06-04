@@ -17,6 +17,8 @@ import AdminInvoices from '../views/AdminInvoices.vue';
 import AdminPOS from '../views/AdminPOS.vue';
 import AdminVouchers from '../views/AdminVouchers.vue';
 import AdminReturns from '../views/AdminReturns.vue';
+import AdminSuppliers from '../views/AdminSuppliers.vue';
+import AdminImports from '../views/AdminImports.vue';
 
 const routes = [
   {
@@ -49,6 +51,7 @@ const routes = [
     path: '/admin',
     name: 'AdminDashboard',
     component: AdminDashboard,
+    meta: { requiresAdmin: true },
   },
   {
     path: '/admin/products',
@@ -59,17 +62,20 @@ const routes = [
     path: '/admin/products/new',
     name: 'AdminProductCreate',
     component: AdminProductForm,
+    meta: { requiresAdmin: true },
   },
   {
     path: '/admin/products/:id/edit',
     name: 'AdminProductEdit',
     component: AdminProductForm,
     props: true,
+    meta: { requiresAdmin: true },
   },
   {
     path: '/admin/attributes',
     name: 'AdminAttributes',
     component: AdminAttributes,
+    meta: { requiresAdmin: true },
   },
   {
     path: '/admin/customers',
@@ -80,21 +86,25 @@ const routes = [
     path: '/admin/staffs',
     name: 'AdminStaffs',
     component: AdminStaffs,
+    meta: { requiresAdmin: true },
   },
   {
     path: '/admin/promotions',
     name: 'AdminPromotions',
     component: AdminPromotions,
+    meta: { requiresAdmin: true },
   },
   {
     path: '/admin/vouchers',
     name: 'AdminVouchers',
     component: AdminVouchers,
+    meta: { requiresAdmin: true },
   },
   {
     path: '/admin/analytics',
     name: 'AdminAnalytics',
     component: AdminAnalytics,
+    meta: { requiresAdmin: true },
   },
   {
     path: '/admin/orders',
@@ -115,12 +125,37 @@ const routes = [
     path: '/admin/returns',
     name: 'AdminReturns',
     component: AdminReturns,
+  },
+  {
+    path: '/admin/suppliers',
+    name: 'AdminSuppliers',
+    component: AdminSuppliers,
+    meta: { requiresAdmin: true },
+  },
+  {
+    path: '/admin/imports',
+    name: 'AdminImports',
+    component: AdminImports,
+    meta: { requiresAdmin: true },
   }
 ];
 
 const router = createRouter({
   history: createWebHistory(),
   routes,
+});
+
+import { useAuthStore } from '../stores/auth';
+
+router.beforeEach((to, from, next) => {
+  const authStore = useAuthStore();
+  
+  if (to.meta.requiresAdmin && !authStore.isAdmin) {
+    alert('Tài khoản của bạn không có quyền truy cập vào màn hình này!');
+    next('/admin/pos');
+  } else {
+    next();
+  }
 });
 
 export default router;
