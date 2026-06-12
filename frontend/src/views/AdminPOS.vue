@@ -171,7 +171,7 @@
                 <div class="cart-item-price-qty">
                   <div class="qty-control-pos">
                     <button @click="decreaseQty(item)" class="btn-qty-pos">-</button>
-                    <input type="number" v-model.number="item.quantity" @change="updateQty(item)" class="input-qty-pos" />
+                    <input type="number" v-model.number="item.quantity" @focus="saveOldQty(item)" @change="updateQty(item)" class="input-qty-pos" />
                     <button @click="increaseQty(item)" class="btn-qty-pos">+</button>
                   </div>
                   <div class="cart-item-price text-indigo font-bold">
@@ -549,101 +549,228 @@
       </div>
     </div>
 
-    <!-- MODAL 4: THERMAL RECEIPT PRINT PREVIEW (K80 Format) -->
+    <!-- MODAL 4: THERMAL RECEIPT PRINT PREVIEW (K80/A5 Format) -->
     <div v-if="showReceiptModal && checkoutOrder" class="modal-overlay-pos no-print-overlay">
-      <div class="modal-card-pos receipt-modal-card no-print-card">
+      <div class="modal-card-pos receipt-modal-card no-print-card" :class="{ 'a5-modal-width': receiptFormat === 'a5' }">
         <div class="modal-header-pos">
-          <h3>📄 In Hóa Đơn Bán Lẻ</h3>
+          <h3>📄 In Hóa Đơn</h3>
+          <div class="receipt-format-toggle">
+            <button 
+              type="button" 
+              class="format-toggle-btn" 
+              :class="{ active: receiptFormat === 'k80' }" 
+              @click="receiptFormat = 'k80'"
+            >
+              ⚡ K80 (Nhiệt)
+            </button>
+            <button 
+              type="button" 
+              class="format-toggle-btn" 
+              :class="{ active: receiptFormat === 'a5' }" 
+              @click="receiptFormat = 'a5'"
+            >
+              📄 A5 (Kế toán)
+            </button>
+          </div>
           <button @click="closeReceiptModal" class="modal-close-icon">&times;</button>
         </div>
         
         <!-- Thermal Receipt Container -->
         <div class="modal-body-pos receipt-scroll-area">
-          <div id="printable-receipt" class="thermal-receipt-layout">
-            <div class="receipt-header">
-              <h2 class="store-name">SHOESHOP DATN</h2>
-              <p class="store-info">123 Đường Trịnh Văn Bô, Nam Từ Liêm, Hà Nội</p>
-              <p class="store-info">SĐT: 0987.654.321 - Website: shoeshop.vn</p>
+          <div id="printable-receipt" :class="receiptFormat === 'k80' ? 'thermal-receipt-layout' : 'a5-invoice-layout'">
+            <!-- Template K80 -->
+            <template v-if="receiptFormat === 'k80'">
+              <div class="receipt-header">
+                <h2 class="store-name">SHOESHOP DATN</h2>
+                <p class="store-info">123 Đường Trịnh Văn Bô, Nam Từ Liêm, Hà Nội</p>
+                <p class="store-info">SĐT: 0987.654.321 - Website: shoeshop.vn</p>
+                <div class="dashed-line"></div>
+                <h3 class="receipt-title">HÓA ĐƠN THANH TOÁN</h3>
+                <p class="receipt-code">Mã HĐ: #{{ checkoutOrder.orderCode }}</p>
+                <p class="receipt-date">Ngày: {{ formatDateTime(checkoutOrder.createdDate) }}</p>
+              </div>
+
               <div class="dashed-line"></div>
-              <h3 class="receipt-title">HÓA ĐƠN THANH TOÁN</h3>
-              <p class="receipt-code">Mã HĐ: #{{ checkoutOrder.orderCode }}</p>
-              <p class="receipt-date">Ngày: {{ formatDateTime(checkoutOrder.createdDate) }}</p>
-            </div>
 
-            <div class="dashed-line"></div>
-
-            <div class="receipt-meta">
-              <div><strong>Thu ngân:</strong> {{ checkoutOrder.staffName || 'Nhân viên quầy' }}</div>
-              <div><strong>Khách hàng:</strong> {{ checkoutOrder.customerName || 'Khách lẻ' }}</div>
-              <div v-if="checkoutOrder.customerPhone"><strong>SĐT khách:</strong> {{ checkoutOrder.customerPhone }}</div>
-              <div><strong>P.thức T.toán:</strong> {{ checkoutOrder.paymentMethod }}</div>
-            </div>
-
-            <div class="dashed-line"></div>
-
-            <!-- Items Table -->
-            <table class="receipt-table">
-              <thead>
-                <tr>
-                  <th align="left">Sản phẩm</th>
-                  <th align="center">SL</th>
-                  <th align="right">Đ.Giá</th>
-                  <th align="right">T.Tiền</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="item in checkoutOrder.orderDetails" :key="item.id">
-                  <td>
-                    <div>{{ item.productName }}</div>
-                    <div class="item-attrs-receipt">Size: {{ item.size }} | Màu: {{ item.color }}</div>
-                  </td>
-                  <td align="center">{{ item.quantity }}</td>
-                  <td align="right">{{ formatPriceSimple(item.unitPrice) }}</td>
-                  <td align="right">{{ formatPriceSimple(item.subTotal) }}</td>
-                </tr>
-              </tbody>
-            </table>
-
-            <div class="dashed-line"></div>
-
-            <!-- Calculations Summary -->
-            <div class="receipt-summary-calc">
-              <div class="calc-row-receipt">
-                <span>Tiền hàng tạm tính:</span>
-                <span>{{ formatPrice(receiptSubtotal) }}</span>
+              <div class="receipt-meta">
+                <div><strong>Thu ngân:</strong> {{ checkoutOrder.staffName || 'Nhân viên quầy' }}</div>
+                <div><strong>Khách hàng:</strong> {{ checkoutOrder.customerName || 'Khách lẻ' }}</div>
+                <div v-if="checkoutOrder.customerPhone"><strong>SĐT khách:</strong> {{ checkoutOrder.customerPhone }}</div>
+                <div><strong>P.thức T.toán:</strong> {{ checkoutOrder.paymentMethod }}</div>
               </div>
-              <div class="calc-row-receipt" v-if="checkoutOrder.tienGiamGia > 0">
-                <span>Giảm giá Voucher:</span>
-                <span>-{{ formatPrice(checkoutOrder.tienGiamGia) }}</span>
-              </div>
-              <div class="calc-row-receipt" v-if="checkoutOrderManualDiscount > 0">
-                <span>Giảm giá thủ công:</span>
-                <span>-{{ formatPrice(checkoutOrderManualDiscount) }}</span>
-              </div>
-              <div class="calc-row-receipt font-bold-receipt text-lg-receipt">
-                <span>Tổng thanh toán:</span>
-                <span>{{ formatPrice(checkoutOrder.totalAmount) }}</span>
-              </div>
-              
-              <template v-if="checkoutOrder.paymentMethod === 'Tiền mặt'">
+
+              <div class="dashed-line"></div>
+
+              <!-- Items Table -->
+              <table class="receipt-table">
+                <thead>
+                  <tr>
+                    <th align="left">Sản phẩm</th>
+                    <th align="center">SL</th>
+                    <th align="right">Đ.Giá</th>
+                    <th align="right">T.Tiền</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="item in checkoutOrder.orderDetails" :key="item.id">
+                    <td>
+                      <div>{{ item.productName }}</div>
+                      <div class="item-attrs-receipt">Size: {{ item.size }} | Màu: {{ item.color }}</div>
+                    </td>
+                    <td align="center">{{ item.quantity }}</td>
+                    <td align="right">{{ formatPriceSimple(item.unitPrice) }}</td>
+                    <td align="right">{{ formatPriceSimple(item.subTotal) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="dashed-line"></div>
+
+              <!-- Calculations Summary -->
+              <div class="receipt-summary-calc">
                 <div class="calc-row-receipt">
-                  <span>Tiền mặt khách đưa:</span>
-                  <span>{{ formatPrice(checkoutOrderCashGiven) }}</span>
+                  <span>Tiền hàng tạm tính:</span>
+                  <span>{{ formatPrice(receiptSubtotal) }}</span>
                 </div>
-                <div class="calc-row-receipt">
-                  <span>Tiền thừa trả khách:</span>
-                  <span>{{ formatPrice(checkoutOrderChangeAmount) }}</span>
+                <div class="calc-row-receipt" v-if="checkoutOrder.tienGiamGia > 0">
+                  <span>Giảm giá Voucher:</span>
+                  <span>-{{ formatPrice(checkoutOrder.tienGiamGia) }}</span>
                 </div>
-              </template>
-            </div>
+                <div class="calc-row-receipt" v-if="checkoutOrderManualDiscount > 0">
+                  <span>Giảm giá thủ công:</span>
+                  <span>-{{ formatPrice(checkoutOrderManualDiscount) }}</span>
+                </div>
+                <div class="calc-row-receipt font-bold-receipt text-lg-receipt">
+                  <span>Tổng thanh toán:</span>
+                  <span>{{ formatPrice(checkoutOrder.totalAmount) }}</span>
+                </div>
+                
+                <template v-if="checkoutOrder.paymentMethod === 'Tiền mặt'">
+                  <div class="calc-row-receipt">
+                    <span>Tiền mặt khách đưa:</span>
+                    <span>{{ formatPrice(checkoutOrderCashGiven) }}</span>
+                  </div>
+                  <div class="calc-row-receipt">
+                    <span>Tiền thừa trả khách:</span>
+                    <span>{{ formatPrice(checkoutOrderChangeAmount) }}</span>
+                  </div>
+                </template>
+              </div>
 
-            <div class="dashed-line"></div>
+              <div class="dashed-line"></div>
 
-            <div class="receipt-footer">
-              <p class="thank-you">Cảm ơn Quý khách và hẹn gặp lại!</p>
-              <p class="powered-by">Powered by ShoesShop POS</p>
-              <div class="mock-barcode">||||||||||||||||||||||||||||||||||||||||||||</div>
-            </div>
+              <div class="receipt-footer">
+                <p class="thank-you">Cảm ơn Quý khách và hẹn gặp lại!</p>
+                <p class="powered-by">Powered by ShoesShop POS</p>
+                <div class="mock-barcode">||||||||||||||||||||||||||||||||||||||||||||</div>
+              </div>
+            </template>
+
+            <!-- Template A5 -->
+            <template v-else>
+              <div class="a5-header">
+                <div class="a5-store-logo-info">
+                  <h2 class="a5-store-name">SHOESHOP DATN</h2>
+                  <p class="a5-store-info">Địa chỉ: 123 Đường Trịnh Văn Bô, Nam Từ Liêm, Hà Nội</p>
+                  <p class="a5-store-info">SĐT: 0987.654.321 - Website: shoeshop.vn</p>
+                </div>
+                <div class="a5-invoice-meta">
+                  <h3 class="a5-invoice-title">HÓA ĐƠN BÁN HÀNG</h3>
+                  <p class="a5-invoice-code">Mã hóa đơn: <strong>{{ checkoutOrder.orderCode }}</strong></p>
+                  <p class="a5-invoice-date">Ngày lập: {{ formatDateTime(checkoutOrder.createdDate) }}</p>
+                </div>
+              </div>
+
+              <div class="a5-divider"></div>
+
+              <div class="a5-customer-section">
+                <div class="a5-cust-row">
+                  <span><strong>Khách hàng:</strong> {{ checkoutOrder.customerName || 'Khách lẻ' }}</span>
+                  <span><strong>Số điện thoại:</strong> {{ checkoutOrder.customerPhone || 'N/A' }}</span>
+                </div>
+                <div class="a5-cust-row">
+                  <span><strong>Phương thức thanh toán:</strong> {{ checkoutOrder.paymentMethod }}</span>
+                  <span><strong>Thu ngân:</strong> {{ checkoutOrder.staffName || 'Nhân viên quầy' }}</span>
+                </div>
+              </div>
+
+              <table class="a5-table">
+                <thead>
+                  <tr>
+                    <th width="8%" align="center">STT</th>
+                    <th width="42%" align="left">Tên sản phẩm</th>
+                    <th width="12%" align="center">Size</th>
+                    <th width="12%" align="center">Màu sắc</th>
+                    <th width="8%" align="center">SL</th>
+                    <th width="18%" align="right">Đơn giá</th>
+                    <th width="18%" align="right">Thành tiền</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(item, index) in checkoutOrder.orderDetails" :key="item.id">
+                    <td align="center">{{ index + 1 }}</td>
+                    <td>{{ item.productName }}</td>
+                    <td align="center">{{ item.size }}</td>
+                    <td align="center">{{ item.color }}</td>
+                    <td align="center">{{ item.quantity }}</td>
+                    <td align="right">{{ formatPriceSimple(item.unitPrice) }}</td>
+                    <td align="right">{{ formatPriceSimple(item.subTotal) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="a5-summary-container">
+                <div class="a5-amount-words">
+                  <p><em>Bằng chữ: {{ amountInWords(checkoutOrder.totalAmount) }}</em></p>
+                </div>
+                
+                <div class="a5-summary-calc">
+                  <div class="a5-calc-row">
+                    <span>Cộng tiền hàng:</span>
+                    <span>{{ formatPrice(receiptSubtotal) }}</span>
+                  </div>
+                  <div class="a5-calc-row" v-if="checkoutOrder.tienGiamGia > 0">
+                    <span>Giảm giá Voucher:</span>
+                    <span>-{{ formatPrice(checkoutOrder.tienGiamGia) }}</span>
+                  </div>
+                  <div class="a5-calc-row" v-if="checkoutOrderManualDiscount > 0">
+                    <span>Giảm giá thủ công:</span>
+                    <span>-{{ formatPrice(checkoutOrderManualDiscount) }}</span>
+                  </div>
+                  <div class="a5-calc-row a5-total-row">
+                    <span>Tổng thanh toán:</span>
+                    <span>{{ formatPrice(checkoutOrder.totalAmount) }}</span>
+                  </div>
+                  <template v-if="checkoutOrder.paymentMethod === 'Tiền mặt'">
+                    <div class="a5-calc-row">
+                      <span>Tiền khách đưa:</span>
+                      <span>{{ formatPrice(checkoutOrderCashGiven) }}</span>
+                    </div>
+                    <div class="a5-calc-row">
+                      <span>Tiền thừa trả khách:</span>
+                      <span>{{ formatPrice(checkoutOrderChangeAmount) }}</span>
+                    </div>
+                  </template>
+                </div>
+              </div>
+
+              <div class="a5-signatures">
+                <div class="sig-col">
+                  <p class="sig-title"><strong>Người mua hàng</strong></p>
+                  <p class="sig-sub">(Ký, ghi rõ họ tên)</p>
+                </div>
+                <div class="sig-col">
+                  <p class="sig-title"><strong>Người lập hóa đơn</strong></p>
+                  <p class="sig-sub">(Ký, ghi rõ họ tên)</p>
+                  <div class="sig-space"></div>
+                  <p class="sig-name">{{ checkoutOrder.staffName || 'Nhân viên quầy' }}</p>
+                </div>
+                <div class="sig-col">
+                  <p class="sig-title"><strong>Đại diện cửa hàng</strong></p>
+                  <p class="sig-sub">(Ký, đóng dấu)</p>
+                </div>
+              </div>
+            </template>
           </div>
         </div>
 
@@ -661,6 +788,9 @@
 import { ref, onMounted, computed, watch } from 'vue';
 import AdminLayout from '../components/AdminLayout.vue';
 import api from '../utils/api';
+import { usePosStore } from '../stores/pos';
+
+const posStore = usePosStore();
 
 // State variables
 const productsList = ref([]);
@@ -681,32 +811,21 @@ const showCustomerDropdown = ref(false);
 const selectedAttributes = ref({}); // productId -> { size: Number, color: String }
 
 // Multi-tabs (Pending Bills) state
-const activeTabId = ref(1);
-const tabs = ref([
-  {
-    id: 1,
-    name: 'Hóa đơn 1',
-    cart: [],
-    selectedCustomerId: null,
-    customerCash: null,
-    customerType: 'guest',
-    guestName: '',
-    guestPhone: '',
-    billingForm: {
-      paymentMethod: 'Tiền mặt',
-      note: '',
-      discount: 0,
-      voucherCode: '',
-      appliedVoucher: null
-    }
-  }
-]);
+const activeTabId = computed({
+  get: () => posStore.activeTabId,
+  set: (val) => { posStore.activeTabId = val; }
+});
+const tabs = computed({
+  get: () => posStore.tabs,
+  set: (val) => { posStore.tabs = val; }
+});
 
 // MODAL states
 const showAddCustomerModal = ref(false);
 const showVoucherModal = ref(false);
 const showVietQRModal = ref(false);
 const showReceiptModal = ref(false);
+const receiptFormat = ref('k80'); // 'k80' or 'a5'
 
 // Quick customer registration form state
 const registeringCustomer = ref(false);
@@ -778,7 +897,18 @@ async function fetchCustomers() {
 async function fetchVouchers() {
   try {
     const response = await api.get('/admin/vouchers', { params: { page: 0, size: 1000, status: 1 } });
-    activeVouchers.value = response.value ? response.value.content : (response.data ? response.data.content : []);
+    const rawVouchers = response.value ? response.value.content : (response.data ? response.data.content : []);
+    
+    // Filter out:
+    // 1. Vouchers with no remaining uses (soLuong <= 0)
+    // 2. Vouchers that have expired (ngayKetThuc < now)
+    // 3. Vouchers that haven't started yet (ngayBatDau > now)
+    const now = new Date();
+    activeVouchers.value = rawVouchers.filter(v => {
+      const start = new Date(v.ngayBatDau);
+      const end = new Date(v.ngayKetThuc);
+      return v.soLuong > 0 && start <= now && end >= now;
+    });
   } catch (error) {
     console.error('Lỗi khi tải danh sách voucher:', error);
   }
@@ -918,18 +1048,68 @@ function getSelectedVariant(product) {
   ) || (product.bienTheList && product.bienTheList[0]) || null;
 }
 
+// Helper to adjust stock in backend & local productsList reactively
+async function adjustStockInDb(variantId, change) {
+  try {
+    await api.post(`/admin/products/variants/${variantId}/adjust-stock`, { quantity: change });
+    // Update local productsList stock reactively
+    for (const p of productsList.value) {
+      const v = (p.bienTheList || []).find(x => x.id === variantId);
+      if (v) {
+        v.soLuongTon += change;
+        // Also sync item.stock if it exists in any cart tab
+        tabs.value.forEach(tab => {
+          const item = (tab.cart || []).find(x => x.variantId === variantId);
+          if (item) {
+            item.stock = v.soLuongTon;
+          }
+        });
+        break;
+      }
+    }
+    return true;
+  } catch (error) {
+    console.error('Lỗi điều chỉnh tồn kho:', error);
+    if (error.response && error.response.data && error.response.data.message) {
+      alert(error.response.data.message);
+    } else {
+      alert('Không thể điều chỉnh tồn kho do sự cố kết nối hoặc hết hàng.');
+    }
+    return false;
+  }
+}
+
+function getLocalVariantStock(variantId) {
+  for (const p of productsList.value) {
+    const v = (p.bienTheList || []).find(x => x.id === variantId);
+    if (v) return v.soLuongTon;
+  }
+  return 0;
+}
+
+const oldQuantities = {};
+function saveOldQty(item) {
+  oldQuantities[item.variantId] = item.quantity;
+}
+
 // Add Product Active Variant to POS Cart
-function addProductToCart(product) {
+async function addProductToCart(product) {
   const variant = getSelectedVariant(product);
   if (!variant) return;
 
+  if (variant.soLuongTon <= 0) {
+    alert('Sản phẩm đã hết hàng trong kho!');
+    return;
+  }
+
+  // Deduct stock in DB immediately
+  const success = await adjustStockInDb(variant.id, -1);
+  if (!success) return;
+
   const item = cart.value.find(x => x.variantId === variant.id);
   if (item) {
-    if (item.quantity < variant.soLuongTon) {
-      item.quantity++;
-    } else {
-      alert(`Không thể thêm! Tồn kho tối đa của biến thể này là ${variant.soLuongTon} đôi.`);
-    }
+    item.quantity++;
+    item.stock = variant.soLuongTon;
   } else {
     cart.value.push({
       variantId: variant.id,
@@ -975,7 +1155,7 @@ function addNewTab() {
   activeTabId.value = nextId;
 }
 
-function removeTab(id) {
+async function removeTab(id) {
   if (tabs.value.length === 1) {
     alert('Không thể đóng hóa đơn duy nhất.');
     return;
@@ -987,6 +1167,22 @@ function removeTab(id) {
       if (!confirm(`Hóa đơn chờ "${tabToClose.name}" đang có sản phẩm trong giỏ. Bạn có chắc chắn muốn đóng và hủy hóa đơn này?`)) {
         return;
       }
+      // Restore stock for all items in this tab's cart
+      for (const item of tabToClose.cart) {
+        try {
+          await api.post(`/admin/products/variants/${item.variantId}/adjust-stock`, { quantity: item.quantity });
+          // Update local productsList stock reactively
+          for (const p of productsList.value) {
+            const v = (p.bienTheList || []).find(x => x.id === item.variantId);
+            if (v) {
+              v.soLuongTon += item.quantity;
+              break;
+            }
+          }
+        } catch (error) {
+          console.error("Lỗi hoàn trả tồn kho khi đóng tab:", error);
+        }
+      }
     }
     tabs.value.splice(idx, 1);
     if (activeTabId.value === id) {
@@ -996,40 +1192,83 @@ function removeTab(id) {
 }
 
 // Cart items actions
-function removeFromCart(item) {
-  const idx = cart.value.findIndex(x => x.variantId === item.variantId);
-  if (idx !== -1) {
-    cart.value.splice(idx, 1);
+async function removeFromCart(item) {
+  const success = await adjustStockInDb(item.variantId, item.quantity);
+  if (success) {
+    const idx = cart.value.findIndex(x => x.variantId === item.variantId);
+    if (idx !== -1) {
+      cart.value.splice(idx, 1);
+    }
   }
 }
 
-function increaseQty(item) {
-  if (item.quantity < item.stock) {
+async function increaseQty(item) {
+  const localStock = getLocalVariantStock(item.variantId);
+  if (localStock <= 0) {
+    alert('Sản phẩm đã hết hàng trong kho!');
+    return;
+  }
+
+  const success = await adjustStockInDb(item.variantId, -1);
+  if (success) {
     item.quantity++;
-  } else {
-    alert(`Không thể tăng! Tồn kho tối đa của biến thể này là ${item.stock} đôi.`);
+    item.stock = getLocalVariantStock(item.variantId);
   }
 }
 
-function decreaseQty(item) {
+async function decreaseQty(item) {
   if (item.quantity > 1) {
-    item.quantity--;
+    const success = await adjustStockInDb(item.variantId, 1);
+    if (success) {
+      item.quantity--;
+      item.stock = getLocalVariantStock(item.variantId);
+    }
   } else {
-    removeFromCart(item);
+    await removeFromCart(item);
   }
 }
 
-function updateQty(item) {
-  if (item.quantity < 1) {
-    removeFromCart(item);
-  } else if (item.quantity > item.stock) {
-    alert(`Số lượng nhập vượt quá số lượng trong kho (${item.stock} đôi).`);
-    item.quantity = item.stock;
+async function updateQty(item) {
+  const oldQty = oldQuantities[item.variantId] || 1;
+  const newQty = item.quantity;
+  
+  if (newQty < 1) {
+    item.quantity = oldQty;
+    await removeFromCart(item);
+    return;
+  }
+  
+  const delta = newQty - oldQty;
+  if (delta === 0) return;
+  
+  const success = await adjustStockInDb(item.variantId, -delta);
+  if (success) {
+    oldQuantities[item.variantId] = newQty;
+    item.stock = getLocalVariantStock(item.variantId);
+  } else {
+    // Revert quantity if stock adjust fails
+    item.quantity = oldQty;
   }
 }
 
-function clearCart() {
+async function clearCart() {
+  if (cart.value.length === 0) return;
   if (confirm('Bạn có muốn xóa sạch toàn bộ sản phẩm trong giỏ hàng không?')) {
+    for (const item of cart.value) {
+      try {
+        await api.post(`/admin/products/variants/${item.variantId}/adjust-stock`, { quantity: item.quantity });
+        // Update local productsList stock reactively
+        for (const p of productsList.value) {
+          const v = (p.bienTheList || []).find(x => x.id === item.variantId);
+          if (v) {
+            v.soLuongTon += item.quantity;
+            break;
+          }
+        }
+      } catch (error) {
+        console.error("Lỗi hoàn trả tồn kho khi dọn giỏ hàng:", error);
+      }
+    }
     cart.value = [];
   }
 }
@@ -1351,7 +1590,94 @@ function closeReceiptModal() {
 }
 
 function printReceipt() {
+  const oldStyle = document.getElementById('print-page-size-style');
+  if (oldStyle) oldStyle.remove();
+
+  const style = document.createElement('style');
+  style.id = 'print-page-size-style';
+  if (receiptFormat.value === 'k80') {
+    style.innerHTML = `@media print { @page { size: 80mm auto; margin: 0; } }`;
+  } else {
+    style.innerHTML = `@media print { @page { size: A5 portrait; margin: 10mm; } }`;
+  }
+  document.head.appendChild(style);
+
   window.print();
+}
+
+function amountInWords(value) {
+  if (!value || isNaN(value)) return 'Không đồng';
+  
+  const ChuSo = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
+  const Tien = ["", " nghìn", " triệu", " tỷ", " nghìn tỷ", " triệu tỷ"];
+
+  function DocSoBaChuSo(baso, showZeroHundreds) {
+    let tram = Math.floor(baso / 100);
+    let chuc = Math.floor((baso % 100) / 10);
+    let donvi = baso % 10;
+    let ketqua = "";
+
+    if (tram === 0 && chuc === 0 && donvi === 0) return "";
+
+    if (tram > 0 || showZeroHundreds) {
+      ketqua += ChuSo[tram] + " trăm ";
+    }
+    
+    if (chuc === 0 && donvi > 0) {
+      if (tram > 0 || showZeroHundreds) {
+        ketqua += "lẻ ";
+      }
+      ketqua += ChuSo[donvi];
+    } else if (chuc === 1) {
+      ketqua += "mười ";
+      if (donvi === 5) {
+        ketqua += "lăm";
+      } else if (donvi === 1) {
+        ketqua += "một";
+      } else if (donvi !== 0) {
+        ketqua += ChuSo[donvi];
+      }
+    } else if (chuc > 1) {
+      ketqua += ChuSo[chuc] + " mươi ";
+      if (donvi === 5) {
+        ketqua += "lăm";
+      } else if (donvi === 1) {
+        ketqua += "mốt";
+      } else if (donvi !== 0) {
+        ketqua += ChuSo[donvi];
+      }
+    }
+    return ketqua;
+  }
+
+  let SoTien = Math.round(value);
+  if (SoTien < 0) return "Âm " + amountInWords(-SoTien);
+  if (SoTien === 0) return "Không đồng";
+
+  let ViTri = [];
+  let tmp = SoTien;
+  while (tmp > 0) {
+    ViTri.push(tmp % 1000);
+    tmp = Math.floor(tmp / 1000);
+  }
+
+  let ketqua = "";
+  for (let i = ViTri.length - 1; i >= 0; i--) {
+    let showZeroHundreds = (i < ViTri.length - 1);
+    let baChuSo = DocSoBaChuSo(ViTri[i], showZeroHundreds);
+    if (baChuSo !== "") {
+      ketqua += baChuSo + Tien[i] + " ";
+    }
+  }
+
+  ketqua = ketqua.trim();
+  if (ketqua !== "") {
+    ketqua = ketqua.substring(0, 1).toUpperCase() + ketqua.substring(1) + " đồng";
+  } else {
+    ketqua = "Không đồng";
+  }
+
+  return ketqua.replace(/\s+/g, ' ');
 }
 
 // Formatting helpers
@@ -2263,9 +2589,12 @@ function formatDateTime(isoString) {
   height: 100vh;
   background-color: rgba(15, 23, 42, 0.6);
   display: flex;
-  align-items: center;
   justify-content: center;
+  align-items: flex-start;
   z-index: 1000;
+  overflow-y: auto;
+  padding: 2rem 0;
+  box-sizing: border-box;
 }
 
 .modal-card-pos {
@@ -2277,6 +2606,8 @@ function formatDateTime(isoString) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  margin: auto;
+  flex-shrink: 0;
 }
 
 .modal-header-pos {
@@ -2797,52 +3128,301 @@ function formatDateTime(isoString) {
   display: flex;
   flex-direction: column;
 }
+
+/* Format Toggle Styles */
+.receipt-format-toggle {
+  display: flex;
+  background-color: #f1f5f9;
+  border-radius: 8px;
+  padding: 3px;
+  gap: 4px;
+  margin-right: 1.5rem;
+}
+
+.format-toggle-btn {
+  border: none;
+  background: transparent;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.format-toggle-btn.active {
+  background-color: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.format-toggle-btn:hover:not(.active) {
+  color: #0f172a;
+}
+
+.receipt-modal-card.a5-modal-width {
+  width: 760px;
+  max-width: 95vw;
+}
+
+/* A5 Invoice Layout Styles */
+.a5-invoice-layout {
+  background-color: #ffffff;
+  padding: 2rem;
+  font-family: 'Times New Roman', Times, serif;
+  color: #000000;
+  box-sizing: border-box;
+  width: 100%;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.a5-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 0.8rem;
+}
+
+.a5-store-logo-info {
+  flex: 1;
+  text-align: left;
+}
+
+.a5-store-name {
+  font-size: 1.3rem;
+  font-weight: bold;
+  margin: 0 0 0.3rem 0;
+  color: #000;
+}
+
+.a5-store-info {
+  margin: 0 0 0.15rem 0;
+  font-size: 0.85rem;
+  color: #1e293b;
+}
+
+.a5-invoice-meta {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.a5-invoice-title {
+  font-size: 1.45rem;
+  font-weight: bold;
+  margin: 0 0 0.4rem 0;
+  color: #000;
+  letter-spacing: 0.5px;
+}
+
+.a5-invoice-code {
+  margin: 0 0 0.15rem 0;
+  font-size: 0.9rem;
+}
+
+.a5-invoice-date {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.a5-divider {
+  border-bottom: 2px solid #000000;
+  margin: 0.8rem 0;
+}
+
+.a5-customer-section {
+  margin-bottom: 1.2rem;
+}
+
+.a5-cust-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.45rem;
+  font-size: 0.92rem;
+}
+
+.a5-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 1.2rem;
+}
+
+.a5-table th, .a5-table td {
+  border: 1px solid #000000;
+  padding: 8px 10px;
+  font-size: 0.9rem;
+}
+
+.a5-table th {
+  background-color: #f8fafc;
+  font-weight: bold;
+}
+
+.a5-summary-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-top: 1rem;
+}
+
+.a5-amount-words {
+  flex: 1;
+  font-style: italic;
+  font-size: 0.9rem;
+  padding-right: 2rem;
+  margin-top: 5px;
+  line-height: 1.4;
+}
+
+.a5-summary-calc {
+  width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.a5-calc-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9rem;
+}
+
+.a5-total-row {
+  font-weight: bold;
+  border-top: 1.5px solid #000;
+  padding-top: 0.4rem;
+  margin-top: 0.2rem;
+  font-size: 0.98rem;
+}
+
+.a5-signatures {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 3rem;
+}
+
+.sig-col {
+  text-align: center;
+  flex: 1;
+}
+
+.sig-title {
+  font-size: 0.9rem;
+  margin: 0 0 0.15rem 0;
+}
+
+.sig-sub {
+  font-size: 0.75rem;
+  font-style: italic;
+  color: #475569;
+  margin: 0;
+}
+
+.sig-space {
+  height: 60px;
+}
+
+.sig-name {
+  font-weight: bold;
+  font-size: 0.9rem;
+  margin: 0;
+}
 </style>
 
 <!-- GLOBAL PRINT STYLESHEET EXCLUSION -->
 <style>
 @media print {
-  body * {
-    visibility: hidden;
+  /* Hide background application elements and sidebar completely to avoid extra pages */
+  .admin-sidebar, 
+  .admin-header, 
+  .pos-grid, 
+  .panel-header-pos,
+  .modal-overlay-pos:not(.no-print-overlay),
+  .modal-header-pos, 
+  .modal-footer-pos, 
+  .no-print-footer,
+  .receipt-format-toggle,
+  .no-print-overlay button {
+    display: none !important;
   }
-  .no-print-overlay {
-    background-color: transparent !important;
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
+  
+  /* Reset document context for printer margins */
+  body, html {
+    background-color: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    width: 100% !important;
+    overflow: visible !important;
+  }
+
+  .admin-layout, 
+  .admin-main {
     display: block !important;
-  }
-  #printable-receipt, #printable-receipt * {
-    visibility: visible;
-  }
-  #printable-receipt {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 80mm;
-    background-color: white !important;
-    padding: 0;
-    margin: 0;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
     box-shadow: none !important;
+    border: none !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
   }
-  .no-print-card {
+
+  .modal-overlay-pos.no-print-overlay {
+    position: static !important;
+    display: block !important;
+    background-color: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+  
+  .receipt-modal-card.no-print-card {
+    position: static !important;
     border: none !important;
     box-shadow: none !important;
     width: 100% !important;
-    max-width: 100% !important;
-    height: auto !important;
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
     background-color: transparent !important;
+    height: auto !important;
+    overflow: visible !important;
   }
-  .no-print-footer, .no-print-overlay button, .modal-header-pos {
-    display: none !important;
-  }
+
   .receipt-scroll-area {
     overflow: visible !important;
     max-height: none !important;
     background-color: transparent !important;
     padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+
+  /* Printable Receipt Styles */
+  #printable-receipt {
+    display: block !important;
+    background-color: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    border: none !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  
+  #printable-receipt.thermal-receipt-layout {
+    width: 80mm !important;
+  }
+  
+  #printable-receipt.a5-invoice-layout {
+    width: 100% !important;
+    max-width: 100% !important;
   }
 }
 </style>

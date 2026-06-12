@@ -32,5 +32,5 @@ public class PromotionRequest {
     @Builder.Default
     private Integer trangThai = 1;
 
-    private List<Long> productIds;
+    private List<Long> variantIds;
 }

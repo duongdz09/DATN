@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -28,7 +29,7 @@ public class SanPhamController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         Page<SanPhamResponse> products = sanPhamService.getProducts(keyword, brandId, categoryId, status, pageable);
         return ResponseEntity.ok(products);
     }
@@ -56,5 +57,25 @@ public class SanPhamController {
     public ResponseEntity<Void> deleteProduct(@PathVariable Long id) {
         sanPhamService.deleteProduct(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{id}/status")
+    public ResponseEntity<Void> updateStatus(
+            @PathVariable Long id,
+            @RequestParam Byte status) {
+        sanPhamService.updateStatus(id, status);
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/variants/{id}/adjust-stock")
+    public ResponseEntity<Void> adjustStock(
+            @PathVariable Long id,
+            @RequestBody java.util.Map<String, Integer> payload) {
+        Integer quantity = payload.get("quantity");
+        if (quantity == null) {
+            throw new IllegalArgumentException("Thiếu số lượng thay đổi (quantity)");
+        }
+        sanPhamService.adjustVariantStock(id, quantity);
+        return ResponseEntity.ok().build();
     }
 }

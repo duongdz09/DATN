@@ -36,11 +36,11 @@ public class DotGiamGia {
 
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
-        name = "dot_giam_gia_san_pham",
+        name = "dot_giam_gia_san_pham_chi_tiet",
         joinColumns = @JoinColumn(name = "id_dot_giam_gia"),
-        inverseJoinColumns = @JoinColumn(name = "id_san_pham")
+        inverseJoinColumns = @JoinColumn(name = "id_san_pham_chi_tiet")
     )
-    private List<SanPham> sanPhams;
+    private List<SanPhamChiTiet> sanPhamChiTiets;
 
     @Column(name = "ngay_tao", insertable = false, updatable = false)
     private LocalDateTime ngayTao;

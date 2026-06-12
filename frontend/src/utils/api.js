@@ -1050,7 +1050,35 @@ api.interceptors.response.use(
             monthlyProfit,
             monthlyOrders,
             topProducts,
-            lowStockProducts
+            lowStockProducts,
+            todayStats: {
+              revenue: totalRevenue * 0.008,
+              profit: totalProfit * 0.008,
+              orders: Math.round(totalOrders * 0.008) || 1,
+              customers: Math.round(customers.length * 0.05) || 1,
+              shoesSold: Math.round(totalOrders * 1.25 * 0.008) || 1
+            },
+            last7DaysStats: {
+              revenue: totalRevenue * 0.058,
+              profit: totalProfit * 0.058,
+              orders: Math.round(totalOrders * 0.058) || 10,
+              customers: Math.round(customers.length * 0.15) || 1,
+              shoesSold: Math.round(totalOrders * 1.25 * 0.058) || 12
+            },
+            thisMonthStats: {
+              revenue: totalRevenue * 0.145,
+              profit: totalProfit * 0.145,
+              orders: Math.round(totalOrders * 0.145) || 40,
+              customers: Math.round(customers.length * 0.45) || 2,
+              shoesSold: Math.round(totalOrders * 1.25 * 0.145) || 50
+            },
+            thisYearStats: {
+              revenue: totalRevenue,
+              profit: totalProfit,
+              orders: totalOrders,
+              customers: customers.length,
+              shoesSold: Math.round(totalOrders * 1.25)
+            }
           };
           
           return {
@@ -1060,6 +1088,51 @@ api.interceptors.response.use(
             headers: {},
             config
           };
+        }
+      }
+
+      // 1.93 Helper function to adjust mock variant stock
+      function adjustMockVariantStock(variantId, change) {
+        const products = initializeMockProducts();
+        let found = false;
+        for (const p of products) {
+          const v = (p.bienTheList || []).find(x => x.id === variantId);
+          if (v) {
+            const newStock = v.soLuongTon + change;
+            if (newStock < 0) {
+              throw { response: { status: 400, data: { message: `Số lượng tồn kho không đủ. Biến thể SKU: ${v.maSku} chỉ còn ${v.soLuongTon} đôi.` } } };
+            }
+            v.soLuongTon = newStock;
+            found = true;
+            break;
+          }
+        }
+        if (!found) {
+          throw { response: { status: 404, data: { message: 'Không tìm thấy sản phẩm chi tiết ID: ' + variantId } } };
+        }
+        localStorage.setItem('mock_products_db', JSON.stringify(products));
+      }
+
+      // 1.95 Endpoint adjust stock for variants (real-time POS)
+      if (url.includes('/admin/products/variants/') && url.includes('/adjust-stock')) {
+        if (method === 'POST') {
+          const match = url.match(/\/admin\/products\/variants\/(\d+)\/adjust-stock/);
+          if (match) {
+            const variantId = parseInt(match[1]);
+            const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+            try {
+              adjustMockVariantStock(variantId, payload.quantity);
+              return {
+                data: { message: 'Success' },
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config
+              };
+            } catch (err) {
+              return Promise.reject(err);
+            }
+          }
         }
       }
       
@@ -1122,6 +1195,24 @@ api.interceptors.response.use(
         
         // Cập nhật sản phẩm
         if (method === 'PUT') {
+          const matchStatus = url.match(/\/admin\/products\/(\d+)\/status/);
+          if (matchStatus) {
+            const id = parseInt(matchStatus[1]);
+            const statusVal = config.params?.status !== undefined ? parseInt(config.params.status) : 1;
+            const list = initializeMockProducts();
+            const index = list.findIndex(p => p.id === id);
+            if (index !== -1) {
+              list[index].trangThai = statusVal;
+              localStorage.setItem('mock_products_db', JSON.stringify(list));
+            }
+            return {
+              status: 200,
+              statusText: 'OK',
+              headers: {},
+              config
+            };
+          }
+
           const matchDetail = url.match(/\/admin\/products\/(\d+)/);
           if (matchDetail) {
             const id = parseInt(matchDetail[1]);
@@ -1509,6 +1600,9 @@ function getMockProductsList(keyword, brandId, categoryId, status, page, size) {
     list = list.filter(p => p.idDanhMuc === parseInt(categoryId));
   }
   
+  // Sắp xếp giảm dần theo ID (mới nhất lên đầu)
+  list.sort((a, b) => b.id - a.id);
+  
   // Phân trang
   const start = page * size;
   const end = start + size;
@@ -1723,6 +1817,9 @@ function getMockCustomersList(keyword, active, page, size) {
     );
   }
   
+  // Sắp xếp giảm dần theo ID (mới nhất lên đầu)
+  list.sort((a, b) => b.id - a.id);
+  
   // Pagination
   const start = page * size;
   const end = start + size;
@@ -1859,6 +1956,9 @@ function getMockStaffsList(keyword, active, page, size) {
     );
   }
   
+  // Sắp xếp giảm dần theo ID (mới nhất lên đầu)
+  list.sort((a, b) => b.id - a.id);
+  
   const start = page * size;
   const end = start + size;
   const content = list.slice(start, end);
@@ -1947,8 +2047,8 @@ const defaultPromotions = [
     ngayBatDau: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
     ngayKetThuc: new Date(Date.now() + 28 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
     trangThai: 1,
-    productIds: [1, 2],
-    productNames: ['Giày Thể Thao Nike Air Max 90', 'Giày Chạy Bộ Adidas Ultraboost 22'],
+    variantIds: [11, 21],
+    variantNames: ['Giày Thể Thao Nike Air Max 90 [NKE-AM90-RED-40] (Đỏ - 40)', 'Giày Chạy Bộ Adidas Ultraboost 22 [ADI-UB22-WHT-39] (Trắng - 39)'],
     ngayTao: new Date().toISOString()
   },
   {
@@ -1958,8 +2058,8 @@ const defaultPromotions = [
     ngayBatDau: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
     ngayKetThuc: new Date(Date.now() + 40 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
     trangThai: 1,
-    productIds: [3],
-    productNames: ['Giày Sneaker Puma Cali Classic'],
+    variantIds: [31],
+    variantNames: ['Giày Sneaker Puma Cali Classic [PMA-CALI-WHT-40] (Trắng - 40)'],
     ngayTao: new Date().toISOString()
   },
   {
@@ -1969,8 +2069,8 @@ const defaultPromotions = [
     ngayBatDau: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
     ngayKetThuc: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
     trangThai: 1,
-    productIds: [4],
-    productNames: ['Giày Đi Học Biti\'s Hunter Street'],
+    variantIds: [41],
+    variantNames: ['Giày Đi Học Biti\'s Hunter Street [BTS-HTS-BLK-40] (Đen - 40)'],
     ngayTao: new Date().toISOString()
   },
   {
@@ -1980,8 +2080,8 @@ const defaultPromotions = [
     ngayBatDau: new Date().toISOString().split('.')[0],
     ngayKetThuc: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().split('.')[0],
     trangThai: 0,
-    productIds: [2],
-    productNames: ['Giày Chạy Bộ Adidas Ultraboost 22'],
+    variantIds: [22],
+    variantNames: ['Giày Chạy Bộ Adidas Ultraboost 22 [ADI-UB22-BLK-41] (Đen - 41)'],
     ngayTao: new Date().toISOString()
   }
 ];
@@ -2000,6 +2100,9 @@ function getMockPromotionsList(keyword, page, size) {
     const kw = keyword.toLowerCase();
     list = list.filter(p => p.tenChienDich.toLowerCase().includes(kw));
   }
+  
+  // Sắp xếp giảm dần theo ID (mới nhất lên đầu)
+  list.sort((a, b) => b.id - a.id);
   
   const start = page * size;
   const end = start + size;
@@ -2030,12 +2133,24 @@ function createMockPromotion(data) {
     throw { response: { status: 400, data: { message: 'Ngày kết thúc phải sau ngày bắt đầu' } } };
   }
   
-  // Resolve product names
+  // Resolve variant names
   const products = initializeMockProducts();
-  const productIds = data.productIds || [];
-  const productNames = productIds.map(pid => {
-    const prod = products.find(p => p.id === pid);
-    return prod ? prod.tenSanPham : 'Sản phẩm #' + pid;
+  const variantIds = data.variantIds || [];
+  const variantNames = variantIds.map(vid => {
+    let foundVariant = null;
+    let foundProduct = null;
+    for (const p of products) {
+      const v = (p.bienTheList || []).find(x => x.id === vid);
+      if (v) {
+        foundVariant = v;
+        foundProduct = p;
+        break;
+      }
+    }
+    if (foundVariant && foundProduct) {
+      return `${foundProduct.tenSanPham} [${foundVariant.maSku}] (${foundVariant.tenMauSac} - ${foundVariant.giaTriKichCo})`;
+    }
+    return 'Biến thể #' + vid;
   });
   
   const newPromo = {
@@ -2045,8 +2160,8 @@ function createMockPromotion(data) {
     ngayBatDau: data.ngayBatDau,
     ngayKetThuc: data.ngayKetThuc,
     trangThai: data.trangThai !== undefined ? data.trangThai : 1,
-    productIds,
-    productNames,
+    variantIds,
+    variantNames,
     ngayTao: new Date().toISOString()
   };
   
@@ -2074,12 +2189,24 @@ function updateMockPromotion(id, data) {
     throw { response: { status: 400, data: { message: 'Ngày kết thúc phải sau ngày bắt đầu' } } };
   }
   
-  // Resolve product names
+  // Resolve variant names
   const products = initializeMockProducts();
-  const productIds = data.productIds || [];
-  const productNames = productIds.map(pid => {
-    const prod = products.find(p => p.id === pid);
-    return prod ? prod.tenSanPham : 'Sản phẩm #' + pid;
+  const variantIds = data.variantIds || [];
+  const variantNames = variantIds.map(vid => {
+    let foundVariant = null;
+    let foundProduct = null;
+    for (const p of products) {
+      const v = (p.bienTheList || []).find(x => x.id === vid);
+      if (v) {
+        foundVariant = v;
+        foundProduct = p;
+        break;
+      }
+    }
+    if (foundVariant && foundProduct) {
+      return `${foundProduct.tenSanPham} [${foundVariant.maSku}] (${foundVariant.tenMauSac} - ${foundVariant.giaTriKichCo})`;
+    }
+    return 'Biến thể #' + vid;
   });
   
   const updated = {
@@ -2089,8 +2216,8 @@ function updateMockPromotion(id, data) {
     ngayBatDau: data.ngayBatDau,
     ngayKetThuc: data.ngayKetThuc,
     trangThai: data.trangThai !== undefined ? data.trangThai : list[idx].trangThai,
-    productIds,
-    productNames
+    variantIds,
+    variantNames
   };
   
   list[idx] = updated;
@@ -2329,28 +2456,31 @@ function createMockOrder(data) {
   const orderDetails = [];
   let totalAmount = 0;
   
-  // Check inventory first
+  const isPos = data.staffUserId !== null && data.staffUserId !== undefined;
   const orderItems = data.orderDetails || [];
-  for (const item of orderItems) {
-    let foundVariant = null;
-    let foundProduct = null;
-    
-    // Find variant in mock products
-    for (const p of products) {
-      const v = (p.bienTheList || []).find(x => x.id === item.productVariantId);
-      if (v) {
-        foundVariant = v;
-        foundProduct = p;
-        break;
+  
+  // Check inventory first (only for WEB orders)
+  if (!isPos) {
+    for (const item of orderItems) {
+      let foundVariant = null;
+      let foundProduct = null;
+      
+      for (const p of products) {
+        const v = (p.bienTheList || []).find(x => x.id === item.productVariantId);
+        if (v) {
+          foundVariant = v;
+          foundProduct = p;
+          break;
+        }
       }
-    }
-    
-    if (!foundVariant) {
-      throw { response: { status: 400, data: { message: 'Không tìm thấy sản phẩm chi tiết ID: ' + item.productVariantId } } };
-    }
-    
-    if (foundVariant.soLuongTon < item.quantity) {
-      throw { response: { status: 400, data: { message: `Sản phẩm '${foundProduct.tenSanPham}' chỉ còn ${foundVariant.soLuongTon} đôi trong kho.` } } };
+      
+      if (!foundVariant) {
+        throw { response: { status: 400, data: { message: 'Không tìm thấy sản phẩm chi tiết ID: ' + item.productVariantId } } };
+      }
+      
+      if (foundVariant.soLuongTon < item.quantity) {
+        throw { response: { status: 400, data: { message: `Sản phẩm '${foundProduct.tenSanPham}' chỉ còn ${foundVariant.soLuongTon} đôi trong kho.` } } };
+      }
     }
   }
   
@@ -2368,27 +2498,33 @@ function createMockOrder(data) {
       }
     }
     
-    // Subtract stock
-    foundVariant.soLuongTon -= item.quantity;
-    
-    const subTotal = foundVariant.giaBan * item.quantity;
-    totalAmount += subTotal;
-    
-    orderDetails.push({
-      id: Math.floor(1000 + Math.random() * 9000),
-      productVariantId: item.productVariantId,
-      sku: foundVariant.maSku,
-      productName: foundProduct.tenSanPham,
-      size: foundVariant.giaTriKichCo || 40,
-      color: foundVariant.tenMauSac || 'Màu',
-      quantity: item.quantity,
-      unitPrice: foundVariant.giaBan,
-      subTotal
-    });
+    if (foundVariant && foundProduct) {
+      if (!isPos) {
+        // Subtract stock only for WEB orders
+        foundVariant.soLuongTon -= item.quantity;
+      }
+      
+      const subTotal = foundVariant.giaBan * item.quantity;
+      totalAmount += subTotal;
+      
+      orderDetails.push({
+        id: Math.floor(1000 + Math.random() * 9000),
+        productVariantId: item.productVariantId,
+        sku: foundVariant.maSku,
+        productName: foundProduct.tenSanPham,
+        size: foundVariant.giaTriKichCo || 40,
+        color: foundVariant.tenMauSac || 'Màu',
+        quantity: item.quantity,
+        unitPrice: foundVariant.giaBan,
+        subTotal
+      });
+    }
   }
   
-  // Save updated products stock
-  localStorage.setItem('mock_products_db', JSON.stringify(products));
+  // Save updated products stock only if stock was changed (WEB order)
+  if (!isPos) {
+    localStorage.setItem('mock_products_db', JSON.stringify(products));
+  }
   
   // Voucher application
   let tienGiamGia = 0;
@@ -2628,6 +2764,9 @@ function getMockVouchersList(keyword, status, page, size) {
   if (status !== null && status !== undefined) {
     list = list.filter(v => v.trangThai === status);
   }
+  // Sắp xếp giảm dần theo ID (mới nhất lên đầu)
+  list.sort((a, b) => b.id - a.id);
+  
   const start = page * size;
   const end = start + size;
   const content = list.slice(start, end);
@@ -3119,6 +3258,9 @@ function getMockSuppliersList(keyword, active, page, size) {
       s.soDienThoai.includes(kw)
     );
   }
+  // Sắp xếp giảm dần theo ID (mới nhất lên đầu)
+  list.sort((a, b) => b.id - a.id);
+  
   const start = page * size;
   const end = start + size;
   const content = list.slice(start, end);

@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -168,6 +169,26 @@ public class AnalyticsService {
                     .build());
         }
 
+        List<HoaDon> allOrders = hoaDonRepository.findAll();
+        List<NguoiDung> allCustomers = nguoiDungRepository.findAll().stream()
+                .filter(u -> u.getVaiTro() != null && "CUSTOMER".equals(u.getVaiTro().getTenVaiTro()))
+                .collect(Collectors.toList());
+
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime startToday = now.toLocalDate().atStartOfDay();
+        LocalDateTime endToday = now.toLocalDate().atTime(23, 59, 59, 999999999);
+        LocalDateTime start7Days = now.toLocalDate().minusDays(6).atStartOfDay();
+        LocalDateTime end7Days = endToday;
+        LocalDateTime startMonth = now.toLocalDate().withDayOfMonth(1).atStartOfDay();
+        LocalDateTime endMonth = now.toLocalDate().withDayOfMonth(now.toLocalDate().lengthOfMonth()).atTime(23, 59, 59, 999999999);
+        LocalDateTime startYear = now.toLocalDate().withDayOfYear(1).atStartOfDay();
+        LocalDateTime endYear = now.toLocalDate().withDayOfYear(now.toLocalDate().lengthOfYear()).atTime(23, 59, 59, 999999999);
+
+        PeriodStatsDTO todayStats = calculateStatsForPeriod(startToday, endToday, allOrders, allCustomers);
+        PeriodStatsDTO last7DaysStats = calculateStatsForPeriod(start7Days, end7Days, allOrders, allCustomers);
+        PeriodStatsDTO thisMonthStats = calculateStatsForPeriod(startMonth, endMonth, allOrders, allCustomers);
+        PeriodStatsDTO thisYearStats = calculateStatsForPeriod(startYear, endYear, allOrders, allCustomers);
+
         return AnalyticsResponse.builder()
                 .totalProducts(totalProducts)
                 .totalOrders(totalOrders)
@@ -182,6 +203,57 @@ public class AnalyticsService {
                 .monthlyProfit(monthlyProfit)
                 .topProducts(topProducts)
                 .lowStockProducts(lowStockProducts)
+                .todayStats(todayStats)
+                .last7DaysStats(last7DaysStats)
+                .thisMonthStats(thisMonthStats)
+                .thisYearStats(thisYearStats)
+                .build();
+    }
+
+    private PeriodStatsDTO calculateStatsForPeriod(
+            LocalDateTime start, 
+            LocalDateTime end, 
+            List<HoaDon> allOrders, 
+            List<NguoiDung> allCustomers) {
+        
+        long newCustomers = allCustomers.stream()
+                .filter(u -> u.getNgayTao() != null && !u.getNgayTao().isBefore(start) && !u.getNgayTao().isAfter(end))
+                .count();
+
+        long ordersCount = allOrders.stream()
+                .filter(h -> h.getNgayTao() != null && !h.getNgayTao().isBefore(start) && !h.getNgayTao().isAfter(end))
+                .count();
+
+        List<HoaDon> completedInPeriod = allOrders.stream()
+                .filter(h -> h.getTrangThai() != null && h.getTrangThai() == 3)
+                .filter(h -> h.getNgayTao() != null && !h.getNgayTao().isBefore(start) && !h.getNgayTao().isAfter(end))
+                .collect(Collectors.toList());
+
+        double revenue = completedInPeriod.stream()
+                .mapToDouble(h -> h.getTongTien() != null ? h.getTongTien().doubleValue() : 0.0)
+                .sum();
+
+        double cogs = completedInPeriod.stream()
+                .flatMap(h -> h.getChiTietHoaDons().stream())
+                .mapToDouble(d -> {
+                    BigDecimal cost = d.getGiaNhap() != null ? d.getGiaNhap() : d.getDonGia().multiply(new BigDecimal("0.6"));
+                    int qty = d.getSoLuong() != null ? d.getSoLuong() : 0;
+                    return cost.doubleValue() * qty;
+                }).sum();
+
+        double profit = revenue - cogs;
+
+        long shoesSold = completedInPeriod.stream()
+                .flatMap(h -> h.getChiTietHoaDons().stream())
+                .mapToLong(d -> d.getSoLuong() != null ? d.getSoLuong().longValue() : 0L)
+                .sum();
+
+        return PeriodStatsDTO.builder()
+                .revenue(revenue)
+                .profit(profit)
+                .orders(ordersCount)
+                .customers(newCustomers)
+                .shoesSold(shoesSold)
                 .build();
     }
 }

@@ -13,13 +13,14 @@ export const useCartStore = defineStore('cart', () => {
   });
 
   function addToCart(product, quantity = 1) {
-    const productId = product.id;
-    const existingItem = items.value.find(item => item.id === productId);
+    const key = product.variantId || product.id;
+    const existingItem = items.value.find(item => (item.variantId || item.id) === key);
     if (existingItem) {
       existingItem.quantity += quantity;
     } else {
       items.value.push({
         id: product.id,
+        variantId: product.variantId || null,
         tenSanPham: product.tenSanPham || product.name,
         maSku: product.maSku || product.sku,
         giaBan: product.giaBan || product.price,
@@ -30,20 +31,20 @@ export const useCartStore = defineStore('cart', () => {
     saveToLocalStorage();
   }
 
-  function updateQuantity(productId, quantity) {
-    const item = items.value.find(item => item.id === productId);
+  function updateQuantity(itemKey, quantity) {
+    const item = items.value.find(item => (item.variantId || item.id) === itemKey);
     if (item) {
       item.quantity = quantity;
       if (item.quantity <= 0) {
-        removeFromCart(productId);
+        removeFromCart(itemKey);
       } else {
         saveToLocalStorage();
       }
     }
   }
 
-  function removeFromCart(productId) {
-    items.value = items.value.filter(item => item.id !== productId);
+  function removeFromCart(itemKey) {
+    items.value = items.value.filter(item => (item.variantId || item.id) !== itemKey);
     saveToLocalStorage();
   }
 

@@ -238,6 +238,14 @@ public class SanPhamService {
         sanPhamRepository.save(sanPham);
     }
 
+    @Transactional
+    public void updateStatus(Long id, Byte status) {
+        SanPham sanPham = sanPhamRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm ID: " + id));
+        sanPham.setTrangThai(status);
+        sanPhamRepository.save(sanPham);
+    }
+
     private void hinh_anh_san_pham_repository_deleteBySanPhamId(Long sanPhamId) {
         List<HinhAnhSanPham> list = hinhAnhSanPhamRepository.findBySanPhamId(sanPhamId);
         hinhAnhSanPhamRepository.deleteAll(list);
@@ -269,10 +277,15 @@ public class SanPhamService {
                 .id(sp.getId())
                 .tenSanPham(sp.getTenSanPham())
                 .duongDanTinh(sp.getDuongDanTinh())
+                .idThuongHieu(sp.getThuongHieu().getId())
                 .tenThuongHieu(sp.getThuongHieu().getTenThuongHieu())
+                .idDanhMuc(sp.getDanhMuc().getId())
                 .tenDanhMuc(sp.getDanhMuc().getTenDanhMuc())
+                .idDeGiay(sp.getDeGiay().getId())
                 .tenDeGiay(sp.getDeGiay().getTenDeGiay())
+                .idChatLieu(sp.getChatLieu().getId())
                 .tenChatLieu(sp.getChatLieu().getTenChatLieu())
+                .idCoGiay(sp.getCoGiay().getId())
                 .tenCoGiay(sp.getCoGiay().getTenCoGiay())
                 .khoiLuongGram(sp.getKhoiLuongGram())
                 .trangThai(sp.getTrangThai())
@@ -325,6 +338,18 @@ public class SanPhamService {
                 .hinhAnhList(imgUrls)
                 .bienTheList(variantResponses)
                 .build();
+    }
+
+    @Transactional
+    public void adjustVariantStock(Long variantId, Integer change) {
+        SanPhamChiTiet variant = sanPhamChiTietRepository.findById(variantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm chi tiết ID: " + variantId));
+        int newStock = variant.getSoLuongTon() + change;
+        if (newStock < 0) {
+            throw new IllegalArgumentException("Số lượng tồn kho không đủ. Biến thể SKU: " + variant.getMaSku() + " chỉ còn " + variant.getSoLuongTon() + " đôi.");
+        }
+        variant.setSoLuongTon(newStock);
+        sanPhamChiTietRepository.save(variant);
     }
 
     private String toSlug(String input) {

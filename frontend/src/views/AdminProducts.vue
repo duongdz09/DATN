@@ -383,37 +383,10 @@ async function toggleStatus(product) {
   
   if (confirm(`Bạn có chắc chắn muốn ${actionName} sản phẩm này không?`)) {
     try {
-      if (isCurrentlyActive) {
-        // Soft delete (hide)
-        await api.delete(`/admin/products/${product.id}`);
-      } else {
-        // Restore (set status=1)
-        const updatedRequest = {
-          tenSanPham: product.tenSanPham,
-          idThuongHieu: product.idThuongHieu,
-          idDanhMuc: product.idDanhMuc,
-          idDeGiay: product.idDeGiay,
-          idChatLieu: product.idChatLieu,
-          idCoGiay: product.idCoGiay,
-          moTaChiTiet: product.moTaChiTiet,
-          khoiLuongGram: product.khoiLuongGram,
-          tieuDeSeo: product.tieuDeSeo,
-          moTaSeo: product.moTaSeo,
-          trangThai: 1, // Set active
-          hinhAnhList: product.hinhAnhList,
-          bienTheList: (product.bienTheList || []).map(v => ({
-            id: v.id,
-            maSku: v.maSku,
-            idKichCo: v.idKichCo,
-            idMauSac: v.idMauSac,
-            giaBan: v.giaBan,
-            giaNiemYet: v.giaNiemYet,
-            soLuongTon: v.soLuongTon,
-            mucTonKhoToiThieu: v.mucTonKhoToiThieu
-          }))
-        };
-        await api.put(`/admin/products/${product.id}`, updatedRequest);
-      }
+      const targetStatus = isCurrentlyActive ? 0 : 1;
+      await api.put(`/admin/products/${product.id}/status`, null, {
+        params: { status: targetStatus }
+      });
       alert(`Đã ${actionName} sản phẩm thành công!`);
       fetchProducts();
     } catch (error) {

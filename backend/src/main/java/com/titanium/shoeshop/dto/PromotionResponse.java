@@ -16,7 +16,7 @@ public class PromotionResponse {
     private LocalDateTime ngayBatDau;
     private LocalDateTime ngayKetThuc;
     private Integer trangThai;
-    private List<Long> productIds;
-    private List<String> productNames;
+    private List<Long> variantIds;
+    private List<String> variantNames;
     private LocalDateTime ngayTao;
 }

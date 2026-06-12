@@ -1,327 +1,1677 @@
 <template>
-  <div class="product-detail-container" v-if="product">
-    <div class="detail-grid">
-      <div class="product-visuals">
-        <svg class="product-svg-large" viewBox="0 0 100 100">
-          <path d="M15 65 L45 65 L75 55 L85 35 L75 25 L55 35 L40 50 Z" :fill="product.colorHex" stroke="#ffffff" stroke-width="1.5" />
-          <circle cx="45" cy="65" r="5" fill="#111" />
-          <circle cx="75" cy="55" r="5" fill="#111" />
-        </svg>
+  <div class="product-detail-page">
+    <div v-if="loading" class="loading-state">
+      <div class="spinner-blue"></div>
+      <p>Đang tải chi tiết sản phẩm...</p>
+    </div>
+
+    <div class="product-detail-container" v-else-if="product">
+      <!-- Breadcrumb -->
+      <div class="breadcrumb-gofit">
+        <router-link to="/">Trang Chủ</router-link>
+        <span class="separator">›</span>
+        <router-link to="/products">Giày Chạy Bộ</router-link>
+        <span class="separator">›</span>
+        <router-link to="/products">Đường Trường</router-link>
+        <span class="separator">›</span>
+        <span class="current">{{ product.tenSanPham }}</span>
       </div>
 
-      <div class="product-info-panel">
-        <span class="brand">{{ product.brand }}</span>
-        <h1 class="name">{{ product.name }}</h1>
-        <p class="sku">Mã SKU: {{ product.sku }}</p>
-        
-        <div class="price-section">
-          <span class="price-val">{{ formatPrice(product.price) }}</span>
-          <span class="status-instock">Còn hàng</span>
-        </div>
-
-        <div class="specs-box">
-          <p><strong>Loại đế:</strong> {{ product.sole }}</p>
-          <p><strong>Chất liệu:</strong> {{ product.material }}</p>
-          <p><strong>Cổ giày:</strong> {{ product.collar }}</p>
-        </div>
-
-        <!-- Chọn Kích Cỡ (Tĩnh) -->
-        <div class="option-section">
-          <h4 class="option-title">Chọn Kích Cỡ (Size)</h4>
-          <div class="size-selector">
-            <button 
-              v-for="size in sizes" 
-              :key="size" 
-              :class="['size-btn', { active: selectedSize === size }]"
-              @click="selectedSize = size"
+      <div class="detail-grid">
+        <!-- Visual Column (Left Column) -->
+        <div class="visuals-column">
+          <div class="product-visuals">
+            <!-- Red Discount Tag on image -->
+            <span class="gallery-discount-badge">-17%</span>
+            
+            <!-- Gallery navigation arrows -->
+            <button @click="prevImage" class="gallery-nav-btn prev-btn">‹</button>
+            
+            <img 
+              :src="galleryImages[activeImageIndex]" 
+              alt="Product image" 
+              class="product-image-large" 
+              @error="handleImageError"
+            />
+            
+            <button @click="nextImage" class="gallery-nav-btn next-btn">›</button>
+          </div>
+          
+          <!-- Thumbnails Row -->
+          <div class="thumbnails-gallery-row">
+            <div 
+              v-for="(img, idx) in galleryImages" 
+              :key="idx" 
+              :class="['thumb-wrapper', { active: activeImageIndex === idx }]"
+              @click="selectImage(idx)"
             >
-              {{ size }}
+              <img :src="img" alt="Thumbnail" class="thumb-img" @error="handleImageError" />
+            </div>
+          </div>
+
+          <!-- Brand Warranties row matching GOFIT styling -->
+          <div class="brand-warranties-row">
+            <div class="warranty-card">
+              <span class="warranty-icon">🚚</span>
+              <span class="warranty-text">Giao trong 24h</span>
+            </div>
+            <div class="warranty-card">
+              <span class="warranty-icon">🛡️</span>
+              <span class="warranty-text">Bảo hành 2 năm</span>
+            </div>
+            <div class="warranty-card">
+              <span class="warranty-icon">🔄</span>
+              <span class="warranty-text">Đổi trả 30 ngày</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Details Column (Right Column) -->
+        <div class="product-info-panel">
+          <div class="brand-fav-row">
+            <span class="brand-category">{{ product.tenThuongHieu || 'KIPRUN' }}</span>
+            <!-- Quick share / like mock buttons -->
+            <div class="quick-actions-fav">
+              <button class="btn-fav-icon" title="Yêu thích">♡</button>
+              <button class="btn-share-icon" title="Chia sẻ">➦</button>
+            </div>
+          </div>
+          <h1 class="product-title">{{ product.tenSanPham }}</h1>
+          <p class="product-sub-desc">{{ product.tenDanhMuc || 'Giày Chạy Bộ Đường Trường Carbon' }}</p>
+          
+          <!-- Star Ratings row -->
+          <div class="ratings-row">
+            <div class="stars-list">
+              <span class="star-active">★</span>
+              <span class="star-active">★</span>
+              <span class="star-active">★</span>
+              <span class="star-active">★</span>
+              <span class="star-active">★</span>
+            </div>
+            <span class="rating-val">4.8</span>
+            <span class="rating-count">(342 đánh giá)</span>
+            <a href="#" class="view-all-reviews-link">Xem tất cả</a>
+          </div>
+          
+          <!-- Price display row -->
+          <div class="price-details-layout">
+            <span class="price-val">{{ formatPrice(activeVariant ? activeVariant.giaBan : (product.giaBanMin || 1890000)) }}</span>
+            <span class="price-original" v-if="activeVariant">{{ formatPrice(activeVariant.giaBan * 1.2) }}</span>
+            <span class="price-original" v-else>{{ formatPrice((product.giaBanMin || 1890000) * 1.2) }}</span>
+            <span class="price-discount-badge">-17%</span>
+          </div>
+
+          <!-- Color Swatch Selectors -->
+          <div class="option-section-layout">
+            <div class="option-section-header">
+              <span class="option-section-name">Màu sắc: <strong class="color-navy-label">{{ selectedColor || 'Chưa chọn' }}</strong></span>
+            </div>
+            <div class="color-circles-grid">
+              <button 
+                v-for="color in uniqueColors" 
+                :key="color.name" 
+                :class="['color-circle-btn', { active: selectedColor === color.name, disabled: isColorDisabled(color.name) }]"
+                :style="{ backgroundColor: color.hex }"
+                @click="selectColor(color.name)"
+                :title="color.name"
+                :disabled="isColorDisabled(color.name)"
+              >
+                <span class="active-dot" v-if="selectedColor === color.name"></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Size Swatch Selectors -->
+          <div class="option-section-layout">
+            <div class="option-section-header">
+              <span class="option-section-name">Chọn cỡ giày</span>
+              <a href="#" class="size-guide-link">📏 Hướng dẫn chọn size</a>
+            </div>
+            <div class="sizes-box-grid">
+              <button 
+                v-for="size in uniqueSizes" 
+                :key="size" 
+                :class="['size-box-btn', getSizeStockClass(size), { active: selectedSize === size }]"
+                @click="selectSize(size)"
+                :disabled="isSizeDisabledAllColors(size)"
+              >
+                {{ size }}
+                <!-- Orange stock tag badge above the button -->
+                <span class="size-stock-tag" v-if="getSizeStockCount(size) > 0 && getSizeStockCount(size) <= 3">
+                  {{ getSizeStockCount(size) }} còn
+                </span>
+                <span class="diagonal-strike" v-if="getSizeStockClass(size) === 'outofstock'"></span>
+              </button>
+            </div>
+            <div class="sizes-legend-row">
+              <span class="legend-item"><span class="legend-box status-instock"></span>Còn hàng</span>
+              <span class="legend-item"><span class="legend-box status-lowstock"></span>Sắp hết</span>
+              <span class="legend-item"><span class="legend-box status-outofstock"></span>Hết hàng</span>
+            </div>
+            <div v-if="sizeValidationError" class="inline-size-validation-error">
+              ⚠️ Vui lòng chọn kích cỡ giày trước khi thêm vào giỏ hàng!
+            </div>
+          </div>
+
+          <!-- Stock Status Info -->
+          <div class="stock-status-row" v-if="activeVariant">
+            <span v-if="activeVariant.soLuongTon > 0" class="instock-status-badge">
+              Còn hàng (Sẵn sàng giao nhận trong kho: {{ activeVariant.soLuongTon }} sản phẩm)
+            </span>
+            <span v-else class="outofstock-status-badge">
+              Hết hàng tại cửa hàng trực tuyến
+            </span>
+          </div>
+
+          <!-- Quantity selector row -->
+          <div class="quantity-selector-section" v-if="activeVariant && activeVariant.soLuongTon > 0">
+            <span class="quantity-label">Số lượng:</span>
+            <div class="qty-control-wrapper">
+              <button @click="decreaseQty" class="qty-adjust-btn" :disabled="quantity <= 1">-</button>
+              <input type="number" v-model.number="quantity" class="qty-input-field" min="1" :max="activeVariant.soLuongTon" readonly />
+              <button @click="increaseQty" class="qty-adjust-btn" :disabled="quantity >= activeVariant.soLuongTon">+</button>
+            </div>
+          </div>
+
+          <!-- Action buttons row -->
+          <div class="action-buttons-layout-vertical">
+            <button 
+              @click="addToCart" 
+              class="btn-action-add-to-cart"
+              :disabled="selectedSize && activeVariant && activeVariant.soLuongTon <= 0"
+            >
+              🛒 THÊM VÀO GIỎ HÀNG
+            </button>
+            
+            <button 
+              @click="buyNow" 
+              class="btn-action-buy-now"
+              :disabled="selectedSize && activeVariant && activeVariant.soLuongTon <= 0"
+            >
+              MUA NGAY (COD / VNPAY)
             </button>
           </div>
-        </div>
 
-        <!-- Chọn Màu Sắc (Tĩnh) -->
-        <div class="option-section">
-          <h4 class="option-title">Chọn Màu Sắc</h4>
-          <div class="color-selector">
-            <button 
-              v-for="color in colors" 
-              :key="color.name" 
-              :class="['color-btn', { active: selectedColor === color.name }]"
-              :style="{ backgroundColor: color.hex }"
-              @click="selectedColor = color.name"
-              :title="color.name"
-            >
-            </button>
+          <!-- Highlight Specs Card (CÔNG NGHỆ NỔI BẬT) -->
+          <div class="highlight-specs-panel">
+            <h4 class="specs-panel-title">⚡ CÔNG NGHỆ NỔI BẬT</h4>
+            <ul class="specs-bullets-list">
+              <li>Đế Carbon Foam™ phân lực cao</li>
+              <li>Upper lưới Jacquard thoáng khí</li>
+              <li>Độ cao đế 10mm Drop</li>
+              <li>Trọng lượng 235g (size 42)</li>
+              <li>Đế ngoài Continental™ chống trượt</li>
+            </ul>
+          </div>
+          
+          <p class="product-description-text">
+            Được trang bị đế phản lực Carbon Foam™ thế hệ mới, KD900X mang lại cảm giác đàn hồi vượt trội trên mọi cung đường. Thiết kế upper lưới Jacquard thông thoáng, hỗ trợ ổn định tối đa cho cự ly marathon.
+          </p>
+
+          <div class="product-metadata-footer">
+            <span class="meta-item">Mã SP: <strong class="meta-val-code">KD900X-42-NVY</strong></span>
+            <span class="meta-dot">·</span>
+            <span class="meta-item">Danh mục: <router-link to="/products" class="meta-link-cat">Chạy Đường Trường</router-link></span>
           </div>
         </div>
-
-        <div class="quantity-section">
-          <h4 class="option-title">Số Lượng</h4>
-          <div class="quantity-control">
-            <button @click="decreaseQty" class="qty-btn">-</button>
-            <span class="qty-val">{{ quantity }}</span>
-            <button @click="increaseQty" class="qty-btn">+</button>
-          </div>
-        </div>
-
-        <button @click="addToCart" class="btn-primary btn-checkout-action">Thêm Vào Giỏ Hàng</button>
       </div>
     </div>
-  </div>
-  <div v-else class="not-found">
-    Sản phẩm không tồn tại.
+
+    <div v-else class="not-found">
+      <span class="not-found-icon">⚠️</span>
+      <h3>Sản phẩm không tồn tại!</h3>
+      <router-link to="/products" class="btn-back-catalog">Quay lại danh mục</router-link>
+    </div>
+
+    <!-- Mini Cart Drawer Overlay -->
+    <div class="mini-cart-overlay" :class="{ open: showMiniCart }" @click="showMiniCart = false">
+      <div class="mini-cart-drawer" @click.stop>
+        <div class="drawer-header">
+          <h3 class="drawer-title">🛒 Giỏ hàng của bạn</h3>
+          <button @click="showMiniCart = false" class="btn-close-drawer">×</button>
+        </div>
+        
+        <div class="drawer-body">
+          <div class="success-message">
+            <span class="success-icon">✓</span>
+            <p>Đã cập nhật danh sách giỏ hàng mới nhất thành công.</p>
+          </div>
+          
+          <div class="drawer-items-list">
+            <div 
+              v-for="item in cartStore.items" 
+              :key="item.variantId || item.id" 
+              class="drawer-item-row"
+            >
+              <img :src="item.anhChinh || '/gofit_default_shoe.png'" alt="Product preview" class="preview-img" />
+              <div class="preview-info">
+                <h4 class="preview-name">{{ item.tenSanPham }}</h4>
+                <p class="preview-price">{{ formatPrice(item.giaBan) }}</p>
+                
+                <!-- Mini-Cart item quantity controller -->
+                <div class="mini-qty-control">
+                  <button 
+                    @click="cartStore.updateQuantity(item.variantId || item.id, item.quantity - 1)" 
+                    class="mini-qty-btn"
+                  >
+                    -
+                  </button>
+                  <span class="mini-qty-val">{{ item.quantity }}</span>
+                  <button 
+                    @click="cartStore.updateQuantity(item.variantId || item.id, item.quantity + 1)" 
+                    class="mini-qty-btn"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+              
+              <button 
+                @click="cartStore.removeFromCart(item.variantId || item.id)" 
+                class="btn-remove-mini-item"
+                title="Xóa khỏi giỏ"
+              >
+                ×
+              </button>
+            </div>
+            
+            <div v-if="cartStore.items.length === 0" class="empty-mini-cart">
+              Giỏ hàng của bạn đang trống!
+            </div>
+          </div>
+          
+          <div class="cart-summary-section">
+            <div class="summary-row">
+              <span>Tổng số lượng:</span>
+              <strong>{{ cartStore.totalItemsCount }}</strong>
+            </div>
+            <div class="summary-row total">
+              <span>Tạm tính:</span>
+              <span class="total-price">{{ formatPrice(cartStore.totalPrice) }}</span>
+            </div>
+          </div>
+        </div>
+        
+        <div class="drawer-footer">
+          <button @click="showMiniCart = false" class="btn-continue-shopping">Tiếp tục mua sắm</button>
+          <router-link to="/cart" class="btn-view-cart">Xem Giỏ Hàng</router-link>
+          <router-link to="/checkout" class="btn-checkout-now">Thanh Toán Ngay</router-link>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
-import { useRoute } from 'vue-router';
+import { ref, computed, onMounted, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import api from '../utils/api';
 import { useCartStore } from '../stores/cart';
 
 const route = useRoute();
+const router = useRouter();
 const cartStore = useCartStore();
 
+const loading = ref(true);
 const product = ref(null);
 const quantity = ref(1);
+const showMiniCart = ref(false);
 
-const sizes = ref([38, 39, 40, 41, 42]);
-const colors = ref([
-  { name: 'Đỏ', hex: '#ea4335' },
-  { name: 'Xanh dương', hex: '#4285f4' },
-  { name: 'Đen', hex: '#1a1a24' },
-  { name: 'Vàng Gold', hex: '#d4af37' }
-]);
+const selectedSize = ref(null);
+const selectedColor = ref(null);
+const sizeValidationError = ref(false);
 
-const selectedSize = ref(41);
-const selectedColor = ref('Vàng Gold');
-
-onMounted(() => {
-  const id = parseInt(route.params.id);
-  const productsList = [
-    { id: 1, name: 'Air Max Titanium 2026', brand: 'Nike', price: 3450000, sole: 'Đế Cao su', material: 'Da thật', collar: 'Cổ thấp (Low-top)', colorHex: '#d4af37', sku: 'NKE-AM-2026' },
-    { id: 2, name: 'Ultraboost Quantum', brand: 'Adidas', price: 4200000, sole: 'Đế Phylon', material: 'Vải Primeknit', collar: 'Cổ thấp (Low-top)', colorHex: '#4285f4', sku: 'ADI-UB-QTM' },
-    { id: 3, name: 'Hunter Street Blackout', brand: 'Biti\'s', price: 890000, sole: 'Đế Cao su', material: 'Da lộn (Suede)', collar: 'Cổ thấp (Low-top)', colorHex: '#ea4335', sku: 'BTS-HT-BO' },
-    { id: 4, name: 'Puma RS-X Carbon', brand: 'Puma', price: 2900000, sole: 'Đế Carbon Fiber', material: 'Vải Mesh', collar: 'Cổ trung (Mid-top)', colorHex: '#00f2fe', sku: 'PUM-RSX-C' },
-    { id: 5, name: 'Air Jordan 1 Retro', brand: 'Nike', price: 5600000, sole: 'Đế Cao su', material: 'Da thật', collar: 'Cổ cao (High-top)', colorHex: '#ffffff', sku: 'NKE-AJ1-RT' }
-  ];
-  product.value = productsList.find(p => p.id === id) || null;
+const uniqueSizes = computed(() => {
+  if (!product.value || !product.value.bienTheList) return [];
+  const sizes = new Set();
+  product.value.bienTheList.forEach(v => {
+    if (v.giaTriKichCo) sizes.add(v.giaTriKichCo);
+  });
+  return Array.from(sizes).sort((a, b) => a - b);
 });
+
+const uniqueColors = computed(() => {
+  if (!product.value || !product.value.bienTheList) return [];
+  const colorMap = new Map();
+  product.value.bienTheList.forEach(v => {
+    if (v.tenMauSac) {
+      colorMap.set(v.tenMauSac, v.maHexMauSac || '#cccccc');
+    }
+  });
+  return Array.from(colorMap.entries()).map(([name, hex]) => ({ name, hex }));
+});
+
+const activeVariant = computed(() => {
+  if (!product.value || !product.value.bienTheList) return null;
+  return product.value.bienTheList.find(v => 
+    v.giaTriKichCo === selectedSize.value && 
+    v.tenMauSac === selectedColor.value
+  ) || null;
+});
+
+// Watch for size changes to ensure quantity remains valid and reset if variant changes
+watch(activeVariant, (newVal) => {
+  if (newVal) {
+    if (quantity.value > newVal.soLuongTon) {
+      quantity.value = newVal.soLuongTon;
+    }
+    if (quantity.value < 1) {
+      quantity.value = 1;
+    }
+  }
+});
+
+function getSizeStockClass(size) {
+  if (!product.value || !product.value.bienTheList) return 'outofstock';
+  const match = product.value.bienTheList.find(v => v.giaTriKichCo === size && (!selectedColor.value || v.tenMauSac === selectedColor.value));
+  if (!match || match.soLuongTon === 0) return 'outofstock';
+  if (match.soLuongTon <= 3) return 'lowstock';
+  return 'instock';
+}
+
+function getSizeStockCount(size) {
+  if (!product.value || !product.value.bienTheList) return 0;
+  const match = product.value.bienTheList.find(v => v.giaTriKichCo === size && (!selectedColor.value || v.tenMauSac === selectedColor.value));
+  return match ? match.soLuongTon : 0;
+}
+
+function isSizeDisabledAllColors(size) {
+  if (!product.value || !product.value.bienTheList) return true;
+  return !product.value.bienTheList.some(v => v.giaTriKichCo === size && v.soLuongTon > 0);
+}
+
+function isColorDisabled(colorName) {
+  if (!product.value || !product.value.bienTheList) return true;
+  return !product.value.bienTheList.some(v => v.tenMauSac === colorName && v.soLuongTon > 0);
+}
+
+function selectColor(colorName) {
+  selectedColor.value = colorName;
+  if (selectedSize.value) {
+    const match = product.value.bienTheList.find(v => v.giaTriKichCo === selectedSize.value && v.tenMauSac === colorName && v.soLuongTon > 0);
+    if (!match) {
+      const firstAvailableSize = product.value.bienTheList.find(v => v.tenMauSac === colorName && v.soLuongTon > 0);
+      if (firstAvailableSize) {
+        selectedSize.value = firstAvailableSize.giaTriKichCo;
+      }
+    }
+  } else {
+    const firstAvailableSize = product.value.bienTheList.find(v => v.tenMauSac === colorName && v.soLuongTon > 0);
+    if (firstAvailableSize) {
+      selectedSize.value = firstAvailableSize.giaTriKichCo;
+    }
+  }
+}
+
+function selectSize(size) {
+  selectedSize.value = size;
+  sizeValidationError.value = false;
+  if (selectedColor.value) {
+    const match = product.value.bienTheList.find(v => v.giaTriKichCo === size && v.tenMauSac === selectedColor.value && v.soLuongTon > 0);
+    if (!match) {
+      const firstAvailableColor = product.value.bienTheList.find(v => v.giaTriKichCo === size && v.soLuongTon > 0);
+      if (firstAvailableColor) {
+        selectedColor.value = firstAvailableColor.tenMauSac;
+      }
+    }
+  } else {
+    const firstAvailableColor = product.value.bienTheList.find(v => v.giaTriKichCo === size && v.soLuongTon > 0);
+    if (firstAvailableColor) {
+      selectedColor.value = firstAvailableColor.tenMauSac;
+    }
+  }
+}
+
+onMounted(async () => {
+  await fetchProductDetail();
+});
+
+// Listen to route changes (if viewing a related product)
+watch(() => route.params.id, async () => {
+  await fetchProductDetail();
+});
+
+async function fetchProductDetail() {
+  loading.value = true;
+  try {
+    const id = route.params.id;
+    const response = await api.get(`/admin/products/${id}`);
+    const data = response.value ? response.value : (response.data ? response.data : null);
+    product.value = data;
+    
+    // Auto select first variant with stock > 0
+    if (product.value && product.value.bienTheList && product.value.bienTheList.length > 0) {
+      const firstAvailable = product.value.bienTheList.find(v => v.soLuongTon > 0) || product.value.bienTheList[0];
+      if (firstAvailable) {
+        selectedSize.value = firstAvailable.giaTriKichCo;
+        selectedColor.value = firstAvailable.tenMauSac;
+      }
+    }
+    quantity.value = 1;
+  } catch (error) {
+    console.error('Lỗi tải chi tiết sản phẩm:', error);
+  } finally {
+    loading.value = false;
+  }
+}
 
 function formatPrice(value) {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
 }
 
+function getProductImage(product) {
+  if (product && product.hinhAnhList && product.hinhAnhList.length > 0) {
+    const main = product.hinhAnhList[0];
+    if (main) {
+      if (typeof main === 'object') {
+        return main.duongDanAnh || main.url || '/gofit_default_shoe.png';
+      }
+      return main;
+    }
+  }
+  // Fallbacks depending on shoe category/brand
+  if (product && product.tenSanPham) {
+    const nameLower = product.tenSanPham.toLowerCase();
+    if (nameLower.includes('nike')) {
+      return '/nike_airmax.png';
+    } else if (nameLower.includes('adidas')) {
+      return '/adidas_ub.png';
+    } else if (nameLower.includes('biti')) {
+      return '/bitis_hunter.png';
+    }
+  }
+  return '/gofit_default_shoe.png';
+}
+
+function handleImageError(e) {
+  e.target.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M15 65 L45 65 L75 55 L85 35 L75 25 L55 35 L40 50 Z" fill="%230082C3" stroke="white" stroke-width="1.5"/><circle cx="45" cy="65" r="5" fill="%23002D62"/><circle cx="75" cy="55" r="5" fill="%23002D62"/></svg>';
+}
+
+const activeImageIndex = ref(0);
+
+const galleryImages = computed(() => {
+  if (product.value && product.value.hinhAnhList && product.value.hinhAnhList.length > 0) {
+    const list = product.value.hinhAnhList.map(img => typeof img === 'object' ? (img.duongDanAnh || img.url) : img);
+    if (list.length === 1) {
+      return [
+        list[0],
+        '/running_shoe_hero.png',
+        '/nike_airmax.png',
+        '/adidas_ub.png'
+      ];
+    }
+    return list;
+  }
+  const fallback = getProductImage(product.value);
+  return [
+    fallback,
+    '/running_shoe_hero.png',
+    '/nike_airmax.png',
+    '/adidas_ub.png'
+  ];
+});
+
+function nextImage() {
+  if (galleryImages.value.length > 0) {
+    activeImageIndex.value = (activeImageIndex.value + 1) % galleryImages.value.length;
+  }
+}
+
+function prevImage() {
+  if (galleryImages.value.length > 0) {
+    activeImageIndex.value = (activeImageIndex.value - 1 + galleryImages.value.length) % galleryImages.value.length;
+  }
+}
+
+function selectImage(idx) {
+  activeImageIndex.value = idx;
+}
+
 function increaseQty() {
-  quantity.value++;
+  if (activeVariant.value && quantity.value < activeVariant.value.soLuongTon) {
+    quantity.value++;
+  }
 }
 
 function decreaseQty() {
-  if (quantity.value > 1) quantity.value--;
+  if (quantity.value > 1) {
+    quantity.value--;
+  }
 }
 
 function addToCart() {
-  if (!product.value) return;
+  if (!selectedSize.value) {
+    sizeValidationError.value = true;
+    return;
+  }
+  if (!product.value || !activeVariant.value) return;
+  
+  if (quantity.value > activeVariant.value.soLuongTon) {
+    alert(`Rất tiếc! Số lượng hàng trong kho không đủ (Chỉ còn ${activeVariant.value.soLuongTon} sản phẩm).`);
+    return;
+  }
+
   cartStore.addToCart({
     id: product.value.id,
-    tenSanPham: `${product.value.name} (Size ${selectedSize.value} - Màu ${selectedColor.value})`,
-    giaBan: product.value.price,
-    maSku: `${product.value.sku}-${selectedSize.value}-${selectedColor.value.substring(0,3).toUpperCase()}`
+    variantId: activeVariant.value.id,
+    tenSanPham: `${product.value.tenSanPham} (Size: ${selectedSize.value} - Màu: ${selectedColor.value})`,
+    giaBan: activeVariant.value.giaBan,
+    maSku: activeVariant.value.maSku,
+    anhChinh: getProductImage(product.value)
   }, quantity.value);
-  alert('Đã thêm sản phẩm vào giỏ hàng!');
+  
+  // Show the slide-out Mini-Cart drawer instead of basic alert!
+  showMiniCart.value = true;
+}
+
+function buyNow() {
+  if (!selectedSize.value) {
+    sizeValidationError.value = true;
+    return;
+  }
+  if (!product.value || !activeVariant.value) return;
+  
+  if (quantity.value > activeVariant.value.soLuongTon) {
+    alert(`Rất tiếc! Số lượng hàng trong kho không đủ (Chỉ còn ${activeVariant.value.soLuongTon} sản phẩm).`);
+    return;
+  }
+
+  cartStore.addToCart({
+    id: product.value.id,
+    variantId: activeVariant.value.id,
+    tenSanPham: `${product.value.tenSanPham} (Size: ${selectedSize.value} - Màu: ${selectedColor.value})`,
+    giaBan: activeVariant.value.giaBan,
+    maSku: activeVariant.value.maSku,
+    anhChinh: getProductImage(product.value)
+  }, quantity.value);
+
+  router.push('/checkout');
 }
 </script>
 
 <style scoped>
-.product-detail-container {
-  padding: 1rem 0;
+.product-detail-page {
+  padding: 1.5rem 0;
+}
+
+.breadcrumb-gofit {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-bottom: 2rem;
+}
+
+.breadcrumb-gofit a:hover {
+  color: var(--accent-color);
+}
+
+.breadcrumb-gofit .separator {
+  color: var(--text-muted);
+}
+
+.breadcrumb-gofit .current {
+  color: #002d62;
+  font-weight: 700;
 }
 
 .detail-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1.15fr 0.85fr;
   gap: 3.5rem;
 }
 
+/* Left Column - Image Visuals & Thumbnails */
+.visuals-column {
+  display: flex;
+  flex-direction: column;
+}
+
 .product-visuals {
-  background-color: var(--bg-secondary);
+  background-color: #ffffff;
   border: 1px solid var(--glass-border);
   border-radius: var(--border-radius-lg);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 4rem;
-  height: 500px;
+  padding: 3rem;
+  height: 520px;
+  position: relative;
+  box-shadow: var(--glass-shadow);
 }
 
-.product-svg-large {
+.gallery-discount-badge {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  background-color: #ef4444;
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 0.25rem 0.65rem;
+  border-radius: 4px;
+  text-transform: uppercase;
+  z-index: 10;
+}
+
+.gallery-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgba(241, 245, 249, 0.8);
+  border: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.8rem;
+  color: #64748b;
+  cursor: pointer;
+  z-index: 10;
+  transition: all 0.2s ease;
+}
+
+.gallery-nav-btn:hover {
+  background-color: #ffffff;
+  color: #002d62;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+}
+
+.prev-btn {
+  left: 20px;
+}
+
+.next-btn {
+  right: 20px;
+}
+
+.product-image-large {
+  max-width: 85%;
+  max-height: 85%;
+  object-fit: contain;
+  filter: drop-shadow(0 15px 25px rgba(0, 45, 98, 0.15));
+  transition: transform 0.4s ease;
+}
+
+.thumbnails-gallery-row {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.brand-warranties-row {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  justify-content: space-between;
+}
+
+.warranty-card {
+  flex: 1;
+  background-color: #f8fafc;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--border-radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0.5rem;
+}
+
+.warranty-icon {
+  font-size: 1.1rem;
+}
+
+.warranty-text {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.thumb-wrapper {
+  width: 90px;
+  height: 90px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--border-radius-md);
+  background-color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.4rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  overflow: hidden;
+}
+
+.thumb-wrapper:hover, .thumb-wrapper.active {
+  border-color: var(--accent-color);
+  box-shadow: 0 4px 8px rgba(0, 130, 195, 0.15);
+}
+
+.thumb-img {
   max-width: 90%;
   max-height: 90%;
-  filter: drop-shadow(0 15px 25px rgba(0, 0, 0, 0.5));
+  object-fit: contain;
 }
 
+/* Right Column - Product info details */
 .product-info-panel {
   display: flex;
   flex-direction: column;
 }
 
-.brand {
+.brand-fav-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.4rem;
+}
+
+.brand-category {
   color: var(--accent-color);
-  font-weight: 700;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 2px;
-  font-size: 0.9rem;
-  margin-bottom: 0.5rem;
+  font-size: 0.82rem;
+  margin-bottom: 0.4rem;
 }
 
-.name {
-  font-size: 2.5rem;
-  font-weight: 800;
-  margin-bottom: 0.2rem;
-  line-height: 1.2;
+.product-title {
+  font-size: 2.25rem;
+  font-weight: 900;
+  color: #002d62;
+  margin-bottom: 0.25rem;
+  line-height: 1.25;
 }
 
-.sku {
-  color: var(--text-muted);
-  font-size: 0.9rem;
-  margin-bottom: 1.5rem;
+.product-sub-desc {
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+  margin-bottom: 1.25rem;
 }
 
-.price-section {
+/* Ratings widget */
+.ratings-row {
   display: flex;
   align-items: center;
-  gap: 1.5rem;
-  margin-bottom: 1.8rem;
-}
-
-.price-val {
-  font-size: 2rem;
-  font-weight: 800;
-  color: white;
-}
-
-.status-instock {
-  background-color: rgba(16, 185, 129, 0.1);
-  color: var(--color-success);
-  font-size: 0.8rem;
-  font-weight: 700;
-  padding: 0.25rem 0.75rem;
-  border-radius: 50px;
-}
-
-.specs-box {
-  background-color: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.04);
-  padding: 1.2rem;
-  border-radius: var(--border-radius-md);
-  margin-bottom: 1.8rem;
-}
-
-.specs-box p {
-  font-size: 0.95rem;
-  margin-bottom: 0.5rem;
-}
-
-.specs-box p:last-child {
-  margin-bottom: 0;
-}
-
-.option-section {
+  gap: 0.5rem;
   margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--bg-tertiary);
+  padding-bottom: 1rem;
+  position: relative;
 }
 
-.option-title {
-  font-size: 0.95rem;
+.stars-list {
+  display: flex;
+  gap: 2px;
+}
+
+.star-active {
+  color: #f59e0b;
+  font-size: 1rem;
+}
+
+.rating-val {
+  font-weight: 800;
+  color: #0f172a;
+  font-size: 0.9rem;
+}
+
+.rating-count {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.view-all-reviews-link {
+  font-size: 0.85rem;
+  color: var(--accent-color);
   font-weight: 600;
-  margin-bottom: 0.8rem;
+  text-decoration: underline;
+}
+
+.quick-actions-fav {
+  margin-left: auto;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.btn-fav-icon, .btn-share-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--glass-border);
+  background: #ffffff;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  transition: all 0.2s ease;
+}
+
+.btn-fav-icon:hover, .btn-share-icon:hover {
+  border-color: var(--accent-color);
+  color: var(--accent-color);
+  box-shadow: 0 2px 6px rgba(0, 130, 195, 0.1);
+}
+
+/* Price Details Layout */
+.price-details-layout {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+}
+
+.price-details-layout .price-val {
+  font-size: 2.1rem;
+  font-weight: 900;
+  color: #002d62;
+}
+
+.price-details-layout .price-original {
+  font-size: 1.15rem;
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.price-discount-badge {
+  background-color: #ef4444;
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+}
+
+/* Option swatches styling */
+.option-section-layout {
+  margin-bottom: 1.75rem;
+}
+
+.option-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.option-section-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.color-navy-label {
+  color: var(--accent-color);
+  font-weight: 800;
+}
+
+.color-circles-grid {
+  display: flex;
+  gap: 0.85rem;
+}
+
+.color-circle-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: all 0.2s ease;
+}
+
+.color-circle-btn.active {
+  border: 2px solid #ffffff;
+  outline: 2px solid var(--accent-color);
+  outline-offset: 0;
+}
+
+.active-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.3);
+}
+
+.color-circle-btn.disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Size grid box selectors */
+.size-guide-link {
+  font-size: 0.82rem;
+  color: var(--accent-color);
+  font-weight: 600;
+}
+
+.sizes-box-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.25rem 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.size-box-btn {
+  background-color: #ffffff;
+  border: 1px solid var(--glass-border);
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 0.95rem;
+  padding: 0.85rem 0.5rem;
+  border-radius: var(--border-radius-sm);
+  cursor: pointer;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  overflow: visible;
+}
+
+.size-box-btn:hover {
+  border-color: var(--accent-color);
+}
+
+.size-box-btn.active {
+  border-color: var(--accent-color);
+  background-color: rgba(0, 130, 195, 0.05);
+  color: var(--accent-color);
+}
+
+.size-box-btn.outofstock, .size-box-btn.disabled {
+  background: repeating-linear-gradient(45deg, #f8fafc, #f8fafc 4px, #e2e8f0 4px, #e2e8f0 8px) !important;
+  color: var(--text-muted) !important;
+  cursor: not-allowed;
+  opacity: 0.6;
+  border-color: var(--glass-border) !important;
+}
+
+.size-stock-tag {
+  position: absolute;
+  top: -10px;
+  right: -5px;
+  background-color: #ffefe5;
+  border: 1px solid #ffd4b8;
+  color: #f97316;
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 3px;
+  white-space: nowrap;
+  line-height: 1.1;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+
+.diagonal-strike {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 1.5px;
+  background-color: var(--text-muted);
+  transform: rotate(-15deg);
+  opacity: 0.5;
+}
+
+.sizes-legend-row {
+  display: flex;
+  gap: 1.25rem;
+  margin-top: 1rem;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  font-size: 0.8rem;
+  font-weight: 600;
   color: var(--text-secondary);
 }
 
-.size-selector {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.8rem;
+.legend-box {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  margin-right: 6px;
 }
 
-.size-btn {
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--glass-border);
-  color: white;
-  width: 50px;
-  height: 50px;
-  border-radius: var(--border-radius-sm);
+.legend-box.status-instock {
+  background-color: var(--accent-color);
+  border: 1px solid #006da3;
+}
+
+.legend-box.status-lowstock {
+  background-color: #f97316;
+  border: 1px solid #ea580c;
+}
+
+.legend-box.status-outofstock {
+  background: repeating-linear-gradient(45deg, #cbd5e1, #cbd5e1 2px, #94a3b8 2px, #94a3b8 4px);
+  border: 1px solid #64748b;
+}
+
+/* Stock info row */
+.stock-status-row {
+  margin-bottom: 1rem;
+}
+
+.instock-status-badge {
+  font-size: 0.82rem;
+  color: var(--color-success);
   font-weight: 600;
-  font-size: 0.95rem;
 }
 
-.size-btn:hover, .size-btn.active {
-  border-color: var(--accent-color);
-  color: var(--accent-color);
-  background-color: rgba(214, 175, 55, 0.05);
+.outofstock-status-badge {
+  font-size: 0.82rem;
+  color: var(--color-error);
+  font-weight: 600;
 }
 
-.color-selector {
+/* Quantity Selector section styling */
+.quantity-selector-section {
   display: flex;
+  align-items: center;
   gap: 1rem;
+  margin-bottom: 1.5rem;
 }
 
-.color-btn {
+.quantity-label {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.qty-control-wrapper {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--glass-border);
+  border-radius: 4px;
+  overflow: hidden;
+  background-color: #ffffff;
+  width: 120px;
+  height: 38px;
+}
+
+.qty-adjust-btn {
+  background: transparent;
+  border: none;
   width: 35px;
-  height: 35px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  transition: var(--transition-smooth);
+  height: 100%;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease;
 }
 
-.color-btn.active {
-  border-color: var(--accent-color);
-  transform: scale(1.15);
+.qty-adjust-btn:hover:not(:disabled) {
+  background-color: #f1f5f9;
+  color: var(--accent-color);
 }
 
-.quantity-section {
+.qty-adjust-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.qty-input-field {
+  width: 50px;
+  height: 100%;
+  border: none;
+  outline: none;
+  text-align: center;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #0f172a;
+  background: transparent;
+  -moz-appearance: textfield;
+}
+
+.qty-input-field::-webkit-outer-spin-button,
+.qty-input-field::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Action button panel */
+.action-buttons-layout-vertical {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
   margin-bottom: 2rem;
 }
 
-.quantity-control {
-  display: flex;
-  align-items: center;
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--glass-border);
-  width: fit-content;
+.btn-action-add-to-cart {
+  background-color: var(--accent-color);
+  color: #ffffff;
+  font-weight: 800;
+  padding: 1.05rem;
+  font-size: 0.95rem;
   border-radius: var(--border-radius-sm);
-}
-
-.qty-btn {
-  background-color: transparent;
-  color: white;
-  width: 40px;
-  height: 40px;
-  font-size: 1.2rem;
-  font-weight: 700;
-}
-
-.qty-btn:hover {
-  background-color: rgba(255, 255, 255, 0.05);
-}
-
-.qty-val {
-  width: 40px;
   text-align: center;
-  font-weight: 600;
-}
-
-.btn-checkout-action {
+  box-shadow: 0 4px 12px rgba(0, 130, 195, 0.25);
+  transition: all 0.2s ease;
   width: 100%;
 }
 
-@media (max-width: 800px) {
+.btn-action-add-to-cart:hover {
+  background-color: var(--accent-hover);
+  box-shadow: 0 6px 18px rgba(0, 130, 195, 0.4);
+}
+
+.btn-action-buy-now {
+  background-color: #ffffff;
+  border: 2px solid var(--accent-color);
+  color: var(--accent-color);
+  font-weight: 800;
+  padding: 1.05rem;
+  font-size: 0.95rem;
+  border-radius: var(--border-radius-sm);
+  text-align: center;
+  transition: all 0.2s ease;
+  width: 100%;
+}
+
+.btn-action-buy-now:hover {
+  background-color: rgba(0, 130, 195, 0.04);
+}
+
+.btn-action-add-to-cart:disabled, .btn-action-buy-now:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+  background-color: var(--bg-tertiary);
+  border-color: var(--glass-border);
+  color: var(--text-muted);
+}
+
+/* Specification technology highlight panel */
+.highlight-specs-panel {
+  background-color: #f0f7ff;
+  border: 1px solid #c0dfff;
+  border-radius: var(--border-radius-lg);
+  padding: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+.specs-panel-title {
+  color: #002d62;
+  font-weight: 800;
+  font-size: 0.92rem;
+  margin-bottom: 0.85rem;
+}
+
+.specs-bullets-list {
+  list-style-type: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0;
+  margin: 0;
+}
+
+.specs-bullets-list li {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  position: relative;
+  padding-left: 0.25rem;
+}
+
+/* Loader */
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 5rem 0;
+}
+
+.spinner-blue {
+  border: 3px solid rgba(0, 130, 195, 0.1);
+  border-top: 3px solid var(--accent-color);
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  animation: spin 0.8s linear infinite;
+  margin-bottom: 1rem;
+}
+
+.not-found {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6rem 2rem;
+  text-align: center;
+  background-color: var(--bg-secondary);
+  border-radius: var(--border-radius-lg);
+  border: 1px solid var(--glass-border);
+}
+
+.not-found-icon {
+  font-size: 3rem;
+  margin-bottom: 1rem;
+}
+
+.not-found h3 {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #002d62;
+  margin-bottom: 1rem;
+}
+
+.btn-back-catalog {
+  background-color: #002d62;
+  color: #ffffff;
+  font-weight: 700;
+  padding: 0.75rem 1.5rem;
+  border-radius: var(--border-radius-md);
+  display: inline-block;
+}
+
+.btn-back-catalog:hover {
+  background-color: var(--accent-color);
+}
+
+/* Mini Cart Drawer Styles */
+.mini-cart-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(0, 45, 98, 0.4);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.3s ease;
+}
+
+.mini-cart-overlay.open {
+  opacity: 1;
+  visibility: visible;
+}
+
+.mini-cart-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 420px;
+  max-width: 100%;
+  height: 100vh;
+  background-color: #ffffff;
+  box-shadow: -8px 0 32px rgba(0, 45, 98, 0.15);
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 1001;
+}
+
+.mini-cart-overlay.open .mini-cart-drawer {
+  transform: translateX(0);
+}
+
+.drawer-header {
+  padding: 1.5rem;
+  border-bottom: 1px solid var(--glass-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: #002d62;
+  color: #ffffff;
+}
+
+.drawer-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  margin: 0;
+}
+
+.btn-close-drawer {
+  background: none;
+  border: none;
+  color: #ffffff;
+  font-size: 1.75rem;
+  font-weight: 300;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}
+
+.drawer-body {
+  padding: 1.5rem;
+  flex-grow: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.success-message {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background-color: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.15);
+  padding: 0.85rem 1rem;
+  border-radius: var(--border-radius-sm);
+}
+
+.success-icon {
+  background-color: var(--color-success);
+  color: #ffffff;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+
+.success-message p {
+  margin: 0;
+  color: var(--color-success);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.added-item-preview {
+  display: flex;
+  gap: 1.25rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.preview-img {
+  width: 90px;
+  height: 90px;
+  object-fit: contain;
+  background-color: var(--bg-secondary);
+  border-radius: var(--border-radius-sm);
+  border: 1px solid var(--glass-border);
+  padding: 0.5rem;
+}
+
+.preview-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+}
+
+.preview-name {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #002d62;
+  margin: 0;
+}
+
+.preview-variant {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.preview-qty {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.preview-price {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--accent-color);
+  margin: 0;
+}
+
+.cart-summary-section {
+  background-color: var(--bg-secondary);
+  padding: 1.25rem;
+  border-radius: var(--border-radius-md);
+  margin-top: auto;
+  border: 1px solid var(--glass-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
+.summary-row.total {
+  font-size: 1.05rem;
+  color: #002d62;
+  font-weight: 800;
+  border-top: 1px solid var(--glass-border);
+  padding-top: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.total-price {
+  color: var(--accent-color);
+  font-size: 1.2rem;
+}
+
+.drawer-footer {
+  padding: 1.5rem;
+  border-top: 1px solid var(--glass-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  background-color: var(--bg-secondary);
+}
+
+.btn-continue-shopping {
+  background-color: #ffffff;
+  color: #002d62;
+  border: 1px solid #002d62;
+  padding: 0.85rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  border-radius: var(--border-radius-sm);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-continue-shopping:hover {
+  background-color: var(--bg-tertiary);
+}
+
+.btn-view-cart {
+  background-color: #002d62;
+  color: #ffffff;
+  padding: 0.85rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  border-radius: var(--border-radius-sm);
+  text-align: center;
+  transition: all 0.2s ease;
+}
+
+.btn-view-cart:hover {
+  background-color: #001f44;
+}
+
+.btn-checkout-now {
+  background-color: var(--accent-color);
+  color: #ffffff;
+  padding: 0.85rem;
+  font-size: 0.9rem;
+  font-weight: 800;
+  border-radius: var(--border-radius-sm);
+  text-align: center;
+  box-shadow: 0 4px 10px rgba(0, 130, 195, 0.2);
+  transition: all 0.2s ease;
+}
+
+.btn-checkout-now:hover {
+  background-color: var(--accent-hover);
+  box-shadow: 0 6px 15px rgba(0, 130, 195, 0.3);
+}
+
+.inline-size-validation-error {
+  color: #ef4444;
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-top: 0.6rem;
+}
+
+.drawer-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  overflow-y: auto;
+  max-height: calc(100vh - 350px);
+  padding-right: 0.25rem;
+  margin-top: 0.5rem;
+}
+
+.drawer-item-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--glass-border);
+  position: relative;
+}
+
+.mini-qty-control {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--border-radius-sm);
+  width: fit-content;
+  margin-top: 0.4rem;
+}
+
+.mini-qty-btn {
+  background-color: transparent;
+  color: var(--text-primary);
+  width: 28px;
+  height: 28px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: none;
+}
+
+.mini-qty-btn:hover {
+  background-color: var(--bg-tertiary);
+}
+
+.mini-qty-val {
+  width: 28px;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.btn-remove-mini-item {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 1.4rem;
+  font-weight: 300;
+  cursor: pointer;
+  margin-left: auto;
+  transition: color 0.2s ease;
+  line-height: 1;
+}
+
+.btn-remove-mini-item:hover {
+  color: #ef4444;
+}
+
+.empty-mini-cart {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  padding: 3rem 0;
+}
+
+.product-description-text {
+  margin-top: 1.5rem;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.product-metadata-footer {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  border-top: 1px solid var(--glass-border);
+  padding-top: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.meta-item {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.meta-val-code {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.meta-link-cat {
+  color: var(--accent-color);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.meta-link-cat:hover {
+  color: var(--accent-hover);
+}
+
+.meta-dot {
+  color: var(--text-muted);
+  font-weight: 800;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@media (max-width: 1024px) {
   .detail-grid {
     grid-template-columns: 1fr;
-    gap: 2rem;
+    gap: 2.5rem;
   }
   
   .product-visuals {
-    height: 350px;
+    height: 380px;
   }
 }
 </style>
+

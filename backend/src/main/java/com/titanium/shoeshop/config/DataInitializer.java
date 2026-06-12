@@ -285,46 +285,52 @@ public class DataInitializer implements CommandLineRunner {
 
         // 9. Seed DotGiamGia (Promotions)
         if (dotGiamGiaRepository.count() == 0) {
-            List<SanPham> products = sanPhamRepository.findAll();
-            if (products.size() >= 4) {
+            List<SanPhamChiTiet> variants = sanPhamChiTietRepository.findAll();
+            if (variants.size() >= 8) {
                 // 9.1 Active Promotion
+                SanPhamChiTiet v1 = variants.stream().filter(v -> v.getMaSku().equals("NKE-AM90-RED-40")).findFirst().orElse(variants.get(0));
+                SanPhamChiTiet v2 = variants.stream().filter(v -> v.getMaSku().equals("ADI-UB22-WHT-39")).findFirst().orElse(variants.get(3));
+                
                 dotGiamGiaRepository.save(DotGiamGia.builder()
                         .tenChienDich("Khuyến mãi Chào Hè 2026")
                         .giaTriGiam(15)
                         .ngayBatDau(LocalDateTime.now().minusDays(2))
                         .ngayKetThuc(LocalDateTime.now().plusDays(28))
                         .trangThai(1)
-                        .sanPhams(Arrays.asList(products.get(0), products.get(1))) // Nike, Adidas
+                        .sanPhamChiTiets(Arrays.asList(v1, v2))
                         .build());
 
                 // 9.2 Upcoming Promotion
+                SanPhamChiTiet v3 = variants.stream().filter(v -> v.getMaSku().equals("PMA-CALI-WHT-40")).findFirst().orElse(variants.get(6));
                 dotGiamGiaRepository.save(DotGiamGia.builder()
                         .tenChienDich("Siêu Sale Mùa Thu 2026")
                         .giaTriGiam(20)
                         .ngayBatDau(LocalDateTime.now().plusDays(10))
                         .ngayKetThuc(LocalDateTime.now().plusDays(40))
                         .trangThai(1)
-                        .sanPhams(Arrays.asList(products.get(2))) // Puma
+                        .sanPhamChiTiets(Arrays.asList(v3))
                         .build());
 
                 // 9.3 Expired Promotion
+                SanPhamChiTiet v4 = variants.stream().filter(v -> v.getMaSku().equals("BTS-HTS-BLK-40")).findFirst().orElse(variants.get(8));
                 dotGiamGiaRepository.save(DotGiamGia.builder()
                         .tenChienDich("Khuyến mãi Tết Ất Tỵ 2025")
                         .giaTriGiam(10)
                         .ngayBatDau(LocalDateTime.now().minusDays(90))
                         .ngayKetThuc(LocalDateTime.now().minusDays(60))
                         .trangThai(1)
-                        .sanPhams(Arrays.asList(products.get(3))) // Bitis
+                        .sanPhamChiTiets(Arrays.asList(v4))
                         .build());
 
                 // 9.4 Inactive Promotion
+                SanPhamChiTiet v5 = variants.stream().filter(v -> v.getMaSku().equals("ADI-UB22-BLK-41")).findFirst().orElse(variants.get(4));
                 dotGiamGiaRepository.save(DotGiamGia.builder()
                         .tenChienDich("Sự kiện Chạy bộ 2026")
                         .giaTriGiam(5)
                         .ngayBatDau(LocalDateTime.now().minusDays(1))
                         .ngayKetThuc(LocalDateTime.now().plusDays(10))
                         .trangThai(0) // Tạm khóa
-                        .sanPhams(Arrays.asList(products.get(1))) // Adidas
+                        .sanPhamChiTiets(Arrays.asList(v5))
                         .build());
             }
         }

@@ -26,4 +26,9 @@ public class AnalyticsResponse {
     
     private List<TopProductDTO> topProducts;
     private List<LowStockProductDTO> lowStockProducts;
+
+    private PeriodStatsDTO todayStats;
+    private PeriodStatsDTO last7DaysStats;
+    private PeriodStatsDTO thisMonthStats;
+    private PeriodStatsDTO thisYearStats;
 }

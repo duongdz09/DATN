@@ -400,7 +400,11 @@ const analyticsData = ref({
   monthlyProfit: [],
   monthlyOrders: [],
   topProducts: [],
-  lowStockProducts: []
+  lowStockProducts: [],
+  todayStats: null,
+  last7DaysStats: null,
+  thisMonthStats: null,
+  thisYearStats: null
 });
 const hoveredPoint = ref(null);
 
@@ -421,47 +425,38 @@ async function fetchAnalytics() {
   }
 }
 
-// Compute statistics dynamically based on time period
+// Compute statistics dynamically based on time period using real backend stats DTO
 const currentStats = computed(() => {
-  const rev = analyticsData.value.totalRevenue || 0;
-  const prof = analyticsData.value.totalProfit || 0;
-  const ords = analyticsData.value.totalOrders || 0;
-  const custs = analyticsData.value.totalCustomers || 0;
-  const sold = ords * 1.25; // Estimate 1.25 shoes per order
+  let statsObj = null;
   
   if (selectedPeriod.value === 'today') {
-    return {
-      revenue: rev * 0.008,
-      profit: prof * 0.008,
-      orders: Math.round(ords * 0.008) || 1,
-      customers: Math.round(custs * 0.05) || 1,
-      shoesSold: Math.round(sold * 0.008) || 1
-    };
+    statsObj = analyticsData.value.todayStats;
   } else if (selectedPeriod.value === '7days') {
-    return {
-      revenue: rev * 0.058,
-      profit: prof * 0.058,
-      orders: Math.round(ords * 0.058) || 10,
-      customers: Math.round(custs * 0.15) || 1,
-      shoesSold: Math.round(sold * 0.058) || 12
-    };
+    statsObj = analyticsData.value.last7DaysStats;
   } else if (selectedPeriod.value === 'month') {
-    return {
-      revenue: rev * 0.145,
-      profit: prof * 0.145,
-      orders: Math.round(ords * 0.145) || 40,
-      customers: Math.round(custs * 0.45) || 2,
-      shoesSold: Math.round(sold * 0.145) || 50
-    };
+    statsObj = analyticsData.value.thisMonthStats;
   } else { // year
+    statsObj = analyticsData.value.thisYearStats;
+  }
+  
+  if (statsObj) {
     return {
-      revenue: rev,
-      profit: prof,
-      orders: ords,
-      customers: custs,
-      shoesSold: Math.round(sold)
+      revenue: statsObj.revenue || 0,
+      profit: statsObj.profit || 0,
+      orders: statsObj.orders || 0,
+      customers: statsObj.customers || 0,
+      shoesSold: statsObj.shoesSold || 0
     };
   }
+  
+  // Fallback if statsObj is not present yet (during initial load)
+  return {
+    revenue: 0,
+    profit: 0,
+    orders: 0,
+    customers: 0,
+    shoesSold: 0
+  };
 });
 
 // Calculate Brand distribution slices for donut

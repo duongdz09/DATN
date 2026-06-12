@@ -19,6 +19,8 @@ import AdminVouchers from '../views/AdminVouchers.vue';
 import AdminReturns from '../views/AdminReturns.vue';
 import AdminSuppliers from '../views/AdminSuppliers.vue';
 import AdminImports from '../views/AdminImports.vue';
+import Auth from '../views/Auth.vue';
+import OrderTracking from '../views/OrderTracking.vue';
 
 const routes = [
   {
@@ -46,6 +48,16 @@ const routes = [
     path: '/checkout',
     name: 'Checkout',
     component: Checkout,
+  },
+  {
+    path: '/login',
+    name: 'Auth',
+    component: Auth,
+  },
+  {
+    path: '/account',
+    name: 'OrderTracking',
+    component: OrderTracking,
   },
   {
     path: '/admin',

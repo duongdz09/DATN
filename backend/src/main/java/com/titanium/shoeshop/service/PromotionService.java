@@ -3,11 +3,11 @@ package com.titanium.shoeshop.service;
 import com.titanium.shoeshop.dto.PromotionRequest;
 import com.titanium.shoeshop.dto.PromotionResponse;
 import com.titanium.shoeshop.entity.DotGiamGia;
-import com.titanium.shoeshop.entity.SanPham;
+import com.titanium.shoeshop.entity.SanPhamChiTiet;
 import com.titanium.shoeshop.exception.BadRequestException;
 import com.titanium.shoeshop.exception.ResourceNotFoundException;
 import com.titanium.shoeshop.repository.DotGiamGiaRepository;
-import com.titanium.shoeshop.repository.SanPhamRepository;
+import com.titanium.shoeshop.repository.SanPhamChiTietRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
 public class PromotionService {
 
     private final DotGiamGiaRepository dotGiamGiaRepository;
-    private final SanPhamRepository sanPhamRepository;
+    private final SanPhamChiTietRepository sanPhamChiTietRepository;
 
     @Transactional(readOnly = true)
     public Page<PromotionResponse> getPromotions(String keyword, Pageable pageable) {
@@ -47,9 +47,9 @@ public class PromotionService {
             throw new BadRequestException("Ngày kết thúc đợt giảm giá phải sau ngày bắt đầu");
         }
 
-        List<SanPham> appliedProducts = new ArrayList<>();
-        if (request.getProductIds() != null && !request.getProductIds().isEmpty()) {
-            appliedProducts = sanPhamRepository.findAllById(request.getProductIds());
+        List<SanPhamChiTiet> appliedVariants = new ArrayList<>();
+        if (request.getVariantIds() != null && !request.getVariantIds().isEmpty()) {
+            appliedVariants = sanPhamChiTietRepository.findAllById(request.getVariantIds());
         }
 
         DotGiamGia promo = DotGiamGia.builder()
@@ -58,7 +58,7 @@ public class PromotionService {
                 .ngayBatDau(request.getNgayBatDau())
                 .ngayKetThuc(request.getNgayKetThuc())
                 .trangThai(request.getTrangThai() != null ? request.getTrangThai() : 1)
-                .sanPhams(appliedProducts)
+                .sanPhamChiTiets(appliedVariants)
                 .build();
 
         DotGiamGia saved = dotGiamGiaRepository.save(promo);
@@ -89,11 +89,11 @@ public class PromotionService {
             promo.setTrangThai(request.getTrangThai());
         }
 
-        List<SanPham> appliedProducts = new ArrayList<>();
-        if (request.getProductIds() != null && !request.getProductIds().isEmpty()) {
-            appliedProducts = sanPhamRepository.findAllById(request.getProductIds());
+        List<SanPhamChiTiet> appliedVariants = new ArrayList<>();
+        if (request.getVariantIds() != null && !request.getVariantIds().isEmpty()) {
+            appliedVariants = sanPhamChiTietRepository.findAllById(request.getVariantIds());
         }
-        promo.setSanPhams(appliedProducts);
+        promo.setSanPhamChiTiets(appliedVariants);
 
         DotGiamGia saved = dotGiamGiaRepository.save(promo);
         return mapToResponse(saved);
@@ -107,11 +107,16 @@ public class PromotionService {
     }
 
     private PromotionResponse mapToResponse(DotGiamGia d) {
-        List<Long> productIds = d.getSanPhams() != null 
-                ? d.getSanPhams().stream().map(SanPham::getId).collect(Collectors.toList()) 
+        List<Long> variantIds = d.getSanPhamChiTiets() != null 
+                ? d.getSanPhamChiTiets().stream().map(SanPhamChiTiet::getId).collect(Collectors.toList()) 
                 : new ArrayList<>();
-        List<String> productNames = d.getSanPhams() != null 
-                ? d.getSanPhams().stream().map(SanPham::getTenSanPham).collect(Collectors.toList()) 
+        List<String> variantNames = d.getSanPhamChiTiets() != null 
+                ? d.getSanPhamChiTiets().stream().map(v -> {
+                    String prodName = v.getSanPham() != null ? v.getSanPham().getTenSanPham() : "Sản phẩm";
+                    String colorName = v.getMauSac() != null ? v.getMauSac().getTenMau() : "";
+                    Integer sizeVal = v.getKichCo() != null ? v.getKichCo().getGiaTri() : null;
+                    return prodName + " [" + v.getMaSku() + "]" + (sizeVal != null || !colorName.isEmpty() ? " (" + colorName + " - " + sizeVal + ")" : "");
+                }).collect(Collectors.toList()) 
                 : new ArrayList<>();
 
         return PromotionResponse.builder()
@@ -121,8 +126,8 @@ public class PromotionService {
                 .ngayBatDau(d.getNgayBatDau())
                 .ngayKetThuc(d.getNgayKetThuc())
                 .trangThai(d.getTrangThai())
-                .productIds(productIds)
-                .productNames(productNames)
+                .variantIds(variantIds)
+                .variantNames(variantNames)
                 .ngayTao(d.getNgayTao())
                 .build();
     }

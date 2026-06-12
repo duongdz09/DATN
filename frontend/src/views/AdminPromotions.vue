@@ -88,20 +88,20 @@
                   <div class="campaign-cell">
                     <div class="campaign-name font-bold text-dark">{{ p.tenChienDich }}</div>
                     <div class="campaign-products text-muted text-xs">
-                      <span class="badge-count" v-if="p.productNames && p.productNames.length > 0">
+                      <span class="badge-count" v-if="p.variantNames && p.variantNames.length > 0">
                         Áp dụng: 
                         <span 
-                          v-for="(name, idx) in p.productNames.slice(0, 2)" 
+                          v-for="(name, idx) in p.variantNames.slice(0, 2)" 
                           :key="idx" 
                           class="product-name-badge"
                         >
                           {{ name }}
                         </span>
-                        <span v-if="p.productNames.length > 2" class="more-badge" :title="p.productNames.join(', ')">
-                          +{{ p.productNames.length - 2 }} sản phẩm khác
+                        <span v-if="p.variantNames.length > 2" class="more-badge" :title="p.variantNames.join(', ')">
+                          +{{ p.variantNames.length - 2 }} biến thể khác
                         </span>
                       </span>
-                      <span v-else class="text-danger-custom font-bold">Không có sản phẩm nào được áp dụng</span>
+                      <span v-else class="text-danger-custom font-bold">Không có biến thể nào được áp dụng</span>
                     </div>
                   </div>
                 </td>
@@ -229,32 +229,44 @@
                 </div>
               </div>
 
-              <!-- Product Selector -->
+              <!-- Product Variant Selector -->
               <div class="form-group">
-                <label class="form-label required">Sản phẩm áp dụng (Chọn ít nhất 1)</label>
+                <label class="form-label required">Chi tiết biến thể sản phẩm áp dụng (Chọn ít nhất 1)</label>
                 <div class="product-selector">
                   <div class="selector-header">
                     <input 
                       type="text" 
                       v-model="productSearch" 
-                      placeholder="Tìm nhanh sản phẩm theo tên..." 
+                      placeholder="Tìm nhanh theo tên sản phẩm..." 
                       class="form-input search-sub" 
                     />
                     <div class="selector-actions">
-                      <button type="button" @click="selectAllProducts" class="btn-sub">Chọn tất cả</button>
-                      <button type="button" @click="clearAllProducts" class="btn-sub">Bỏ chọn tất cả</button>
+                      <button type="button" @click="selectAllVariants" class="btn-sub">Chọn tất cả</button>
+                      <button type="button" @click="clearAllVariants" class="btn-sub">Bỏ chọn tất cả</button>
                     </div>
                   </div>
                   <div class="product-list-scroll">
-                    <div v-for="prod in filteredProducts" :key="prod.id" class="product-item">
-                      <label class="checkbox-container">
-                        <input type="checkbox" :value="prod.id" v-model="form.productIds" />
-                        <span class="checkmark"></span>
-                        <div class="product-info-mini">
-                          <span class="prod-name">{{ prod.tenSanPham }}</span>
-                          <span class="prod-meta text-muted">{{ prod.tenThuongHieu }} | {{ prod.tenDanhMuc }}</span>
+                    <div v-for="prod in filteredProducts" :key="prod.id" class="product-group-promo">
+                      <div class="product-group-header">
+                        <span class="prod-name-header font-bold">{{ prod.tenSanPham }}</span>
+                        <button type="button" @click="toggleSelectProductVariants(prod)" class="btn-sub-mini">
+                          {{ isAllVariantsSelectedForProduct(prod) ? 'Bỏ chọn tất cả' : 'Chọn tất cả biến thể' }}
+                        </button>
+                      </div>
+                      <div class="variants-grid-promo">
+                        <div v-for="variant in prod.bienTheList" :key="variant.id" class="variant-item-promo">
+                          <label class="checkbox-container text-xs">
+                            <input type="checkbox" :value="variant.id" v-model="form.variantIds" />
+                            <span class="checkmark"></span>
+                            <div class="variant-info-mini">
+                              <span class="var-sku font-semibold text-dark">{{ variant.maSku }}</span>
+                              <span class="var-desc text-muted">
+                                Size: {{ variant.giaTriKichCo }} | Màu: {{ variant.tenMauSac }} | Giá: {{ formatPrice(variant.giaBan) }} (Tồn: {{ variant.soLuongTon }})
+                              </span>
+                            </div>
+                          </label>
                         </div>
-                      </label>
+                      </div>
                     </div>
                     <div v-if="filteredProducts.length === 0" class="empty-products text-muted text-xs">
                       Không tìm thấy sản phẩm giày phù hợp.
@@ -313,7 +325,7 @@ const form = ref({
   ngayBatDau: '',
   ngayKetThuc: '',
   trangThaiActive: true,
-  productIds: []
+  variantIds: []
 });
 const productSearch = ref('');
 
@@ -401,16 +413,48 @@ const filteredPromotions = computed(() => {
 const filteredProducts = computed(() => {
   if (!productSearch.value) return productsList.value;
   const kw = productSearch.value.toLowerCase();
-  return productsList.value.filter(p => p.tenSanPham.toLowerCase().includes(kw));
+  return productsList.value.filter(p => 
+    p.tenSanPham.toLowerCase().includes(kw) ||
+    (p.bienTheList || []).some(v => v.maSku.toLowerCase().includes(kw))
+  );
 });
 
 // Selector buttons helpers
-function selectAllProducts() {
-  form.value.productIds = filteredProducts.value.map(p => p.id);
+function selectAllVariants() {
+  const ids = [];
+  filteredProducts.value.forEach(p => {
+    (p.bienTheList || []).forEach(v => ids.push(v.id));
+  });
+  form.value.variantIds = ids;
 }
 
-function clearAllProducts() {
-  form.value.productIds = [];
+function clearAllVariants() {
+  form.value.variantIds = [];
+}
+
+function toggleSelectProductVariants(prod) {
+  const varIds = (prod.bienTheList || []).map(v => v.id);
+  const allSelected = varIds.every(id => form.value.variantIds.includes(id));
+  if (allSelected) {
+    form.value.variantIds = form.value.variantIds.filter(id => !varIds.includes(id));
+  } else {
+    varIds.forEach(id => {
+      if (!form.value.variantIds.includes(id)) {
+        form.value.variantIds.push(id);
+      }
+    });
+  }
+}
+
+function isAllVariantsSelectedForProduct(prod) {
+  const varIds = (prod.bienTheList || []).map(v => v.id);
+  if (varIds.length === 0) return false;
+  return varIds.every(id => form.value.variantIds.includes(id));
+}
+
+function formatPrice(val) {
+  if (val === undefined || val === null) return '0đ';
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
 }
 
 // Handle debounced search input
@@ -440,7 +484,7 @@ async function togglePromotionStatus(promo) {
       ngayBatDau: promo.ngayBatDau,
       ngayKetThuc: promo.ngayKetThuc,
       trangThai: newStatus,
-      productIds: promo.productIds
+      variantIds: promo.variantIds || []
     });
     
     promo.trangThai = newStatus;
@@ -468,12 +512,13 @@ function openCreateModal() {
     ngayBatDau: formatForDateTimeInput(now),
     ngayKetThuc: formatForDateTimeInput(future),
     trangThaiActive: true,
-    productIds: []
+    variantIds: []
   };
   
   showModal.value = true;
 }
 
+// Open Edit Modal
 function openEditModal(promo) {
   isEdit.value = true;
   selectedPromoId.value = promo.id;
@@ -487,7 +532,7 @@ function openEditModal(promo) {
     ngayBatDau: formatForDateTimeInput(new Date(promo.ngayBatDau)),
     ngayKetThuc: formatForDateTimeInput(new Date(promo.ngayKetThuc)),
     trangThaiActive: promo.trangThai === 1,
-    productIds: [...(promo.productIds || [])]
+    variantIds: [...(promo.variantIds || [])]
   };
   
   showModal.value = true;
@@ -501,7 +546,7 @@ function closeModal() {
     ngayBatDau: '',
     ngayKetThuc: '',
     trangThaiActive: true,
-    productIds: []
+    variantIds: []
   };
   modalError.value = '';
 }
@@ -523,8 +568,8 @@ async function submitForm() {
     return;
   }
   
-  if (!form.value.productIds || form.value.productIds.length === 0) {
-    modalError.value = 'Vui lòng chọn ít nhất 1 sản phẩm giày áp dụng cho chiến dịch này';
+  if (!form.value.variantIds || form.value.variantIds.length === 0) {
+    modalError.value = 'Vui lòng chọn ít nhất 1 biến thể sản phẩm áp dụng cho chiến dịch này';
     return;
   }
   
@@ -537,7 +582,7 @@ async function submitForm() {
     ngayBatDau: formatToIsoString(form.value.ngayBatDau),
     ngayKetThuc: formatToIsoString(form.value.ngayKetThuc),
     trangThai: form.value.trangThaiActive ? 1 : 0,
-    productIds: form.value.productIds
+    variantIds: form.value.variantIds
   };
   
   try {
@@ -622,6 +667,71 @@ function formatToIsoString(dateTimeStr) {
 </script>
 
 <style scoped>
+.product-group-promo {
+  border-bottom: 1px dashed #e2e8f0;
+  padding: 0.75rem 0.5rem;
+}
+.product-group-promo:last-child {
+  border-bottom: none;
+}
+.product-group-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+.prod-name-header {
+  font-size: 0.88rem;
+  color: #1e293b;
+}
+.btn-sub-mini {
+  background: none;
+  border: none;
+  color: var(--accent-color);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.btn-sub-mini:hover {
+  text-decoration: underline;
+}
+.variants-grid-promo {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+  padding-left: 0.75rem;
+}
+@media (max-width: 640px) {
+  .variants-grid-promo {
+    grid-template-columns: 1fr;
+  }
+}
+.variant-item-promo {
+  background-color: #f8fafc;
+  border: 1px solid #f1f5f9;
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+  transition: background-color 0.2s;
+  display: flex;
+  align-items: center;
+}
+.variant-item-promo:hover {
+  background-color: #f1f5f9;
+}
+.variant-info-mini {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  padding-left: 0.25rem;
+}
+.var-sku {
+  font-size: 0.78rem;
+}
+.var-desc {
+  font-size: 0.7rem;
+}
+
 .admin-promotions-page {
   display: flex;
   flex-direction: column;

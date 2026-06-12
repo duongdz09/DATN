@@ -43,7 +43,8 @@ public class OrderService {
 
     public OrderResponse createOrder(OrderRequest request) {
         // Generate unique order code
-        String orderCode = "HD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String prefix = (request.getStaffUserId() != null) ? "HD-POS-" : "HD-WEB-";
+        String orderCode = prefix + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 
         NguoiDung customer = null;
         if (request.getCustomerUserId() != null) {
@@ -75,6 +76,7 @@ public class OrderService {
                 .tienGiamGia(BigDecimal.ZERO)
                 .build();
 
+        boolean isPos = request.getStaffUserId() != null;
         BigDecimal totalAmount = BigDecimal.ZERO;
         List<HoaDonChiTiet> detailEntities = new ArrayList<>();
 
@@ -82,15 +84,17 @@ public class OrderService {
             SanPhamChiTiet variant = sanPhamChiTietRepository.findById(detailReq.getProductVariantId())
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy sản phẩm chi tiết ID: " + detailReq.getProductVariantId()));
 
-            // Inventory Check
-            if (variant.getSoLuongTon() < detailReq.getQuantity()) {
-                throw new RuntimeException("Sản phẩm '" + variant.getSanPham().getTenSanPham() +
-                        "' (SKU: " + variant.getMaSku() + ") chỉ còn " + variant.getSoLuongTon() + " sản phẩm trong kho.");
-            }
+            if (!isPos) {
+                // Inventory Check (only for WEB orders, POS reserves stock in real-time)
+                if (variant.getSoLuongTon() < detailReq.getQuantity()) {
+                    throw new RuntimeException("Sản phẩm '" + variant.getSanPham().getTenSanPham() +
+                            "' (SKU: " + variant.getMaSku() + ") chỉ còn " + variant.getSoLuongTon() + " sản phẩm trong kho.");
+                }
 
-            // Deduct Stock
-            variant.setSoLuongTon(variant.getSoLuongTon() - detailReq.getQuantity());
-            sanPhamChiTietRepository.save(variant);
+                // Deduct Stock (only for WEB orders)
+                variant.setSoLuongTon(variant.getSoLuongTon() - detailReq.getQuantity());
+                sanPhamChiTietRepository.save(variant);
+            }
 
             BigDecimal subTotal = variant.getGiaBan().multiply(BigDecimal.valueOf(detailReq.getQuantity()));
             totalAmount = totalAmount.add(subTotal);
