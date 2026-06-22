@@ -789,8 +789,10 @@ import { ref, onMounted, computed, watch } from 'vue';
 import AdminLayout from '../components/AdminLayout.vue';
 import api from '../utils/api';
 import { usePosStore } from '../stores/pos';
+import { useAuthStore } from '../stores/auth';
 
 const posStore = usePosStore();
+const authStore = useAuthStore();
 
 // State variables
 const productsList = ref([]);
@@ -1441,7 +1443,7 @@ async function submitCheckout() {
     paymentMethod: billingForm.value.paymentMethod,
     note: billingForm.value.note,
     customerUserId: isMember ? selectedCustomerId.value : null,
-    staffUserId: 1, // Simulated staff ID
+    staffUserId: authStore.user?.id || 1, // Logged-in staff ID or fallback
     status: 3, // Immediately Completed
     voucherCode: billingForm.value.appliedVoucher ? billingForm.value.appliedVoucher.maVoucher : '',
     orderDetails: cart.value.map(item => ({

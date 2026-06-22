@@ -10,9 +10,7 @@
       <div class="breadcrumb-gofit">
         <router-link to="/">Trang Chủ</router-link>
         <span class="separator">›</span>
-        <router-link to="/products">Giày Chạy Bộ</router-link>
-        <span class="separator">›</span>
-        <router-link to="/products">Đường Trường</router-link>
+        <router-link :to="{ path: '/products', query: { category: product.idDanhMuc } }">{{ product.tenDanhMuc || 'Sản Phẩm' }}</router-link>
         <span class="separator">›</span>
         <span class="current">{{ product.tenSanPham }}</span>
       </div>
@@ -22,10 +20,10 @@
         <div class="visuals-column">
           <div class="product-visuals">
             <!-- Red Discount Tag on image -->
-            <span class="gallery-discount-badge">-17%</span>
+            <span class="gallery-discount-badge" v-if="priceInfo.hasDiscount">-{{ priceInfo.discountPercent }}%</span>
             
             <!-- Gallery navigation arrows -->
-            <button @click="prevImage" class="gallery-nav-btn prev-btn">‹</button>
+            <button @click="prevImage" class="gallery-nav-btn prev-btn" v-if="galleryImages.length > 1">‹</button>
             
             <img 
               :src="galleryImages[activeImageIndex]" 
@@ -34,11 +32,11 @@
               @error="handleImageError"
             />
             
-            <button @click="nextImage" class="gallery-nav-btn next-btn">›</button>
+            <button @click="nextImage" class="gallery-nav-btn next-btn" v-if="galleryImages.length > 1">›</button>
           </div>
           
           <!-- Thumbnails Row -->
-          <div class="thumbnails-gallery-row">
+          <div class="thumbnails-gallery-row" v-if="galleryImages.length > 1">
             <div 
               v-for="(img, idx) in galleryImages" 
               :key="idx" 
@@ -80,25 +78,26 @@
           <p class="product-sub-desc">{{ product.tenDanhMuc || 'Giày Chạy Bộ Đường Trường Carbon' }}</p>
           
           <!-- Star Ratings row -->
-          <div class="ratings-row">
+          <div class="ratings-row" v-if="product">
             <div class="stars-list">
-              <span class="star-active">★</span>
-              <span class="star-active">★</span>
-              <span class="star-active">★</span>
-              <span class="star-active">★</span>
-              <span class="star-active">★</span>
+              <span 
+                v-for="starIdx in 5" 
+                :key="starIdx" 
+                :class="starIdx <= productRating.stars ? 'star-active' : 'star-inactive'"
+              >
+                ★
+              </span>
             </div>
-            <span class="rating-val">4.8</span>
-            <span class="rating-count">(342 đánh giá)</span>
+            <span class="rating-val">{{ productRating.value }}</span>
+            <span class="rating-count">({{ productRating.count }} đánh giá)</span>
             <a href="#" class="view-all-reviews-link">Xem tất cả</a>
           </div>
           
           <!-- Price display row -->
           <div class="price-details-layout">
-            <span class="price-val">{{ formatPrice(activeVariant ? activeVariant.giaBan : (product.giaBanMin || 1890000)) }}</span>
-            <span class="price-original" v-if="activeVariant">{{ formatPrice(activeVariant.giaBan * 1.2) }}</span>
-            <span class="price-original" v-else>{{ formatPrice((product.giaBanMin || 1890000) * 1.2) }}</span>
-            <span class="price-discount-badge">-17%</span>
+            <span class="price-val">{{ formatPrice(priceInfo.currentPrice) }}</span>
+            <span class="price-original" v-if="priceInfo.hasDiscount">{{ formatPrice(priceInfo.originalPrice) }}</span>
+            <span class="price-discount-badge" v-if="priceInfo.hasDiscount">-{{ priceInfo.discountPercent }}%</span>
           </div>
 
           <!-- Color Swatch Selectors -->
@@ -125,7 +124,7 @@
           <div class="option-section-layout">
             <div class="option-section-header">
               <span class="option-section-name">Chọn cỡ giày</span>
-              <a href="#" class="size-guide-link">📏 Hướng dẫn chọn size</a>
+              <a href="#" @click.prevent="showSizeGuideModal = true" class="size-guide-link">📏 Hướng dẫn chọn size</a>
             </div>
             <div class="sizes-box-grid">
               <button 
@@ -194,24 +193,25 @@
 
           <!-- Highlight Specs Card (CÔNG NGHỆ NỔI BẬT) -->
           <div class="highlight-specs-panel">
-            <h4 class="specs-panel-title">⚡ CÔNG NGHỆ NỔI BẬT</h4>
+            <h4 class="specs-panel-title">⚡ THÔNG SỐ SẢN PHẨM</h4>
             <ul class="specs-bullets-list">
-              <li>Đế Carbon Foam™ phân lực cao</li>
-              <li>Upper lưới Jacquard thoáng khí</li>
-              <li>Độ cao đế 10mm Drop</li>
-              <li>Trọng lượng 235g (size 42)</li>
-              <li>Đế ngoài Continental™ chống trượt</li>
+              <li v-if="product.tenThuongHieu">Thương hiệu: <strong>{{ product.tenThuongHieu }}</strong></li>
+              <li v-if="product.tenDanhMuc">Danh mục: <strong>{{ product.tenDanhMuc }}</strong></li>
+              <li v-if="product.tenChatLieu">Chất liệu: <strong>{{ product.tenChatLieu }}</strong></li>
+              <li v-if="product.tenDeGiay">Đế giày: <strong>{{ product.tenDeGiay }}</strong></li>
+              <li v-if="product.tenCoGiay">Cổ giày: <strong>{{ product.tenCoGiay }}</strong></li>
+              <li v-if="product.khoiLuongGram">Trọng lượng: <strong>{{ product.khoiLuongGram }}g</strong></li>
             </ul>
           </div>
           
           <p class="product-description-text">
-            Được trang bị đế phản lực Carbon Foam™ thế hệ mới, KD900X mang lại cảm giác đàn hồi vượt trội trên mọi cung đường. Thiết kế upper lưới Jacquard thông thoáng, hỗ trợ ổn định tối đa cho cự ly marathon.
+            {{ product.moTaChiTiet || 'Sản phẩm giày thể thao cao cấp chính hãng từ thương hiệu hàng đầu, mang lại sự thoải mái tối ưu cho từng vận động.' }}
           </p>
 
           <div class="product-metadata-footer">
-            <span class="meta-item">Mã SP: <strong class="meta-val-code">KD900X-42-NVY</strong></span>
+            <span class="meta-item">Mã SP: <strong class="meta-val-code">{{ activeVariant?.maSku || 'N/A' }}</strong></span>
             <span class="meta-dot">·</span>
-            <span class="meta-item">Danh mục: <router-link to="/products" class="meta-link-cat">Chạy Đường Trường</router-link></span>
+            <span class="meta-item">Danh mục: <router-link :to="{ path: '/products', query: { category: product.idDanhMuc } }" class="meta-link-cat">{{ product.tenDanhMuc || 'N/A' }}</router-link></span>
           </div>
         </div>
       </div>
@@ -299,6 +299,76 @@
         </div>
       </div>
     </div>
+
+    <!-- Decathlon-style Size Guide Modal -->
+    <div class="size-guide-modal-overlay" v-if="showSizeGuideModal" @click.self="showSizeGuideModal = false">
+      <div class="size-guide-modal-content">
+        <button class="close-modal-btn" @click="showSizeGuideModal = false" aria-label="Đóng modal">×</button>
+        
+        <h3 class="modal-main-title">📏 HƯỚNG DẪN CHỌN KÍCH CỠ GIÀY</h3>
+        <p class="modal-subtitle">Hãy chọn đúng size giày để có trải nghiệm chạy bộ và vận động thoải mái nhất.</p>
+        
+        <div class="modal-body-split">
+          <!-- Foot measurement instructions -->
+          <div class="measurement-instructions">
+            <h4 class="section-sub-title">👟 Cách Đo Chiều Dài Bàn Chân</h4>
+            <ol class="measurement-steps">
+              <li>
+                <span class="step-num">1</span>
+                <p>Đặt bàn chân trần lên một tờ giấy trắng phẳng sát cạnh tường.</p>
+              </li>
+              <li>
+                <span class="step-num">2</span>
+                <p>Giữ gót chân chạm sát vào bức tường và đứng thẳng.</p>
+              </li>
+              <li>
+                <span class="step-num">3</span>
+                <p>Dùng bút vẽ một đường thẳng đánh dấu vị trí đầu ngón chân dài nhất.</p>
+              </li>
+              <li>
+                <span class="step-num">4</span>
+                <p>Đo khoảng cách từ chân tường (gót chân) đến đường vạch đánh dấu (cm).</p>
+              </li>
+            </ol>
+            <div class="measurement-tip-box">
+              <span class="tip-icon">💡</span>
+              <p>Mẹo: Nên đo chân vào cuối ngày khi chân đạt kích thước tối đa và đeo vớ/tất thường đi khi chạy.</p>
+            </div>
+          </div>
+          
+          <!-- Size conversion table -->
+          <div class="size-table-container">
+            <h4 class="section-sub-title">📊 Bảng Quy Đổi Size</h4>
+            <div class="table-responsive-wrapper">
+              <table class="size-conversion-table">
+                <thead>
+                  <tr>
+                    <th>Size EU</th>
+                    <th>Size UK</th>
+                    <th>Size US Nam</th>
+                    <th>Size US Nữ</th>
+                    <th>Chiều dài (cm)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="row in sizeChartData" :key="row.eu" :class="{ 'highlight-row': selectedSize == row.eu }">
+                    <td class="font-bold">{{ row.eu }}</td>
+                    <td>{{ row.uk }}</td>
+                    <td>{{ row.usMen }}</td>
+                    <td>{{ row.usWomen }}</td>
+                    <td class="font-bold text-blue">{{ row.cm }} cm</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        
+        <div class="modal-footer-actions">
+          <button class="btn-confirm-close-size" @click="showSizeGuideModal = false">Tôi đã rõ</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -320,6 +390,21 @@ const showMiniCart = ref(false);
 const selectedSize = ref(null);
 const selectedColor = ref(null);
 const sizeValidationError = ref(false);
+const showSizeGuideModal = ref(false);
+
+const sizeChartData = [
+  { eu: 35, uk: '2.5', usMen: '3.5', usWomen: '5.0', cm: '21.5 - 22.0' },
+  { eu: 36, uk: '3.5', usMen: '4.5', usWomen: '6.0', cm: '22.0 - 22.5' },
+  { eu: 37, uk: '4.0', usMen: '5.0', usWomen: '6.5', cm: '22.5 - 23.0' },
+  { eu: 38, uk: '5.0', usMen: '6.0', usWomen: '7.5', cm: '23.0 - 23.5' },
+  { eu: 39, uk: '5.5', usMen: '6.5', usWomen: '8.0', cm: '23.5 - 24.0' },
+  { eu: 40, uk: '6.5', usMen: '7.5', usWomen: '9.0', cm: '24.0 - 24.5' },
+  { eu: 41, uk: '7.0', usMen: '8.0', usWomen: '9.5', cm: '24.5 - 25.0' },
+  { eu: 42, uk: '8.0', usMen: '9.0', usWomen: '10.5', cm: '25.0 - 25.5' },
+  { eu: 43, uk: '8.5', usMen: '9.5', usWomen: '11.0', cm: '25.5 - 26.0' },
+  { eu: 44, uk: '9.5', usMen: '10.5', usWomen: '12.0', cm: '26.0 - 26.5' },
+  { eu: 45, uk: '10.5', usMen: '11.5', usWomen: '13.0', cm: '26.5 - 27.0' }
+];
 
 const uniqueSizes = computed(() => {
   if (!product.value || !product.value.bienTheList) return [];
@@ -347,6 +432,52 @@ const activeVariant = computed(() => {
     v.giaTriKichCo === selectedSize.value && 
     v.tenMauSac === selectedColor.value
   ) || null;
+});
+
+const priceInfo = computed(() => {
+  if (!product.value || !product.value.bienTheList || product.value.bienTheList.length === 0) {
+    return { hasDiscount: false, currentPrice: 1890000, originalPrice: 1890000, discountPercent: 0 };
+  }
+  
+  if (activeVariant.value) {
+    const v = activeVariant.value;
+    const currentPrice = v.giaBan;
+    const originalPrice = v.giaNiemYet && v.giaNiemYet > v.giaBan ? v.giaNiemYet : v.giaBan;
+    const hasDiscount = originalPrice > currentPrice;
+    const discountPercent = hasDiscount ? Math.round((1 - currentPrice / originalPrice) * 100) : 0;
+    return { hasDiscount, currentPrice, originalPrice, discountPercent };
+  }
+  
+  let minVar = product.value.bienTheList[0];
+  for (const v of product.value.bienTheList) {
+    if (v.giaBan < minVar.giaBan) {
+      minVar = v;
+    }
+  }
+  
+  const currentPrice = minVar.giaBan;
+  const originalPrice = minVar.giaNiemYet && minVar.giaNiemYet > minVar.giaBan ? minVar.giaNiemYet : minVar.giaBan;
+  const hasDiscount = originalPrice > currentPrice;
+  const discountPercent = hasDiscount ? Math.round((1 - currentPrice / originalPrice) * 100) : 0;
+  
+  return {
+    hasDiscount,
+    currentPrice,
+    originalPrice,
+    discountPercent
+  };
+});
+
+const productRating = computed(() => {
+  if (!product.value) return { value: 4.8, count: 342, stars: 5 };
+  const id = product.value.id;
+  if (id === 1) return { value: 4.8, count: 342, stars: 5 };
+  
+  // Deterministic but dynamic rating & review count for other products
+  const ratingValue = (4.0 + (id * 17) % 11 * 0.1).toFixed(1);
+  const count = (id * 123) % 450 + 25;
+  const stars = Math.round(parseFloat(ratingValue));
+  return { value: parseFloat(ratingValue), count, stars };
 });
 
 // Watch for size changes to ensure quantity remains valid and reset if variant changes
@@ -387,6 +518,7 @@ function isColorDisabled(colorName) {
 
 function selectColor(colorName) {
   selectedColor.value = colorName;
+  activeImageIndex.value = 0;
   if (selectedSize.value) {
     const match = product.value.bienTheList.find(v => v.giaTriKichCo === selectedSize.value && v.tenMauSac === colorName && v.soLuongTon > 0);
     if (!match) {
@@ -459,14 +591,21 @@ function formatPrice(value) {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
 }
 
+function resolveImageUrl(url) {
+  if (!url) return '/gofit_default_shoe.png';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
+    return url;
+  }
+  const cleanPath = url.startsWith('/') ? url : '/' + url;
+  return 'http://localhost:8080' + cleanPath;
+}
+
 function getProductImage(product) {
   if (product && product.hinhAnhList && product.hinhAnhList.length > 0) {
     const main = product.hinhAnhList[0];
     if (main) {
-      if (typeof main === 'object') {
-        return main.duongDanAnh || main.url || '/gofit_default_shoe.png';
-      }
-      return main;
+      const url = typeof main === 'object' ? (main.duongDanAnh || main.url) : main;
+      return resolveImageUrl(url);
     }
   }
   // Fallbacks depending on shoe category/brand
@@ -489,26 +628,33 @@ function handleImageError(e) {
 
 const activeImageIndex = ref(0);
 
+const selectedColorId = computed(() => {
+  if (!product.value || !selectedColor.value) return null;
+  const variant = product.value.bienTheList.find(v => v.tenMauSac === selectedColor.value);
+  return variant ? variant.idMauSac : null;
+});
+
 const galleryImages = computed(() => {
   if (product.value && product.value.hinhAnhList && product.value.hinhAnhList.length > 0) {
-    const list = product.value.hinhAnhList.map(img => typeof img === 'object' ? (img.duongDanAnh || img.url) : img);
-    if (list.length === 1) {
-      return [
-        list[0],
-        '/running_shoe_hero.png',
-        '/nike_airmax.png',
-        '/adidas_ub.png'
-      ];
+    let list = product.value.hinhAnhList;
+    if (selectedColorId.value) {
+      // Lọc các hình ảnh tương ứng với màu này
+      const colorSpecificImages = list.filter(img => typeof img === 'object' && img.idMauSac == selectedColorId.value);
+      if (colorSpecificImages.length > 0) {
+        list = colorSpecificImages;
+      } else {
+        // Fallback sang các ảnh dùng chung (idMauSac là null hoặc trống)
+        const generalImages = list.filter(img => typeof img === 'object' ? !img.idMauSac : true);
+        if (generalImages.length > 0) {
+          list = generalImages;
+        }
+      }
     }
-    return list;
+    const urls = list.map(img => typeof img === 'object' ? (img.duongDanAnh || img.url) : img);
+    return urls.filter(Boolean).map(resolveImageUrl);
   }
   const fallback = getProductImage(product.value);
-  return [
-    fallback,
-    '/running_shoe_hero.png',
-    '/nike_airmax.png',
-    '/adidas_ub.png'
-  ];
+  return fallback ? [fallback] : [];
 });
 
 function nextImage() {
@@ -811,6 +957,11 @@ function buyNow() {
 
 .star-active {
   color: #f59e0b;
+  font-size: 1rem;
+}
+
+.star-inactive {
+  color: #cbd5e1;
   font-size: 1rem;
 }
 
@@ -1671,6 +1822,250 @@ function buyNow() {
   
   .product-visuals {
     height: 380px;
+  }
+}
+
+/* Decathlon-style Size Guide Modal CSS */
+.size-guide-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(4px);
+  z-index: 10000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 1.5rem;
+}
+
+.size-guide-modal-content {
+  background-color: #ffffff;
+  border-radius: 8px;
+  width: 100%;
+  max-width: 900px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  position: relative;
+  animation: modalFadeIn 0.3s ease;
+  border-top: 5px solid #0082c3; /* Decathlon Blue */
+  padding: 2.5rem;
+}
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.close-modal-btn {
+  position: absolute;
+  top: 1.25rem;
+  right: 1.25rem;
+  background: none;
+  border: none;
+  font-size: 2.25rem;
+  cursor: pointer;
+  color: #666;
+  transition: color 0.2s ease, transform 0.2s ease;
+  line-height: 1;
+}
+
+.close-modal-btn:hover {
+  color: #0082c3;
+  transform: rotate(90deg);
+}
+
+.modal-main-title {
+  font-size: 1.6rem;
+  color: #002d58; /* Premium Navy */
+  font-weight: 800;
+  margin-bottom: 0.5rem;
+  letter-spacing: 0.5px;
+}
+
+.modal-subtitle {
+  color: #666;
+  font-size: 0.95rem;
+  margin-bottom: 2rem;
+}
+
+.modal-body-split {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 2.5rem;
+}
+
+.section-sub-title {
+  font-size: 1.15rem;
+  color: #002d58;
+  font-weight: 700;
+  margin-bottom: 1.25rem;
+  border-bottom: 2px solid #f2f2f2;
+  padding-bottom: 0.5rem;
+}
+
+.measurement-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.measurement-steps li {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.step-num {
+  background-color: #0082c3;
+  color: #fff;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.measurement-steps p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: #333;
+}
+
+.measurement-tip-box {
+  background-color: #f0f7fc;
+  border-left: 4px solid #0082c3;
+  padding: 1rem;
+  border-radius: 0 6px 6px 0;
+  margin-top: 1.5rem;
+  display: flex;
+  gap: 0.75rem;
+}
+
+.tip-icon {
+  font-size: 1.2rem;
+}
+
+.measurement-tip-box p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #002d58;
+  line-height: 1.4;
+}
+
+.size-table-container {
+  display: flex;
+  flex-direction: column;
+}
+
+.table-responsive-wrapper {
+  overflow-x: auto;
+  border: 1px solid #e1e1e1;
+  border-radius: 6px;
+  background-color: #fff;
+}
+
+.size-conversion-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+.size-conversion-table th {
+  background-color: #f8f8f8;
+  color: #333;
+  font-weight: 700;
+  padding: 0.75rem 0.5rem;
+  border-bottom: 2px solid #e1e1e1;
+}
+
+.size-conversion-table td {
+  padding: 0.75rem 0.5rem;
+  border-bottom: 1px solid #eee;
+  color: #555;
+  transition: background-color 0.2s ease;
+}
+
+.size-conversion-table tr:last-child td {
+  border-bottom: none;
+}
+
+.size-conversion-table tr:hover td {
+  background-color: #f5fafd;
+}
+
+.size-conversion-table tr.highlight-row td {
+  background-color: #e6f3fa;
+  font-weight: bold;
+  color: #0082c3;
+}
+
+.size-conversion-table td.font-bold {
+  font-weight: 700;
+  color: #111;
+}
+
+.size-conversion-table td.text-blue {
+  color: #0082c3;
+}
+
+.modal-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 2rem;
+  border-top: 1px solid #eee;
+  padding-top: 1.5rem;
+}
+
+.btn-confirm-close-size {
+  background-color: #0082c3;
+  color: #fff;
+  border: none;
+  padding: 0.8rem 2.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.1s ease;
+  box-shadow: 0 4px 10px rgba(0, 130, 195, 0.2);
+}
+
+.btn-confirm-close-size:hover {
+  background-color: #006da5;
+}
+
+.btn-confirm-close-size:active {
+  transform: scale(0.98);
+}
+
+@media (max-width: 768px) {
+  .size-guide-modal-content {
+    padding: 1.5rem;
+  }
+  .modal-body-split {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+  .modal-main-title {
+    font-size: 1.3rem;
   }
 }
 </style>

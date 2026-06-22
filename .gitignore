@@ -22,3 +22,9 @@ Thumbs.db
 *.tmp
 *.zip
 *.tar.gz
+
+# IDE settings
+.vscode/
+
+# Uploads
+backend/uploads/

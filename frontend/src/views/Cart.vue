@@ -145,9 +145,18 @@ function formatPrice(value) {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
 }
 
+function resolveImageUrl(url) {
+  if (!url) return '/gofit_default_shoe.png';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
+    return url;
+  }
+  const cleanPath = url.startsWith('/') ? url : '/' + url;
+  return 'http://localhost:8080' + cleanPath;
+}
+
 function getItemImage(item) {
   if (item && item.anhChinh) {
-    return item.anhChinh;
+    return resolveImageUrl(item.anhChinh);
   }
   const name = item ? item.tenSanPham : '';
   if (!name) return '/gofit_default_shoe.png';

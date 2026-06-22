@@ -128,19 +128,43 @@ public class DataInitializer implements CommandLineRunner {
         }
 
         // 1. Seed ThuongHieu (Brands)
-        if (thuongHieuRepository.count() == 0) {
+        if (thuongHieuRepository.findByTenThuongHieu("Nike").isEmpty()) {
             thuongHieuRepository.save(ThuongHieu.builder().tenThuongHieu("Nike").xuatXu("USA").moTa("Nike Inc. - Just do it.").build());
+        }
+        if (thuongHieuRepository.findByTenThuongHieu("Adidas").isEmpty()) {
             thuongHieuRepository.save(ThuongHieu.builder().tenThuongHieu("Adidas").xuatXu("Germany").moTa("Adidas AG - Impossible is nothing.").build());
+        }
+        if (thuongHieuRepository.findByTenThuongHieu("Puma").isEmpty()) {
             thuongHieuRepository.save(ThuongHieu.builder().tenThuongHieu("Puma").xuatXu("Germany").moTa("Puma SE.").build());
+        }
+        if (thuongHieuRepository.findByTenThuongHieu("Biti's Hunter").isEmpty()) {
             thuongHieuRepository.save(ThuongHieu.builder().tenThuongHieu("Biti's Hunter").xuatXu("Vietnam").moTa("Biti's - Nâng niu bàn chân Việt.").build());
+        }
+        if (thuongHieuRepository.findByTenThuongHieu("Salomon").isEmpty()) {
+            thuongHieuRepository.save(ThuongHieu.builder().tenThuongHieu("Salomon").xuatXu("France").moTa("Salomon Group - Time to play.").build());
+        }
+        if (thuongHieuRepository.findByTenThuongHieu("Reebok").isEmpty()) {
+            thuongHieuRepository.save(ThuongHieu.builder().tenThuongHieu("Reebok").xuatXu("USA").moTa("Reebok International Limited.").build());
         }
 
         // 2. Seed DanhMuc (Categories)
-        if (danhMucRepository.count() == 0) {
+        if (danhMucRepository.findByTenDanhMuc("Giày Chạy Bộ").isEmpty()) {
             danhMucRepository.save(DanhMuc.builder().tenDanhMuc("Giày Chạy Bộ").duongDanTinh("giay-chay-bo").build());
+        }
+        if (danhMucRepository.findByTenDanhMuc("Giày Bóng Rổ").isEmpty()) {
             danhMucRepository.save(DanhMuc.builder().tenDanhMuc("Giày Bóng Rổ").duongDanTinh("giay-bong-ro").build());
+        }
+        if (danhMucRepository.findByTenDanhMuc("Giày Sneaker").isEmpty()) {
             danhMucRepository.save(DanhMuc.builder().tenDanhMuc("Giày Sneaker").duongDanTinh("giay-sneaker").build());
+        }
+        if (danhMucRepository.findByTenDanhMuc("Giày Lười").isEmpty()) {
             danhMucRepository.save(DanhMuc.builder().tenDanhMuc("Giày Lười").duongDanTinh("giay-luoi").build());
+        }
+        if (danhMucRepository.findByTenDanhMuc("Giày Trail").isEmpty()) {
+            danhMucRepository.save(DanhMuc.builder().tenDanhMuc("Giày Trail").duongDanTinh("giay-trail").build());
+        }
+        if (danhMucRepository.findByTenDanhMuc("Giày Tập Luyện").isEmpty()) {
+            danhMucRepository.save(DanhMuc.builder().tenDanhMuc("Giày Tập Luyện").duongDanTinh("giay-tap-luyen").build());
         }
 
         // 3. Seed DeGiay (Soles)
@@ -183,7 +207,7 @@ public class DataInitializer implements CommandLineRunner {
         }
 
         // 8. Seed SanPham & SanPhamChiTiet
-        if (sanPhamRepository.count() == 0 && thuongHieuRepository.count() > 0) {
+        if (thuongHieuRepository.count() > 0) {
             List<ThuongHieu> brands = thuongHieuRepository.findAll();
             List<DanhMuc> cats = danhMucRepository.findAll();
             List<DeGiay> soles = deGiayRepository.findAll();
@@ -193,126 +217,763 @@ public class DataInitializer implements CommandLineRunner {
             List<MauSac> colors = mauSacRepository.findAll();
 
             // Product 1: Nike Air Max 90
-            SanPham sp1 = SanPham.builder()
-                    .tenSanPham("Giày Thể Thao Nike Air Max 90")
-                    .duongDanTinh("giay-the-thao-nike-air-max-90")
-                    .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Nike")).findFirst().get())
-                    .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Sneaker")).findFirst().get())
-                    .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
-                    .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
-                    .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
-                    .moTaChiTiet("Giày thể thao chạy bộ Nike Air Max 90 cao cấp, đệm khí êm ái, thích hợp hoạt động thể thao ngoài trời và đi làm hàng ngày.")
-                    .khoiLuongGram(380)
-                    .tieuDeSeo("Giày Nike Air Max 90 Chính Hãng, Giá Tốt")
-                    .moTaSeo("Mua Giày Nike Air Max 90 Chính Hãng đệm khí siêu êm ái, hỗ trợ vận chuyển nhanh toàn quốc.")
-                    .trangThai((byte) 1)
-                    .build();
-            sp1 = sanPhamRepository.save(sp1);
-            hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp1).duongDanAnh("https://images.unsplash.com/photo-1542291026-7eec264c27ff").laAnhChinh(true).thuTuHienThi(1).build());
+            if (sanPhamRepository.findByDuongDanTinh("giay-the-thao-nike-air-max-90").isEmpty()) {
+                SanPham sp1 = SanPham.builder()
+                        .tenSanPham("Giày Thể Thao Nike Air Max 90")
+                        .duongDanTinh("giay-the-thao-nike-air-max-90")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Nike")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Sneaker")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Giày thể thao chạy bộ Nike Air Max 90 cao cấp, đệm khí êm ái, thích hợp hoạt động thể thao ngoài trời và đi làm hàng ngày.")
+                        .khoiLuongGram(380)
+                        .tieuDeSeo("Giày Nike Air Max 90 Chính Hãng, Giá Tốt")
+                        .moTaSeo("Mua Giày Nike Air Max 90 Chính Hãng đệm khí siêu êm ái, hỗ trợ vận chuyển nhanh toàn quốc.")
+                        .trangThai((byte) 1)
+                        .gioiTinh(GioiTinh.NAM)
+                        .build();
+                sp1 = sanPhamRepository.save(sp1);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp1).duongDanAnh("https://images.unsplash.com/photo-1542291026-7eec264c27ff").laAnhChinh(true).thuTuHienThi(1).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đỏ")).findFirst().get()).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp1).duongDanAnh("https://images.unsplash.com/photo-1460353581641-37baddab0fa2").laAnhChinh(false).thuTuHienThi(2).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp1).duongDanAnh("https://images.unsplash.com/photo-1491553895911-0055eca6402d").laAnhChinh(false).thuTuHienThi(3).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp1).duongDanAnh("https://images.unsplash.com/photo-1600185365926-3f2765389e09").laAnhChinh(false).thuTuHienThi(4).build());
 
-            // Add variants sp1
-            sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp1).maSku("NKE-AM90-RED-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đỏ")).findFirst().get()).giaNiemYet(new BigDecimal("2800000")).giaBan(new BigDecimal("2500000")).giaNhap(new BigDecimal("1500000")).soLuongTon(15).mucTonKhoToiThieu(5).build());
-            sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp1).maSku("NKE-AM90-BLK-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("2800000")).giaBan(new BigDecimal("2400000")).giaNhap(new BigDecimal("1400000")).soLuongTon(22).mucTonKhoToiThieu(5).build());
-            sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp1).maSku("NKE-AM90-WHT-39").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 39).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("2800000")).giaBan(new BigDecimal("2500000")).giaNhap(new BigDecimal("1500000")).soLuongTon(3).mucTonKhoToiThieu(5).build());
+                // Add variants sp1
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp1).maSku("NKE-AM90-RED-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đỏ")).findFirst().get()).giaNiemYet(new BigDecimal("2800000")).giaBan(new BigDecimal("2500000")).giaNhap(new BigDecimal("1500000")).soLuongTon(15).mucTonKhoToiThieu(5).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp1).maSku("NKE-AM90-BLK-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("2800000")).giaBan(new BigDecimal("2400000")).giaNhap(new BigDecimal("1400000")).soLuongTon(22).mucTonKhoToiThieu(5).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp1).maSku("NKE-AM90-WHT-39").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 39).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("2800000")).giaBan(new BigDecimal("2500000")).giaNhap(new BigDecimal("1500000")).soLuongTon(3).mucTonKhoToiThieu(5).build());
+            }
 
             // Product 2: Adidas Ultraboost 22
-            SanPham sp2 = SanPham.builder()
-                    .tenSanPham("Giày Chạy Bộ Adidas Ultraboost 22")
-                    .duongDanTinh("giay-chay-bo-adidas-ultraboost-22")
-                    .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Adidas")).findFirst().get())
-                    .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Chạy Bộ")).findFirst().get())
-                    .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Phylon")).findFirst().get())
-                    .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
-                    .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
-                    .moTaChiTiet("Giày chạy bộ chuyên nghiệp Adidas Ultraboost 22 nâng tầm trải nghiệm chạy bộ hàng ngày của bạn.")
-                    .khoiLuongGram(310)
-                    .tieuDeSeo("Giày Adidas Ultraboost 22 chính hãng")
-                    .moTaSeo("Giày Adidas Ultraboost 22 đế Boost phản hồi lực cực tốt.")
-                    .trangThai((byte) 1)
-                    .build();
-            sp2 = sanPhamRepository.save(sp2);
-            hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp2).duongDanAnh("https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a").laAnhChinh(true).thuTuHienThi(1).build());
+            if (sanPhamRepository.findByDuongDanTinh("giay-chay-bo-adidas-ultraboost-22").isEmpty()) {
+                SanPham sp2 = SanPham.builder()
+                        .tenSanPham("Giày Chạy Bộ Adidas Ultraboost 22")
+                        .duongDanTinh("giay-chay-bo-adidas-ultraboost-22")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Adidas")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Chạy Bộ")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Phylon")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Giày chạy bộ chuyên nghiệp Adidas Ultraboost 22 nâng tầm trải nghiệm chạy bộ hàng ngày của bạn.")
+                        .khoiLuongGram(310)
+                        .tieuDeSeo("Giày Adidas Ultraboost 22 chính hãng")
+                        .moTaSeo("Giày Adidas Ultraboost 22 đế Boost phản hồi lực cực tốt.")
+                        .trangThai((byte) 1)
+                        .gioiTinh(GioiTinh.NU)
+                        .build();
+                sp2 = sanPhamRepository.save(sp2);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp2).duongDanAnh("https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp2).duongDanAnh("https://images.unsplash.com/photo-1556048219-bb6978250e8d").laAnhChinh(false).thuTuHienThi(2).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp2).duongDanAnh("https://images.unsplash.com/photo-1551107696-a4b0c5a0d9a2").laAnhChinh(false).thuTuHienThi(3).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp2).duongDanAnh("https://images.unsplash.com/photo-1603808033192-082d6919d3e1").laAnhChinh(false).thuTuHienThi(4).build());
 
-            // Add variants sp2
-            sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp2).maSku("ADI-UB22-WHT-39").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 39).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("4500000")).giaBan(new BigDecimal("3900000")).giaNhap(new BigDecimal("2300000")).soLuongTon(8).mucTonKhoToiThieu(3).build());
-            sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp2).maSku("ADI-UB22-BLK-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("4500000")).giaBan(new BigDecimal("3900000")).giaNhap(new BigDecimal("2300000")).soLuongTon(12).mucTonKhoToiThieu(3).build());
-            sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp2).maSku("ADI-UB22-BLU-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Xanh Dương")).findFirst().get()).giaNiemYet(new BigDecimal("4500000")).giaBan(new BigDecimal("3800000")).giaNhap(new BigDecimal("2200000")).soLuongTon(0).mucTonKhoToiThieu(3).build());
+                // Add variants sp2
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp2).maSku("ADI-UB22-WHT-39").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 39).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("4500000")).giaBan(new BigDecimal("3900000")).giaNhap(new BigDecimal("2300000")).soLuongTon(8).mucTonKhoToiThieu(3).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp2).maSku("ADI-UB22-BLK-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("4500000")).giaBan(new BigDecimal("3900000")).giaNhap(new BigDecimal("2300000")).soLuongTon(12).mucTonKhoToiThieu(3).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp2).maSku("ADI-UB22-BLU-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Xanh Dương")).findFirst().get()).giaNiemYet(new BigDecimal("4500000")).giaBan(new BigDecimal("3800000")).giaNhap(new BigDecimal("2200000")).soLuongTon(0).mucTonKhoToiThieu(3).build());
+            }
 
             // Product 3: Puma Cali Classic
-            SanPham sp3 = SanPham.builder()
-                    .tenSanPham("Giày Sneaker Puma Cali Classic")
-                    .duongDanTinh("giay-sneaker-puma-cali-classic")
-                    .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Puma")).findFirst().get())
-                    .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Sneaker")).findFirst().get())
-                    .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
-                    .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Da Thật")).findFirst().get())
-                    .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
-                    .moTaChiTiet("Giày thời trang Puma Cali mang nét thiết kế cổ điển phong cách bờ Tây nước Mỹ năng động, thanh lịch.")
-                    .khoiLuongGram(340)
-                    .tieuDeSeo("Giày Puma Cali Classic thời thượng")
-                    .moTaSeo("Độc quyền giày Puma Cali chất liệu da thật cực mềm, đế cao su bám tốt, trẻ trung.")
-                    .trangThai((byte) 1)
-                    .build();
-            sp3 = sanPhamRepository.save(sp3);
-            hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp3).duongDanAnh("https://images.unsplash.com/photo-1608231387042-66d1773070a5").laAnhChinh(true).thuTuHienThi(1).build());
+            if (sanPhamRepository.findByDuongDanTinh("giay-sneaker-puma-cali-classic").isEmpty()) {
+                SanPham sp3 = SanPham.builder()
+                        .tenSanPham("Giày Sneaker Puma Cali Classic")
+                        .duongDanTinh("giay-sneaker-puma-cali-classic")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Puma")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Sneaker")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Da Thật")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Giày thời trang Puma Cali mang nét thiết kế cổ điển phong cách bờ Tây nước Mỹ năng động, thanh lịch.")
+                        .khoiLuongGram(340)
+                        .tieuDeSeo("Giày Puma Cali Classic thời thượng")
+                        .moTaSeo("Độc quyền giày Puma Cali chất liệu da thật cực mềm, đế cao su bám tốt, trẻ trung.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp3 = sanPhamRepository.save(sp3);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp3).duongDanAnh("https://images.unsplash.com/photo-1608231387042-66d1773070a5").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp3).duongDanAnh("https://images.unsplash.com/photo-1549298916-b41d501d3772").laAnhChinh(false).thuTuHienThi(2).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp3).duongDanAnh("https://images.unsplash.com/photo-1597045566677-8cf032ed6634").laAnhChinh(false).thuTuHienThi(3).build());
 
-            // Add variants sp3
-            sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp3).maSku("PMA-CALI-WHT-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("2200000")).giaBan(new BigDecimal("1950000")).giaNhap(new BigDecimal("1150000")).soLuongTon(20).mucTonKhoToiThieu(5).build());
-            sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp3).maSku("PMA-CALI-WHT-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("2200000")).giaBan(new BigDecimal("1950000")).giaNhap(new BigDecimal("1150000")).soLuongTon(18).mucTonKhoToiThieu(5).build());
+                // Add variants sp3
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp3).maSku("PMA-CALI-WHT-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("2200000")).giaBan(new BigDecimal("1950000")).giaNhap(new BigDecimal("1150000")).soLuongTon(20).mucTonKhoToiThieu(5).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp3).maSku("PMA-CALI-WHT-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("2200000")).giaBan(new BigDecimal("1950000")).giaNhap(new BigDecimal("1150000")).soLuongTon(18).mucTonKhoToiThieu(5).build());
+            }
 
             // Product 4: Biti's Hunter Street
-            SanPham sp4 = SanPham.builder()
-                    .tenSanPham("Giày Đi Học Biti's Hunter Street")
-                    .duongDanTinh("giay-di-hoc-bitis-hunter-street")
-                    .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().contains("Biti's")).findFirst().get())
-                    .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Sneaker")).findFirst().get())
-                    .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
-                    .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Canvas")).findFirst().get())
-                    .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
-                    .moTaChiTiet("Mẫu giày Hunter Street với chất liệu Canvas nhẹ, thoáng khí, cực bền phù hợp cho học sinh đi học và đi chơi hàng ngày.")
-                    .khoiLuongGram(300)
-                    .tieuDeSeo("Biti's Hunter Street Canvas chính hãng")
-                    .moTaSeo("Mua Biti's Hunter Street nhẹ, êm ái, giảm giá cực sâu tại ShoesShop.")
-                    .trangThai((byte) 1)
-                    .build();
-            sp4 = sanPhamRepository.save(sp4);
-            hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp4).duongDanAnh("https://images.unsplash.com/photo-1600185365483-26d7a4cc7519").laAnhChinh(true).thuTuHienThi(1).build());
+            if (sanPhamRepository.findByDuongDanTinh("giay-di-hoc-bitis-hunter-street").isEmpty()) {
+                SanPham sp4 = SanPham.builder()
+                        .tenSanPham("Giày Đi Học Biti's Hunter Street")
+                        .duongDanTinh("giay-di-hoc-bitis-hunter-street")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().contains("Biti's")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Sneaker")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Canvas")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Mẫu giày Hunter Street với chất liệu Canvas nhẹ, thoáng khí, cực bền phù hợp cho học sinh đi học và đi chơi hàng ngày.")
+                        .khoiLuongGram(300)
+                        .tieuDeSeo("Biti's Hunter Street Canvas chính hãng")
+                        .moTaSeo("Mua Biti's Hunter Street nhẹ, êm ái, giảm giá cực sâu tại ShoesShop.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp4 = sanPhamRepository.save(sp4);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp4).duongDanAnh("https://images.unsplash.com/photo-1600185365483-26d7a4cc7519").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp4).duongDanAnh("https://images.unsplash.com/photo-1605733160314-4fc7dac4bb16").laAnhChinh(false).thuTuHienThi(2).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp4).duongDanAnh("https://images.unsplash.com/photo-1584735175315-9d5df23860e6").laAnhChinh(false).thuTuHienThi(3).build());
 
-            // Add variants sp4
-            sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp4).maSku("BTS-HTS-BLK-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("950000")).giaBan(new BigDecimal("850000")).giaNhap(new BigDecimal("500000")).soLuongTon(30).mucTonKhoToiThieu(10).build());
-            sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp4).maSku("BTS-HTS-WHT-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("950000")).giaBan(new BigDecimal("850000")).giaNhap(new BigDecimal("500000")).soLuongTon(25).mucTonKhoToiThieu(10).build());
+                // Add variants sp4
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp4).maSku("BTS-HTS-BLK-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("950000")).giaBan(new BigDecimal("850000")).giaNhap(new BigDecimal("500000")).soLuongTon(30).mucTonKhoToiThieu(10).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp4).maSku("BTS-HTS-WHT-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("950000")).giaBan(new BigDecimal("850000")).giaNhap(new BigDecimal("500000")).soLuongTon(25).mucTonKhoToiThieu(10).build());
+            }
+
+            // Product 5: Giày Chạy Bộ Nike Air Zoom Pegasus 39
+            if (sanPhamRepository.findByDuongDanTinh("giay-chay-bo-nike-air-zoom-pegasus-39").isEmpty()) {
+                SanPham sp5 = SanPham.builder()
+                        .tenSanPham("Giày Chạy Bộ Nike Air Zoom Pegasus 39")
+                        .duongDanTinh("giay-chay-bo-nike-air-zoom-pegasus-39")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Nike")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Chạy Bộ")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Giày chạy bộ chuyên nghiệp Nike Air Zoom Pegasus 39 với công nghệ đệm khí Zoom Air kép đem lại cảm giác êm ái, bứt tốc mạnh mẽ trên mọi nẻo đường.")
+                        .khoiLuongGram(320)
+                        .tieuDeSeo("Giày Chạy Bộ Nike Air Zoom Pegasus 39")
+                        .moTaSeo("Mua Giày Chạy Bộ Nike Air Zoom Pegasus 39 chính hãng, hỗ trợ bứt tốc cực êm.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp5 = sanPhamRepository.save(sp5);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp5).duongDanAnh("https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp5).duongDanAnh("https://images.unsplash.com/photo-1582588678413-dbf45f4823e9").laAnhChinh(false).thuTuHienThi(2).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp5).duongDanAnh("https://images.unsplash.com/photo-1605408499391-6368c628ef42").laAnhChinh(false).thuTuHienThi(3).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp5).duongDanAnh("https://images.unsplash.com/photo-1587563871167-1ee9c731aefb").laAnhChinh(false).thuTuHienThi(4).build());
+
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp5).maSku("NKE-PEG39-WHT-39").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 39).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("3500000")).giaBan(new BigDecimal("2950000")).giaNhap(new BigDecimal("1800000")).soLuongTon(15).mucTonKhoToiThieu(5).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp5).maSku("NKE-PEG39-BLK-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("3500000")).giaBan(new BigDecimal("2950000")).giaNhap(new BigDecimal("1800000")).soLuongTon(10).mucTonKhoToiThieu(5).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp5).maSku("NKE-PEG39-GRY-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Xám")).findFirst().get()).giaNiemYet(new BigDecimal("3500000")).giaBan(new BigDecimal("2950000")).giaNhap(new BigDecimal("1800000")).soLuongTon(20).mucTonKhoToiThieu(5).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp5).maSku("NKE-PEG39-BLK-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("3500000")).giaBan(new BigDecimal("2900000")).giaNhap(new BigDecimal("1800000")).soLuongTon(5).mucTonKhoToiThieu(5).build());
+            }
+
+            // Product 6: Giày Trail Nike Pegasus Trail 4
+            if (sanPhamRepository.findByDuongDanTinh("giay-chay-dia-hinh-nike-pegasus-trail-4").isEmpty()) {
+                SanPham sp6 = SanPham.builder()
+                        .tenSanPham("Giày Chạy Địa Hình Nike Pegasus Trail 4")
+                        .duongDanTinh("giay-chay-dia-hinh-nike-pegasus-trail-4")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Nike")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Trail")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Thiết kế giày chạy địa hình Nike Pegasus Trail 4 giúp bám đường vượt trội trên mọi địa hình sỏi đá, bùn lầy hay dốc trơn trượt.")
+                        .khoiLuongGram(330)
+                        .tieuDeSeo("Giày Trail Nike Pegasus Trail 4")
+                        .moTaSeo("Mua Giày Trail Nike Pegasus Trail 4 bám đường cực tốt, bền bỉ mọi địa hình.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp6 = sanPhamRepository.save(sp6);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp6).duongDanAnh("https://images.unsplash.com/photo-1539185441755-769473a23570").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp6).duongDanAnh("https://images.unsplash.com/photo-1622519407650-3df9883f76a5").laAnhChinh(false).thuTuHienThi(2).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp6).duongDanAnh("https://images.unsplash.com/photo-1551107696-a4b0c5a0d9a2").laAnhChinh(false).thuTuHienThi(3).build());
+
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp6).maSku("NKE-TRL4-GRY-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Xám")).findFirst().get()).giaNiemYet(new BigDecimal("3800000")).giaBan(new BigDecimal("3200000")).giaNhap(new BigDecimal("1900000")).soLuongTon(12).mucTonKhoToiThieu(5).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp6).maSku("NKE-TRL4-BLK-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("3800000")).giaBan(new BigDecimal("3200000")).giaNhap(new BigDecimal("1900000")).soLuongTon(18).mucTonKhoToiThieu(5).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp6).maSku("NKE-TRL4-RED-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đỏ")).findFirst().get()).giaNiemYet(new BigDecimal("3800000")).giaBan(new BigDecimal("3100000")).giaNhap(new BigDecimal("1900000")).soLuongTon(8).mucTonKhoToiThieu(5).build());
+            }
+
+            // Product 7: Giày Trail Salomon Speedcross 6
+            if (sanPhamRepository.findByDuongDanTinh("giay-chay-dia-hinh-salomon-speedcross-6").isEmpty()) {
+                SanPham sp7 = SanPham.builder()
+                        .tenSanPham("Giày Chạy Địa Hình Salomon Speedcross 6")
+                        .duongDanTinh("giay-chay-dia-hinh-salomon-speedcross-6")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Salomon")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Trail")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Salomon Speedcross 6 huyền thoại chạy trail với các vấu cao su gai góc bám cực đỉnh trên địa hình lầy lội và dốc cao.")
+                        .khoiLuongGram(315)
+                        .tieuDeSeo("Giày Trail Salomon Speedcross 6")
+                        .moTaSeo("Mua Salomon Speedcross 6 gai cao su bám đất, chống trượt siêu tốt.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp7 = sanPhamRepository.save(sp7);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp7).duongDanAnh("https://images.unsplash.com/photo-1607522370275-f14206abe5d3").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp7).duongDanAnh("https://images.unsplash.com/photo-1600269452121-4f2416e55c28").laAnhChinh(false).thuTuHienThi(2).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp7).duongDanAnh("https://images.unsplash.com/photo-1579338559194-a162d19bf842").laAnhChinh(false).thuTuHienThi(3).build());
+
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp7).maSku("SLM-SC6-BLK-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("4200000")).giaBan(new BigDecimal("3600000")).giaNhap(new BigDecimal("2100000")).soLuongTon(15).mucTonKhoToiThieu(3).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp7).maSku("SLM-SC6-GRY-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Xám")).findFirst().get()).giaNiemYet(new BigDecimal("4200000")).giaBan(new BigDecimal("3500000")).giaNhap(new BigDecimal("2100000")).soLuongTon(10).mucTonKhoToiThieu(3).build());
+            }
+
+            // Product 8: Giày Tập Luyện Nike Metcon 8
+            if (sanPhamRepository.findByDuongDanTinh("giay-tap-luyen-nike-metcon-8").isEmpty()) {
+                SanPham sp8 = SanPham.builder()
+                        .tenSanPham("Giày Tập Luyện Nike Metcon 8")
+                        .duongDanTinh("giay-tap-luyen-nike-metcon-8")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Nike")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Tập Luyện")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Vua tập gym và CrossFit Nike Metcon 8 sở hữu gót bẹt vững chãi, chất vải siêu bền chống rách cùng thiết kế hoàn hảo cho bài squat, deadlift.")
+                        .khoiLuongGram(350)
+                        .tieuDeSeo("Giày Tập Gym Nike Metcon 8")
+                        .moTaSeo("Mua Giày Tập Luyện Nike Metcon 8 đế phẳng vững chãi, hỗ trợ squat, tập tạ nặng.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp8 = sanPhamRepository.save(sp8);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp8).duongDanAnh("https://images.unsplash.com/photo-1511556532299-8f662fc26c06").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp8).duongDanAnh("https://images.unsplash.com/photo-1562183241-b937e95585b6").laAnhChinh(false).thuTuHienThi(2).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp8).duongDanAnh("https://images.unsplash.com/photo-1606890658317-7d14490b76fd").laAnhChinh(false).thuTuHienThi(3).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp8).duongDanAnh("https://images.unsplash.com/photo-1595461137487-76e44c3e4195").laAnhChinh(false).thuTuHienThi(4).build());
+
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp8).maSku("NKE-MET8-BLK-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("3900000")).giaBan(new BigDecimal("3350000")).giaNhap(new BigDecimal("2000000")).soLuongTon(20).mucTonKhoToiThieu(5).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp8).maSku("NKE-MET8-WHT-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("3900000")).giaBan(new BigDecimal("3350000")).giaNhap(new BigDecimal("2000000")).soLuongTon(15).mucTonKhoToiThieu(5).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp8).maSku("NKE-MET8-RED-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đỏ")).findFirst().get()).giaNiemYet(new BigDecimal("3900000")).giaBan(new BigDecimal("3200000")).giaNhap(new BigDecimal("2000000")).soLuongTon(5).mucTonKhoToiThieu(5).build());
+            }
+
+            // Product 9: Giày Tập Luyện Reebok Nano X3
+            if (sanPhamRepository.findByDuongDanTinh("giay-tap-luyen-reebok-nano-x3").isEmpty()) {
+                SanPham sp9 = SanPham.builder()
+                        .tenSanPham("Giày Tập Luyện Reebok Nano X3")
+                        .duongDanTinh("giay-tap-luyen-reebok-nano-x3")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Reebok")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Tập Luyện")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Phylon")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Giày tập đa năng Reebok Nano X3 tích hợp hệ thống khung Lift and Run cải tiến mới giúp nâng tạ vững chãi và chạy ngắn cực kỳ linh hoạt.")
+                        .khoiLuongGram(340)
+                        .tieuDeSeo("Giày Reebok Nano X3 Tập Gym Đa Năng")
+                        .moTaSeo("Mua Reebok Nano X3 chính hãng, êm ái linh hoạt khi nâng tạ hay chạy ngắn.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp9 = sanPhamRepository.save(sp9);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp9).duongDanAnh("https://images.unsplash.com/photo-1515955656352-a1fa3ffcd111").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp9).duongDanAnh("https://images.unsplash.com/photo-1575537302964-96cd47c06b1b").laAnhChinh(false).thuTuHienThi(2).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp9).duongDanAnh("https://images.unsplash.com/photo-1612681621979-d9014d3e1e61").laAnhChinh(false).thuTuHienThi(3).build());
+
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp9).maSku("RBK-NNO3-WHT-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("3600000")).giaBan(new BigDecimal("3100000")).giaNhap(new BigDecimal("1800000")).soLuongTon(14).mucTonKhoToiThieu(3).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp9).maSku("RBK-NNO3-BLK-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("3600000")).giaBan(new BigDecimal("2990000")).giaNhap(new BigDecimal("1800000")).soLuongTon(8).mucTonKhoToiThieu(3).build());
+            }
+
+            // Product 10: Giày Chạy Bộ Nike Pegasus 40
+            if (sanPhamRepository.findByDuongDanTinh("giay-chay-bo-nike-pegasus-40").isEmpty()) {
+                SanPham sp10 = SanPham.builder()
+                        .tenSanPham("Giày Chạy Bộ Nike Pegasus 40")
+                        .duongDanTinh("giay-chay-bo-nike-pegasus-40")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Nike")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Chạy Bộ")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Giày chạy bộ quốc dân thế hệ 40 cải tiến phần upper thoáng khí hơn, êm ái hơn và đệm React tối ưu.")
+                        .khoiLuongGram(310)
+                        .tieuDeSeo("Giày Chạy Bộ Nike Pegasus 40")
+                        .moTaSeo("Mua Giày Chạy Bộ Nike Pegasus 40 chính hãng hỗ trợ sải bước nhẹ nhàng.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp10 = sanPhamRepository.save(sp10);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp10).duongDanAnh("https://images.unsplash.com/photo-1465453869711-7e174808ace9").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp10).duongDanAnh("https://images.unsplash.com/photo-1604671801908-6f0c6a092c05").laAnhChinh(false).thuTuHienThi(2).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp10).duongDanAnh("https://images.unsplash.com/photo-1595341888016-a392ef81b7de").laAnhChinh(false).thuTuHienThi(3).build());
+
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp10).maSku("NKE-PEG40-WHT-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("3800000")).giaBan(new BigDecimal("3400000")).giaNhap(new BigDecimal("2000000")).soLuongTon(15).mucTonKhoToiThieu(3).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp10).maSku("NKE-PEG40-BLK-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("3800000")).giaBan(new BigDecimal("3400000")).giaNhap(new BigDecimal("2000000")).soLuongTon(10).mucTonKhoToiThieu(3).build());
+            }
+
+            // Product 11: Giày Chạy Bộ Adidas Pureboost 23
+            if (sanPhamRepository.findByDuongDanTinh("giay-chay-bo-adidas-pureboost-23").isEmpty()) {
+                SanPham sp11 = SanPham.builder()
+                        .tenSanPham("Giày Chạy Bộ Adidas Pureboost 23")
+                        .duongDanTinh("giay-chay-bo-adidas-pureboost-23")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Adidas")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Chạy Bộ")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Phylon")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Giày chạy bộ Adidas Pureboost 23 với đệm Boost êm ái phản hồi lực, thích hợp cho chạy ngắn hàng ngày.")
+                        .khoiLuongGram(290)
+                        .tieuDeSeo("Giày Adidas Pureboost 23")
+                        .moTaSeo("Mua Adidas Pureboost 23 chính hãng đệm Boost phản lực cực tốt.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp11 = sanPhamRepository.save(sp11);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp11).duongDanAnh("https://images.unsplash.com/photo-1552346154-21d32810aba3").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp11).duongDanAnh("https://images.unsplash.com/photo-1600269452121-4f2416e55c28").laAnhChinh(false).thuTuHienThi(2).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp11).duongDanAnh("https://images.unsplash.com/photo-1584735175315-9d5df23860e6").laAnhChinh(false).thuTuHienThi(3).build());
+
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp11).maSku("ADI-PB23-RED-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đỏ")).findFirst().get()).giaNiemYet(new BigDecimal("2900000")).giaBan(new BigDecimal("2500000")).giaNhap(new BigDecimal("1400000")).soLuongTon(20).mucTonKhoToiThieu(3).build());
+            }
+
+            // Product 12: Giày Trail Nike Pegasus Trail 4 GORE-TEX
+            if (sanPhamRepository.findByDuongDanTinh("giay-trail-nike-pegasus-trail-4-gore-tex").isEmpty()) {
+                SanPham sp12 = SanPham.builder()
+                        .tenSanPham("Giày Trail Nike Pegasus Trail 4 GORE-TEX")
+                        .duongDanTinh("giay-trail-nike-pegasus-trail-4-gore-tex")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Nike")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Trail")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Giày chạy trail chống nước tuyệt đối với màng màng Gore-Tex cao cấp bám đường đất bùn lầy hiệu quả.")
+                        .khoiLuongGram(330)
+                        .tieuDeSeo("Giày Nike Pegasus Trail 4 Gore-Tex")
+                        .moTaSeo("Mua Nike Pegasus Trail 4 Gore-Tex chống nước chạy trail bền bỉ.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp12 = sanPhamRepository.save(sp12);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp12).duongDanAnh("https://images.unsplash.com/photo-1606890658317-7d14490b76fd").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp12).duongDanAnh("https://images.unsplash.com/photo-1622519407650-3df9883f76a5").laAnhChinh(false).thuTuHienThi(2).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp12).duongDanAnh("https://images.unsplash.com/photo-1579338559194-a162d19bf842").laAnhChinh(false).thuTuHienThi(3).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp12).duongDanAnh("https://images.unsplash.com/photo-1595461137487-76e44c3e4195").laAnhChinh(false).thuTuHienThi(4).build());
+
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp12).maSku("NKE-GTX4-BLK-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("4500000")).giaBan(new BigDecimal("3900000")).giaNhap(new BigDecimal("2400000")).soLuongTon(12).mucTonKhoToiThieu(3).build());
+            }
+
+            // Product 13: Giày Trail Salomon Wildcross
+            if (sanPhamRepository.findByDuongDanTinh("giay-trail-salomon-wildcross").isEmpty()) {
+                SanPham sp13 = SanPham.builder()
+                        .tenSanPham("Giày Trail Salomon Wildcross")
+                        .duongDanTinh("giay-trail-salomon-wildcross")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Salomon")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Trail")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Thiết kế hầm hố bám bùn đá Contagrip chuyên dụng cho địa hình hoang dã trơn trượt ẩm ướt.")
+                        .khoiLuongGram(320)
+                        .tieuDeSeo("Giày Salomon Wildcross Trail")
+                        .moTaSeo("Mua Salomon Wildcross bám đường Contagrip gai lồi chống trượt tốt.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp13 = sanPhamRepository.save(sp13);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp13).duongDanAnh("https://images.unsplash.com/photo-1581068505101-de769c9d62e1").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp13).duongDanAnh("https://images.unsplash.com/photo-1603808033192-082d6919d3e1").laAnhChinh(false).thuTuHienThi(2).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp13).duongDanAnh("https://images.unsplash.com/photo-1551107696-a4b0c5a0d9a2").laAnhChinh(false).thuTuHienThi(3).build());
+
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp13).maSku("SLM-WLD-GRY-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Xám")).findFirst().get()).giaNiemYet(new BigDecimal("3500000")).giaBan(new BigDecimal("3100000")).giaNhap(new BigDecimal("1800000")).soLuongTon(10).mucTonKhoToiThieu(3).build());
+            }
+
+            // Product 14: Giày Tập Luyện Reebok Nano X2
+            if (sanPhamRepository.findByDuongDanTinh("giay-tap-luyen-reebok-nano-x2").isEmpty()) {
+                SanPham sp14 = SanPham.builder()
+                        .tenSanPham("Giày Tập Luyện Reebok Nano X2")
+                        .duongDanTinh("giay-tap-luyen-reebok-nano-x2")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Reebok")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Tập Luyện")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Phylon")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Nano X2 kết hợp tuyệt vời giữa tính ổn định khi nâng tạ nặng và độ êm co giãn linh hoạt khi tập HIIT chạy ngắn.")
+                        .khoiLuongGram(335)
+                        .tieuDeSeo("Giày Reebok Nano X2 Tập Gym")
+                        .moTaSeo("Mua Reebok Nano X2 chính hãng chất vải Mesh co giãn đàn hồi tốt.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp14 = sanPhamRepository.save(sp14);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp14).duongDanAnh("https://images.unsplash.com/photo-1605408499391-6368c628ef42").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp14).duongDanAnh("https://images.unsplash.com/photo-1575537302964-96cd47c06b1b").laAnhChinh(false).thuTuHienThi(2).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp14).duongDanAnh("https://images.unsplash.com/photo-1612681621979-d9014d3e1e61").laAnhChinh(false).thuTuHienThi(3).build());
+
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp14).maSku("RBK-NNO2-WHT-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("2800000")).giaBan(new BigDecimal("2200000")).giaNhap(new BigDecimal("1200000")).soLuongTon(15).mucTonKhoToiThieu(3).build());
+            }
+
+            // Product 15: Giày Bóng Rổ Nike LeBron Witness 7
+            if (sanPhamRepository.findByDuongDanTinh("giay-bong-ro-nike-lebron-witness-7").isEmpty()) {
+                SanPham sp15 = SanPham.builder()
+                        .tenSanPham("Giày Bóng Rổ Nike LeBron Witness 7")
+                        .duongDanTinh("giay-bong-ro-nike-lebron-witness-7")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Nike")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Bóng Rổ")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Cao")).findFirst().get())
+                        .moTaChiTiet("Giày bóng rổ cổ cao bảo vệ cổ chân, giảm chấn Max Air phản hồi lực bật nhảy cực đỉnh từ siêu sao LeBron James.")
+                        .khoiLuongGram(380)
+                        .tieuDeSeo("Giày Bóng Rổ Nike LeBron Witness 7")
+                        .moTaSeo("Mua Nike LeBron Witness 7 chính hãng đệm Max Air siêu êm bảo vệ cổ chân.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp15 = sanPhamRepository.save(sp15);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp15).duongDanAnh("https://images.unsplash.com/photo-1579338908476-3a3a1d71a706").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp15).duongDanAnh("https://images.unsplash.com/photo-1556906781-9a412961c28c").laAnhChinh(false).thuTuHienThi(2).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp15).duongDanAnh("https://images.unsplash.com/photo-1562183241-b937e95585b6").laAnhChinh(false).thuTuHienThi(3).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp15).duongDanAnh("https://images.unsplash.com/photo-1552346154-21d32810aba3").laAnhChinh(false).thuTuHienThi(4).build());
+
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp15).maSku("NKE-LBW7-BLK-43").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 43).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("3400000")).giaBan(new BigDecimal("2900000")).giaNhap(new BigDecimal("1750000")).soLuongTon(10).mucTonKhoToiThieu(3).build());
+            }
+
+            // Product 16: Adidas Duramo 10
+            if (sanPhamRepository.findByDuongDanTinh("giay-chay-bo-adidas-duramo-10").isEmpty()) {
+                SanPham sp = SanPham.builder()
+                        .tenSanPham("Giày Chạy Bộ Adidas Duramo 10")
+                        .duongDanTinh("giay-chay-bo-adidas-duramo-10")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Adidas")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Chạy Bộ")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Phylon")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Giày chạy bộ Adidas Duramo 10 cực kỳ êm ái nhẹ nhàng cho luyện tập hàng ngày.")
+                        .khoiLuongGram(300)
+                        .tieuDeSeo("Giày Adidas Duramo 10 chính hãng")
+                        .moTaSeo("Mua giày Adidas Duramo 10 chính hãng đệm phylon êm ái.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp = sanPhamRepository.save(sp);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("https://images.unsplash.com/photo-1542291026-7eec264c27ff").laAnhChinh(true).thuTuHienThi(1).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("ADI-DRM10-BLK-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("2200000")).giaBan(new BigDecimal("1800000")).giaNhap(new BigDecimal("1200000")).soLuongTon(20).mucTonKhoToiThieu(5).build());
+            }
+
+            // Product 17: Adidas Dame 8
+            if (sanPhamRepository.findByDuongDanTinh("giay-bong-ro-adidas-dame-8").isEmpty()) {
+                SanPham sp = SanPham.builder()
+                        .tenSanPham("Giày Bóng Rổ Adidas Dame 8")
+                        .duongDanTinh("giay-bong-ro-adidas-dame-8")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Adidas")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Bóng Rổ")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Trung")).findFirst().get())
+                        .moTaChiTiet("Giày bóng rổ Adidas Dame 8 bám sân cực tốt và đệm êm giảm chấn bảo vệ chân.")
+                        .khoiLuongGram(390)
+                        .tieuDeSeo("Giày Adidas Dame 8 chính hãng")
+                        .moTaSeo("Mua giày bóng rổ Adidas Dame 8 chính hãng đệm êm giảm chấn cực tốt.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp = sanPhamRepository.save(sp);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("https://images.unsplash.com/photo-1552346154-21d32810aba3").laAnhChinh(true).thuTuHienThi(1).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("ADI-DME8-BLU-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Xanh Dương")).findFirst().get()).giaNiemYet(new BigDecimal("3800000")).giaBan(new BigDecimal("3200000")).giaNhap(new BigDecimal("2000000")).soLuongTon(18).mucTonKhoToiThieu(5).build());
+            }
+
+            // Product 18: Nike KD 15
+            if (sanPhamRepository.findByDuongDanTinh("giay-bong-ro-nike-kd-15").isEmpty()) {
+                SanPham sp = SanPham.builder()
+                        .tenSanPham("Giày Bóng Rổ Nike KD 15")
+                        .duongDanTinh("giay-bong-ro-nike-kd-15")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Nike")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Bóng Rổ")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Giày bóng rổ Nike KD 15 đem lại sự nhanh nhạy và bảo vệ bàn chân tốt khi di chuyển tốc độ cao.")
+                        .khoiLuongGram(370)
+                        .tieuDeSeo("Giày Nike KD 15 chính hãng")
+                        .moTaSeo("Mua giày bóng rổ Nike KD 15 chính hãng bám sân cực tốt.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp = sanPhamRepository.save(sp);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa").laAnhChinh(true).thuTuHienThi(1).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("NKE-KD15-RED-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đỏ")).findFirst().get()).giaNiemYet(new BigDecimal("4200000")).giaBan(new BigDecimal("3600000")).giaNhap(new BigDecimal("2200000")).soLuongTon(12).mucTonKhoToiThieu(5).build());
+            }
+
+            // Product 19: Puma Curry 9
+            if (sanPhamRepository.findByDuongDanTinh("giay-bong-ro-puma-curry-9").isEmpty()) {
+                SanPham sp = SanPham.builder()
+                        .tenSanPham("Giày Bóng Rổ Puma Curry 9")
+                        .duongDanTinh("giay-bong-ro-puma-curry-9")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Puma")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Bóng Rổ")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Trung")).findFirst().get())
+                        .moTaChiTiet("Giày bóng rổ Puma Curry 9 thiết kế đệm cao su bám sàn đỉnh cao giúp bứt tốc linh hoạt.")
+                        .khoiLuongGram(360)
+                        .tieuDeSeo("Giày Puma Curry 9 chính hãng")
+                        .moTaSeo("Mua giày Puma Curry 9 chính hãng bám sân chống trượt.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp = sanPhamRepository.save(sp);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("https://images.unsplash.com/photo-1579338908476-3a3a1d71a706").laAnhChinh(true).thuTuHienThi(1).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("PMA-CRY9-WHT-43").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 43).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("4000000")).giaBan(new BigDecimal("3500000")).giaNhap(new BigDecimal("2100000")).soLuongTon(10).mucTonKhoToiThieu(5).build());
+            }
+
+            // Product 20: Nike Kyrie Flytrap 6
+            if (sanPhamRepository.findByDuongDanTinh("giay-bong-ro-nike-kyrie-flytrap-6").isEmpty()) {
+                SanPham sp = SanPham.builder()
+                        .tenSanPham("Giày Bóng Rổ Nike Kyrie Flytrap 6")
+                        .duongDanTinh("giay-bong-ro-nike-kyrie-flytrap-6")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Nike")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Bóng Rổ")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Trung")).findFirst().get())
+                        .moTaChiTiet("Giày bóng rổ Nike Kyrie Flytrap 6 hỗ trợ đổi hướng di chuyển cực nhanh trên sân.")
+                        .khoiLuongGram(380)
+                        .tieuDeSeo("Giày Nike Kyrie Flytrap 6 chính hãng")
+                        .moTaSeo("Mua giày bóng rổ Nike Kyrie Flytrap 6 hỗ trợ chuyển động nhanh.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp = sanPhamRepository.save(sp);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("https://images.unsplash.com/photo-1542291026-7eec264c27ff").laAnhChinh(true).thuTuHienThi(1).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("NKE-KYR6-BLK-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("3300000")).giaBan(new BigDecimal("2900000")).giaNhap(new BigDecimal("1700000")).soLuongTon(14).mucTonKhoToiThieu(5).build());
+            }
+
+            // Product 21: Adidas Forum Low
+            if (sanPhamRepository.findByDuongDanTinh("giay-sneaker-adidas-forum-low").isEmpty()) {
+                SanPham sp = SanPham.builder()
+                        .tenSanPham("Giày Sneaker Adidas Forum Low")
+                        .duongDanTinh("giay-sneaker-adidas-forum-low")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Adidas")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Sneaker")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Da Thật")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Giày Sneaker Adidas Forum Low thiết kế thời trang cổ điển, quai dán cá tính.")
+                        .khoiLuongGram(350)
+                        .tieuDeSeo("Giày Adidas Forum Low chính hãng")
+                        .moTaSeo("Mua giày Adidas Forum Low cổ điển.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp = sanPhamRepository.save(sp);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a").laAnhChinh(true).thuTuHienThi(1).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("ADI-FRML-WHT-39").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 39).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("3000000")).giaBan(new BigDecimal("2600000")).giaNhap(new BigDecimal("1500000")).soLuongTon(16).mucTonKhoToiThieu(5).build());
+            }
+
+            // Product 22: Nike Air Force 1
+            if (sanPhamRepository.findByDuongDanTinh("giay-sneaker-nike-air-force-1").isEmpty()) {
+                SanPham sp = SanPham.builder()
+                        .tenSanPham("Giày Sneaker Nike Air Force 1")
+                        .duongDanTinh("giay-sneaker-nike-air-force-1")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Nike")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Sneaker")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Da Thật")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Giày Nike Air Force 1 All White huyền thoại không lỗi mốt.")
+                        .khoiLuongGram(370)
+                        .tieuDeSeo("Giày Nike Air Force 1 chính hãng")
+                        .moTaSeo("Mua giày Nike Air Force 1 chính hãng trắng tinh khiết.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp = sanPhamRepository.save(sp);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("https://images.unsplash.com/photo-1600185365483-26d7a4cc7519").laAnhChinh(true).thuTuHienThi(1).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("NKE-AF1-WHT-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("3200000")).giaBan(new BigDecimal("2800000")).giaNhap(new BigDecimal("1600000")).soLuongTon(25).mucTonKhoToiThieu(5).build());
+            }
+
+            // Product 23: Biti's Hunter Slip-On
+            if (sanPhamRepository.findByDuongDanTinh("giay-luoi-da-bitis-hunter-slip-on").isEmpty()) {
+                SanPham sp = SanPham.builder()
+                        .tenSanPham("Giày Lười Biti's Hunter Slip-On")
+                        .duongDanTinh("giay-luoi-da-bitis-hunter-slip-on")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().contains("Biti's")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Lười")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Canvas")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Giày lười Biti's Hunter Slip-On năng động, xỏ chân dễ dàng.")
+                        .khoiLuongGram(280)
+                        .tieuDeSeo("Giày lười Biti's Hunter Slip-On")
+                        .moTaSeo("Mua giày lười Biti's Hunter Slip-On nhẹ êm ái.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp = sanPhamRepository.save(sp);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("https://images.unsplash.com/photo-1549298916-b41d501d3772").laAnhChinh(true).thuTuHienThi(1).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("BTS-SLP-BLK-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("890000")).giaBan(new BigDecimal("750000")).giaNhap(new BigDecimal("400000")).soLuongTon(15).mucTonKhoToiThieu(5).build());
+            }
+
+            // Product 24: Puma Lazy Slip-On
+            if (sanPhamRepository.findByDuongDanTinh("giay-luoi-the-thao-puma-lazy-slip-on").isEmpty()) {
+                SanPham sp = SanPham.builder()
+                        .tenSanPham("Giày Lười Thể Thao Puma Lazy Slip-On")
+                        .duongDanTinh("giay-luoi-the-thao-puma-lazy-slip-on")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Puma")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Lười")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Canvas")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Giày lười thể thao Puma thiết kế giản đơn, chất liệu vải Canvas bền bỉ.")
+                        .khoiLuongGram(290)
+                        .tieuDeSeo("Giày Puma Lazy Slip-On chính hãng")
+                        .moTaSeo("Mua giày lười Puma Lazy Slip-On vải canvas bền bỉ.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp = sanPhamRepository.save(sp);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("https://images.unsplash.com/photo-1608231387042-66d1773070a5").laAnhChinh(true).thuTuHienThi(1).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("PMA-LAZY-WHT-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("1800000")).giaBan(new BigDecimal("1500000")).giaNhap(new BigDecimal("900000")).soLuongTon(12).mucTonKhoToiThieu(5).build());
+            }
+
+            // Product 25: Nike Toki Slip
+            if (sanPhamRepository.findByDuongDanTinh("giay-luoi-canvas-nike-toki-slip").isEmpty()) {
+                SanPham sp = SanPham.builder()
+                        .tenSanPham("Giày Lười Canvas Nike Toki Slip")
+                        .duongDanTinh("giay-luoi-canvas-nike-toki-slip")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Nike")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Lười")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Canvas")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Nike Toki Slip cực kỳ tối giản, ôm chân vừa vặn cho các hoạt động đi dạo.")
+                        .khoiLuongGram(280)
+                        .tieuDeSeo("Giày lười Nike Toki Slip chính hãng")
+                        .moTaSeo("Mua giày lười Nike Toki Slip chính hãng tiện lợi.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp = sanPhamRepository.save(sp);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("https://images.unsplash.com/photo-1542291026-7eec264c27ff").laAnhChinh(true).thuTuHienThi(1).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("NKE-TOKI-BLK-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("2400000")).giaBan(new BigDecimal("1900000")).giaNhap(new BigDecimal("1100000")).soLuongTon(14).mucTonKhoToiThieu(5).build());
+            }
+
+            // Product 26: Adidas Lite Racer Slip
+            if (sanPhamRepository.findByDuongDanTinh("giay-luoi-suede-adidas-lite-racer-slip").isEmpty()) {
+                SanPham sp = SanPham.builder()
+                        .tenSanPham("Giày Lười Adidas Lite Racer Slip")
+                        .duongDanTinh("giay-luoi-suede-adidas-lite-racer-slip")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Adidas")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Lười")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Phylon")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Adidas Lite Racer Slip chất liệu lưới cực thoáng và đế đệm êm ái Cloudfoam.")
+                        .khoiLuongGram(270)
+                        .tieuDeSeo("Giày lười Adidas Lite Racer chính hãng")
+                        .moTaSeo("Mua giày lười Adidas Lite Racer êm ái thoáng mát.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp = sanPhamRepository.save(sp);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a").laAnhChinh(true).thuTuHienThi(1).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("ADI-LTRC-GRY-39").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 39).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Xám")).findFirst().get()).giaNiemYet(new BigDecimal("2100000")).giaBan(new BigDecimal("1750000")).giaNhap(new BigDecimal("1000000")).soLuongTon(20).mucTonKhoToiThieu(5).build());
+            }
+
+            // Product 27: Biti's Hunter Street Slip-on
+            if (sanPhamRepository.findByDuongDanTinh("giay-luoi-nam-bitis-hunter-street-slip-on").isEmpty()) {
+                SanPham sp = SanPham.builder()
+                        .tenSanPham("Giày Lười Nam Biti's Hunter Street Slip-on")
+                        .duongDanTinh("giay-luoi-nam-bitis-hunter-street-slip-on")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().contains("Biti's")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Lười")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Canvas")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Mẫu giày lười Hunter Street tối giản phong cách đường phố năng động.")
+                        .khoiLuongGram(290)
+                        .tieuDeSeo("Giày lười Biti's Hunter Street chính hãng")
+                        .moTaSeo("Mua giày lười Biti's Hunter Street thời trang nam tính.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp = sanPhamRepository.save(sp);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("https://images.unsplash.com/photo-1600185365483-26d7a4cc7519").laAnhChinh(true).thuTuHienThi(1).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("BTS-HTSL-WHT-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("950000")).giaBan(new BigDecimal("800000")).giaNhap(new BigDecimal("450000")).soLuongTon(18).mucTonKhoToiThieu(5).build());
+            }
+
+            // Product 28: Salomon Sense Ride 5
+            if (sanPhamRepository.findByDuongDanTinh("giay-trail-salomon-sense-ride-5").isEmpty()) {
+                SanPham sp = SanPham.builder()
+                        .tenSanPham("Giày Trail Salomon Sense Ride 5")
+                        .duongDanTinh("giay-trail-salomon-sense-ride-5")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Salomon")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Trail")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Giày chạy trail Salomon Sense Ride 5 đa năng, hỗ trợ giảm chấn vượt trội.")
+                        .khoiLuongGram(320)
+                        .tieuDeSeo("Giày Trail Salomon Sense Ride 5")
+                        .moTaSeo("Mua giày Salomon Sense Ride 5 chính hãng bám đường.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp = sanPhamRepository.save(sp);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("https://images.unsplash.com/photo-1607522370275-f14206abe5d3").laAnhChinh(true).thuTuHienThi(1).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("SLM-SRD5-RED-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đỏ")).findFirst().get()).giaNiemYet(new BigDecimal("4500000")).giaBan(new BigDecimal("3800000")).giaNhap(new BigDecimal("2100000")).soLuongTon(15).mucTonKhoToiThieu(3).build());
+            }
+
+            // Product 29: Puma Fuse 2
+            if (sanPhamRepository.findByDuongDanTinh("giay-tap-gym-puma-fuse-2").isEmpty()) {
+                SanPham sp = SanPham.builder()
+                        .tenSanPham("Giày Tập Gym Puma Fuse 2")
+                        .duongDanTinh("giay-tap-gym-puma-fuse-2")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Puma")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Tập Luyện")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Puma Fuse 2 với thiết kế đế rộng hơn cho tư thế squat tấn vững chắc.")
+                        .khoiLuongGram(340)
+                        .tieuDeSeo("Giày tập Puma Fuse 2 chính hãng")
+                        .moTaSeo("Mua giày tập Puma Fuse 2 đế phẳng vững tạ.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp = sanPhamRepository.save(sp);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("https://images.unsplash.com/photo-1608231387042-66d1773070a5").laAnhChinh(true).thuTuHienThi(1).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("PMA-FUS2-BLK-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("2600000")).giaBan(new BigDecimal("2100000")).giaNhap(new BigDecimal("1200000")).soLuongTon(16).mucTonKhoToiThieu(5).build());
+            }
+
+            // Product 30: Adidas Dropset 2
+            if (sanPhamRepository.findByDuongDanTinh("giay-tap-gym-adidas-dropset-2").isEmpty()) {
+                SanPham sp = SanPham.builder()
+                        .tenSanPham("Giày Tập Gym Adidas Dropset 2")
+                        .duongDanTinh("giay-tap-gym-adidas-dropset-2")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Adidas")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Tập Luyện")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Giày tập gym Adidas Dropset 2 hỗ trợ gót bẹt vững vàng, thoáng khí tối đa.")
+                        .khoiLuongGram(350)
+                        .tieuDeSeo("Giày tập Adidas Dropset 2")
+                        .moTaSeo("Mua giày tập Adidas Dropset 2 chính hãng hỗ trợ nâng tạ vững.")
+                        .trangThai((byte) 1)
+                        .build();
+                sp = sanPhamRepository.save(sp);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a").laAnhChinh(true).thuTuHienThi(1).build());
+                sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("ADI-DRST-RED-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đỏ")).findFirst().get()).giaNiemYet(new BigDecimal("3400000")).giaBan(new BigDecimal("2900000")).giaNhap(new BigDecimal("1600000")).soLuongTon(12).mucTonKhoToiThieu(5).build());
+            }
         }
 
         // 9. Seed DotGiamGia (Promotions)
         if (dotGiamGiaRepository.count() == 0) {
             List<SanPhamChiTiet> variants = sanPhamChiTietRepository.findAll();
             if (variants.size() >= 8) {
-                // 9.1 Active Promotion
-                SanPhamChiTiet v1 = variants.stream().filter(v -> v.getMaSku().equals("NKE-AM90-RED-40")).findFirst().orElse(variants.get(0));
-                SanPhamChiTiet v2 = variants.stream().filter(v -> v.getMaSku().equals("ADI-UB22-WHT-39")).findFirst().orElse(variants.get(3));
-                
+                // 9.1 Active Promotion 1: Siêu Sale Hè Cực Khủng
+                List<SanPhamChiTiet> summerVariants = variants.stream()
+                        .filter(v -> {
+                            String name = v.getSanPham().getTenSanPham().toLowerCase();
+                            return name.contains("air max 90") || name.contains("ultraboost 22") || name.contains("pegasus 39") || name.contains("pegasus 40") || name.contains("pureboost 23");
+                        }).collect(Collectors.toList());
+
                 dotGiamGiaRepository.save(DotGiamGia.builder()
-                        .tenChienDich("Khuyến mãi Chào Hè 2026")
+                        .tenChienDich("Siêu Sale Hè Cực Khủng")
                         .giaTriGiam(15)
                         .ngayBatDau(LocalDateTime.now().minusDays(2))
                         .ngayKetThuc(LocalDateTime.now().plusDays(28))
                         .trangThai(1)
-                        .sanPhamChiTiets(Arrays.asList(v1, v2))
+                        .sanPhamChiTiets(summerVariants)
                         .build());
 
-                // 9.2 Upcoming Promotion
-                SanPhamChiTiet v3 = variants.stream().filter(v -> v.getMaSku().equals("PMA-CALI-WHT-40")).findFirst().orElse(variants.get(6));
+                // 9.2 Active Promotion 2: Chinh Phục Địa Hình - Trail Sale
+                List<SanPhamChiTiet> trailVariants = variants.stream()
+                        .filter(v -> {
+                            String name = v.getSanPham().getTenSanPham().toLowerCase();
+                            return name.contains("trail") || name.contains("speedcross") || name.contains("wildcross");
+                        }).collect(Collectors.toList());
+
                 dotGiamGiaRepository.save(DotGiamGia.builder()
-                        .tenChienDich("Siêu Sale Mùa Thu 2026")
+                        .tenChienDich("Chinh Phục Địa Hình - Trail Sale")
                         .giaTriGiam(20)
-                        .ngayBatDau(LocalDateTime.now().plusDays(10))
-                        .ngayKetThuc(LocalDateTime.now().plusDays(40))
+                        .ngayBatDau(LocalDateTime.now().minusDays(2))
+                        .ngayKetThuc(LocalDateTime.now().plusDays(28))
                         .trangThai(1)
-                        .sanPhamChiTiets(Arrays.asList(v3))
+                        .sanPhamChiTiets(trailVariants)
                         .build());
 
-                // 9.3 Expired Promotion
-                SanPhamChiTiet v4 = variants.stream().filter(v -> v.getMaSku().equals("BTS-HTS-BLK-40")).findFirst().orElse(variants.get(8));
+                // 9.3 Active Promotion 3: Bứt Phá Giới Hạn - Gym & Training Deal
+                List<SanPhamChiTiet> gymVariants = variants.stream()
+                        .filter(v -> {
+                            String name = v.getSanPham().getTenSanPham().toLowerCase();
+                            return name.contains("metcon") || name.contains("nano x3") || name.contains("nano x2");
+                        }).collect(Collectors.toList());
+
+                dotGiamGiaRepository.save(DotGiamGia.builder()
+                        .tenChienDich("Bứt Phá Giới Hạn - Gym & Training Deal")
+                        .giaTriGiam(10)
+                        .ngayBatDau(LocalDateTime.now().minusDays(2))
+                        .ngayKetThuc(LocalDateTime.now().plusDays(28))
+                        .trangThai(1)
+                        .sanPhamChiTiets(gymVariants)
+                        .build());
+
+                // 9.4 Expired Promotion
+                SanPhamChiTiet v4 = variants.stream().filter(v -> v.getMaSku().contains("BTS")).findFirst().orElse(variants.get(0));
                 dotGiamGiaRepository.save(DotGiamGia.builder()
                         .tenChienDich("Khuyến mãi Tết Ất Tỵ 2025")
                         .giaTriGiam(10)

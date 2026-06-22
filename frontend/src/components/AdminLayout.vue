@@ -62,6 +62,10 @@
           <span class="menu-icon">👥</span>
           <span class="menu-text" v-if="!isSidebarCollapsed">Khách hàng</span>
         </router-link>
+        <router-link to="/admin/chat" class="menu-item" active-class="active">
+          <span class="menu-icon">💬</span>
+          <span class="menu-text" v-if="!isSidebarCollapsed">Hỗ trợ chat</span>
+        </router-link>
         <router-link v-if="authStore.isAdmin" to="/admin/staffs" class="menu-item" active-class="active">
           <span class="menu-icon">👨‍💼</span>
           <span class="menu-text" v-if="!isSidebarCollapsed">Nhân viên</span>

@@ -220,7 +220,11 @@
               <div class="receipt-summary-block">
                 <div class="receipt-sum-row">
                   <span>Tổng tiền hàng:</span>
-                  <span>{{ formatPrice(selectedInvoice.totalAmount) }}</span>
+                  <span>{{ formatPrice(getInvoiceSubtotal(selectedInvoice)) }}</span>
+                </div>
+                <div v-if="selectedInvoice.tienGiamGia > 0" class="receipt-sum-row text-red">
+                  <span>Giảm giá (Voucher):</span>
+                  <span>- {{ formatPrice(selectedInvoice.tienGiamGia) }}</span>
                 </div>
                 <div class="receipt-sum-row highlight">
                   <span>Khách phải trả:</span>
@@ -485,6 +489,10 @@ function printInvoice() {
             justify-content: space-between;
             margin: 4px 0;
           }
+          .receipt-sum-row.text-red {
+            color: #d32f2f;
+            font-weight: bold;
+          }
           .receipt-sum-row.highlight {
             border-top: 1px solid #000;
             padding-top: 8px;
@@ -524,6 +532,14 @@ function formatDateTime(dateStr) {
     hour: '2-digit',
     minute: '2-digit'
   });
+}
+
+function getInvoiceSubtotal(inv) {
+  if (!inv) return 0;
+  if (inv.orderDetails && inv.orderDetails.length > 0) {
+    return inv.orderDetails.reduce((sum, item) => sum + (item.subTotal || (item.unitPrice * item.quantity)), 0);
+  }
+  return (inv.totalAmount || 0) + (inv.tienGiamGia || 0);
 }
 </script>
 
@@ -1092,6 +1108,11 @@ function formatDateTime(dateStr) {
   display: flex;
   justify-content: space-between;
   margin: 3px 0;
+}
+
+.receipt-sum-row.text-red {
+  color: #dc3545;
+  font-weight: bold;
 }
 
 .receipt-sum-row.highlight {

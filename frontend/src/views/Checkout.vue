@@ -1,10 +1,5 @@
 <template>
   <div class="checkout-page-container">
-    <!-- Sandbox Warning Alert Banner -->
-    <div class="sandbox-warning-alert-banner">
-      ⚠️ SYSTEM NOTICE: Sandbox / Testing Simulation Mode Active (Chế độ Thử nghiệm Giả lập)
-    </div>
-
     <!-- Steps Stepper Indicator -->
     <div class="checkout-stepper-gofit">
       <div :class="['step-node', { active: currentStep >= 1, completed: currentStep > 1 }]">
@@ -30,6 +25,27 @@
       <div v-if="currentStep === 1" class="checkout-main-content">
         <form @submit.prevent="goToPaymentStep" class="checkout-form-panel">
           <h3 class="section-title">📦 Thông Tin Giao Nhận Hàng</h3>
+          
+          <!-- Multiple Saved Addresses Section -->
+          <div v-if="authStore.user" class="saved-addresses-section">
+            <div class="saved-addresses-header">
+              <span class="addresses-section-title">📍 Sổ địa chỉ giao nhận (Đa địa chỉ)</span>
+              <button type="button" class="btn-change-address" @click="showAddressModal = true">
+                Thay đổi địa chỉ
+              </button>
+            </div>
+            
+            <div class="active-address-card-checkout" v-if="selectedAddressLabel">
+              <div class="addr-card-badge-row">
+                <span class="addr-label-badge">{{ selectedAddressLabel }}</span>
+                <span class="default-badge" v-if="selectedAddressIsDefault">Mặc định</span>
+              </div>
+              <div class="addr-receiver-info">
+                <strong>{{ form.name }}</strong> | <span>{{ form.phone }}</span>
+              </div>
+              <p class="addr-text">{{ form.address || 'Chưa thiết lập địa chỉ giao nhận' }}</p>
+            </div>
+          </div>
           
           <div class="form-row-two">
             <div class="form-group">
@@ -89,15 +105,17 @@
 
           <div class="button-footer">
             <router-link to="/cart" class="btn-back-link">Quay lại giỏ hàng</router-link>
-            <button type="submit" class="btn-next-step">TIẾP TỤC THANH TOÁN →</button>
+            <button type="submit" class="btn-next-step" :disabled="hasStockErrors">
+              {{ hasStockErrors ? 'Vui lòng sửa lại số lượng' : 'TIẾP TỤC THANH TOÁN →' }}
+            </button>
           </div>
         </form>
       </div>
 
-      <!-- STEP 2: Simulated Payment Gateway Sandbox -->
+      <!-- STEP 2: Payment Selection -->
       <div v-if="currentStep === 2" class="checkout-main-content">
         <div class="checkout-form-panel">
-          <h3 class="section-title">💳 Phương Thức Thanh Toán Giả Lập</h3>
+          <h3 class="section-title">💳 Phương Thức Thanh Toán</h3>
           
           <div class="payment-methods-selector">
             <label class="pay-method-option" :class="{ active: form.paymentMethod === 'COD' }">
@@ -113,8 +131,8 @@
               <input type="radio" v-model="form.paymentMethod" value="VNPAY" class="radio-input" />
               <span class="pay-icon">💳</span>
               <div class="pay-details">
-                <span class="pay-title">Ví điện tử / Cổng thanh toán VNPAY (Sandbox)</span>
-                <span class="pay-desc">Cổng thanh toán điện tử mô phỏng Sandbox, hỗ trợ quét mã QR hoặc nhập thẻ ATM nội địa.</span>
+                <span class="pay-title">Ví điện tử / Cổng thanh toán VNPAY</span>
+                <span class="pay-desc">Cổng thanh toán điện tử an toàn, hỗ trợ quét mã QR bằng ứng dụng ngân hàng hoặc thẻ ATM nội địa.</span>
               </div>
             </label>
           </div>
@@ -124,19 +142,19 @@
             <!-- COD Details -->
             <div v-if="form.paymentMethod === 'COD'" class="sandbox-cod-box">
               <p>📦 <strong>Nhận hàng thanh toán trực tiếp (COD):</strong></p>
-              <p class="cod-note">Bạn sẽ thanh toán tổng cộng <strong class="text-blue">{{ formatPrice(cartStore.totalPrice + form.shippingFee) }}</strong> bằng tiền mặt cho nhân viên giao hàng khi nhận được giày.</p>
+              <p class="cod-note">Bạn sẽ thanh toán tổng cộng <strong class="text-blue">{{ formatPrice(cartStore.totalPrice + form.shippingFee - discountAmount) }}</strong> bằng tiền mặt cho nhân viên giao hàng khi nhận được giày.</p>
             </div>
 
-            <!-- VNPAY Sandbox Simulator Details -->
+            <!-- VNPAY Secure Payment Details -->
             <div v-if="form.paymentMethod === 'VNPAY'" class="sandbox-vnpay-box">
               <!-- VNPAY Header -->
               <div class="vnpay-header">
                 <div class="vnpay-logo-bar">
                   <span class="vnpay-logo-red">VN</span><span class="vnpay-logo-blue">PAY</span>
-                  <span class="vnpay-badge">SANDBOX SIMULATOR</span>
+                  <span class="vnpay-badge">🔒 THANH TOÁN BẢO MẬT</span>
                 </div>
                 <div class="vnpay-order-total-bar">
-                  Số tiền thanh toán: <strong class="vnpay-amount">{{ formatPrice(cartStore.totalPrice + form.shippingFee) }}</strong>
+                  Số tiền thanh toán: <strong class="vnpay-amount">{{ formatPrice(cartStore.totalPrice + form.shippingFee - discountAmount) }}</strong>
                 </div>
                 <div class="qr-timer">Hiệu lực: <span class="timer-red">{{ formattedTime }}</span></div>
               </div>
@@ -180,12 +198,12 @@
                   <!-- ATM Card details form -->
                   <div class="vnpay-atm-form">
                     <div class="form-group">
-                      <label class="form-label-card">Số thẻ ATM (NCB Test: 9704198526131432198)</label>
+                      <label class="form-label-card">Số thẻ ATM</label>
                       <input 
                         type="text" 
                         v-model="vnpayCard.number" 
                         class="form-input" 
-                        placeholder="9704 19xx xxxx xxxx" 
+                        placeholder="9704 1985 2613 1432 198 (Thẻ NCB Thử Nghiệm)" 
                         maxlength="19"
                       />
                     </div>
@@ -216,7 +234,7 @@
                       @click="autoFillVnpayTestCard" 
                       class="btn-vnpay-autofill"
                     >
-                      ⚡ Tự động điền thẻ test VNPAY
+                      ⚡ Sử dụng thẻ thanh toán thử nghiệm
                     </button>
                   </div>
                 </div>
@@ -240,10 +258,11 @@
               type="button" 
               @click="submitOrder" 
               class="btn-checkout-action-gofit"
-              :disabled="submitting || (form.paymentMethod === 'VNPAY' && countdownSeconds === 0)"
+              :disabled="submitting || (form.paymentMethod === 'VNPAY' && countdownSeconds === 0) || hasStockErrors"
             >
               <span v-if="submitting">Đang xử lý đơn hàng...</span>
-              <span v-else>XÁC NHẬN ĐẶT HÀNG & THANH TOÁN ({{ formatPrice(cartStore.totalPrice + form.shippingFee) }})</span>
+              <span v-else-if="hasStockErrors">Vui lòng sửa lại số lượng</span>
+              <span v-else>XÁC NHẬN ĐẶT HÀNG & THANH TOÁN ({{ formatPrice(cartStore.totalPrice + form.shippingFee - discountAmount) }})</span>
             </button>
           </div>
         </div>
@@ -262,7 +281,7 @@
             <h4>Thông tin đơn hàng của bạn</h4>
             <div class="details-grid-gofit">
               <div class="details-col">
-                <p>Mã đơn hàng: <strong class="text-blue">{{ createdOrder?.maHoaDon || tempOrderCode }}</strong></p>
+                <p>Mã đơn hàng: <strong class="text-blue">{{ createdOrder?.orderCode || createdOrder?.maHoaDon || tempOrderCode }}</strong></p>
                 <p>Người nhận: <strong>{{ form.name }}</strong></p>
                 <p>Số điện thoại: <strong>{{ form.phone }}</strong></p>
               </div>
@@ -272,9 +291,24 @@
                 <p>Hình thức: <strong>{{ getPaymentMethodName(form.paymentMethod) }}</strong></p>
               </div>
             </div>
-            <div class="order-total-bar">
-              <span>Tổng số tiền đã thanh toán/COD:</span>
-              <strong class="total-pay-text">{{ formatPrice(cartStore.totalPrice + form.shippingFee) }}</strong>
+            
+            <div class="order-summary-success-details">
+              <div class="success-summary-row">
+                <span>Tạm tính (tiền sản phẩm):</span>
+                <span>{{ formatPrice(getCreatedOrderSubtotal()) }}</span>
+              </div>
+              <div v-if="createdOrder?.tienGiamGia > 0" class="success-summary-row text-red">
+                <span>Giảm giá (Voucher <span class="voucher-code-badge" v-if="createdOrder?.voucherCode">{{ createdOrder.voucherCode }}</span>):</span>
+                <span>- {{ formatPrice(createdOrder.tienGiamGia) }}</span>
+              </div>
+              <div class="success-summary-row">
+                <span>Phí vận chuyển:</span>
+                <span>+ {{ formatPrice(form.shippingFee) }}</span>
+              </div>
+              <div class="success-summary-row total-row">
+                <span>Tổng số tiền thanh toán/COD:</span>
+                <strong class="total-pay-text">{{ formatPrice((createdOrder?.totalAmount || 0) + form.shippingFee) }}</strong>
+              </div>
             </div>
           </div>
 
@@ -282,7 +316,16 @@
           <div class="tracking-timeline-stepper">
             <h3 class="stepper-title">🚚 Theo Dõi Tiến Trình Vận Chuyển</h3>
             
-            <div class="stepper-timeline">
+            <!-- Cancelled Order Banner -->
+            <div v-if="orderTrackingStatus === 4" class="order-cancelled-banner-checkout">
+              <span class="cancelled-icon">⚠️</span>
+              <div class="cancelled-details">
+                <h4>Đơn hàng đã bị hủy</h4>
+                <p>Hệ thống ghi nhận trạng thái HỦY của đơn hàng này. Mọi biến thể sản phẩm liên quan đã được tự động hoàn trả tồn kho.</p>
+              </div>
+            </div>
+
+            <div v-else class="stepper-timeline">
               <!-- Stage 0: Created -->
               <div class="timeline-node" :class="{ completed: orderTrackingStatus >= 0, active: orderTrackingStatus === 0 }">
                 <div class="node-icon">📝</div>
@@ -306,9 +349,9 @@
               <div class="timeline-node" :class="{ completed: orderTrackingStatus >= 2, active: orderTrackingStatus === 2 }">
                 <div class="node-icon">🚚</div>
                 <div class="node-details">
-                  <span class="node-title">Đang giao hàng ({{ form.shippingCarrier }})</span>
-                  <span class="node-time" v-if="orderTrackingStatus >= 2">Đơn hàng đã bàn giao cho bưu tá {{ form.shippingCarrier }}. Mã vận đơn: GOFIT-VN-8824.</span>
-                  <span class="node-time" v-else>Đang chờ bàn giao vận chuyển...</span>
+                  <span class="node-title">Đang giao hàng</span>
+                  <span class="node-time" v-if="orderTrackingStatus >= 2">Đơn hàng đã bàn giao cho bưu tá {{ form.shippingCarrier }}.</span>
+                  <span class="node-time" v-else>Đang chờ bàn giao...</span>
                 </div>
               </div>
 
@@ -323,23 +366,44 @@
               </div>
             </div>
 
+            <!-- Detailed Tracking Log History -->
+            <div class="tracking-logs-container">
+              <h4 class="logs-title">📋 Lịch sử hành trình</h4>
+              <div class="logs-list">
+                <div v-for="(log, idx) in getOrderLogs(createdOrder)" :key="idx" class="log-item" :class="log.class">
+                  <div class="log-left">
+                    <span class="log-icon-circle">{{ log.icon }}</span>
+                    <div class="log-line-connector" v-if="idx < getOrderLogs(createdOrder).length - 1"></div>
+                  </div>
+                  <div class="log-right">
+                    <div class="log-header-row">
+                      <span class="log-status-title">{{ log.title }}</span>
+                      <span class="log-timestamp">{{ log.time }}</span>
+                    </div>
+                    <p class="log-description">{{ log.desc }}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <!-- Demo Interactive timeline controls -->
             <div class="simulation-controls-box">
-              <span class="sim-badge">DEMO SIMULATOR</span>
-              <p>Mô phỏng vận chuyển: Nhấn nút bên dưới để cập nhật nhanh trạng thái vận đơn cho đơn hàng thực tế này.</p>
+              <span class="sim-badge">⚙️ HÀNH TRÌNH VẬN ĐƠN (QUẢN TRỊ VIÊN)</span>
+              <p>Chức năng Quản trị viên: Mô phỏng cập nhật trạng thái vận đơn trực tiếp vào CSDL để kiểm thử đồng bộ hệ thống.</p>
               <button 
                 @click="advanceTrackingStatus" 
                 class="btn-advance-status" 
-                :disabled="orderTrackingStatus === 3"
+                :disabled="orderTrackingStatus === 3 || orderTrackingStatus === 4"
               >
-                {{ orderTrackingStatus === 3 ? 'Đơn Hàng Đã Giao Thành Công' : 'CẬP NHẬT TIẾN ĐỘ TIẾP THEO (TEST) →' }}
+                {{ orderTrackingStatus === 3 ? 'Đơn Hàng Đã Giao Thành Công' : (orderTrackingStatus === 4 ? 'Đơn Hàng Đã Bị Hủy' : 'CẬP NHẬT TIẾN ĐỘ GIAO HÀNG →') }}
               </button>
             </div>
           </div>
 
           <div class="action-success-footer">
-            <router-link to="/products" class="btn-shop-now-gofit">MUA SẮM TIẾP TỤC</router-link>
-            <router-link to="/" class="btn-back-home-gofit">QUAY LẠI TRANG CHỦ</router-link>
+            <router-link to="/account" class="btn-shop-now-gofit">XEM LỊCH SỬ ĐƠN HÀNG</router-link>
+            <router-link to="/products" class="btn-back-home-gofit">TIẾP TỤC MUA SẮM</router-link>
+            <router-link to="/" class="btn-back-link">QUAY LẠI TRANG CHỦ</router-link>
           </div>
         </div>
       </div>
@@ -358,9 +422,15 @@
               <span class="sum-item-sku">SKU: {{ item.maSku }}</span>
             </div>
             <div class="sum-item-values">
-              <span class="sum-qty">x {{ item.quantity }}</span>
+              <div class="qty-adjust-controls-checkout">
+                <button type="button" class="btn-qty-adj" @click="decreaseQty(item)">-</button>
+                <span class="sum-qty">{{ item.quantity }}</span>
+                <button type="button" class="btn-qty-adj" @click="increaseQty(item)">+</button>
+              </div>
               <span class="sum-price">{{ formatPrice(item.giaBan * item.quantity) }}</span>
+              <button type="button" class="btn-remove-checkout" @click="removeItem(item)">❌</button>
             </div>
+            <div class="stock-warning-text" v-if="stockErrors[item.variantId]">{{ stockErrors[item.variantId] }}</div>
           </div>
         </div>
         
@@ -376,31 +446,180 @@
             <span v-else class="text-muted">Chọn đơn vị vận chuyển</span>
           </div>
 
+          <!-- Voucher Input Section -->
+          <div class="summary-voucher-section">
+            <div class="voucher-header-row">
+              <label class="form-label-voucher">🎟️ Mã giảm giá</label>
+              <button v-if="availableVouchers.length > 0" type="button" class="btn-show-vouchers" @click="showVoucherList = !showVoucherList">
+                {{ showVoucherList ? 'Ẩn' : `Xem ${availableVouchers.length} mã khả dụng` }}
+              </button>
+            </div>
+
+            <!-- Auto-apply badge -->
+            <div v-if="autoAppliedCode && appliedVoucher && appliedVoucher.maVoucher === autoAppliedCode" class="auto-apply-badge">
+              <span class="auto-badge-icon">✨</span>
+              <span>Đã tự động áp dụng mã tốt nhất cho bạn</span>
+            </div>
+
+            <!-- Available vouchers list -->
+            <div v-if="showVoucherList && availableVouchers.length > 0" class="voucher-list">
+              <div 
+                v-for="v in availableVouchers" 
+                :key="v.id" 
+                :class="['voucher-list-item', { 'vl-active': appliedVoucher && appliedVoucher.id === v.id }]"
+                @click="selectVoucher(v)"
+              >
+                <div class="vl-left">
+                  <div class="vl-code">{{ v.maVoucher }}</div>
+                  <div class="vl-name">{{ v.tenVoucher }}</div>
+                  <div class="vl-condition">Đơn tối thiểu: {{ formatPrice(v.donToiThieu) }} · Còn {{ v.soLuong }} lượt</div>
+                </div>
+                <div class="vl-right">
+                  <div class="vl-discount">-{{ formatPrice(getVoucherDiscount(v)) }}</div>
+                  <div v-if="appliedVoucher && appliedVoucher.id === v.id" class="vl-applied-tag">Đang dùng</div>
+                  <div v-else class="vl-use-tag">Áp dụng</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="voucher-input-group">
+              <input 
+                type="text" 
+                v-model="voucherCodeInput" 
+                placeholder="Nhập mã giảm giá..." 
+                class="form-input voucher-input" 
+                :disabled="!!appliedVoucher"
+              />
+              <button 
+                type="button" 
+                @click="appliedVoucher ? removeVoucher() : applyVoucherCode()" 
+                :class="['btn-voucher-action', { 'btn-remove': !!appliedVoucher }]"
+              >
+                {{ appliedVoucher ? 'Hủy' : 'Áp dụng' }}
+              </button>
+            </div>
+            <p v-if="voucherError" class="voucher-error-msg">{{ voucherError }}</p>
+            <p v-if="voucherMessage" class="voucher-success-msg">{{ voucherMessage }}</p>
+          </div>
+
+          <div v-if="discountAmount > 0" class="summary-row voucher-discount-row">
+            <span>Giảm giá (Voucher: {{ appliedVoucher?.maVoucher }}):</span>
+            <strong class="discount-red-text">- {{ formatPrice(discountAmount) }}</strong>
+          </div>
+
           <div class="summary-total-row">
             <span>TỔNG THANH TOÁN:</span>
-            <span class="total-val">{{ formatPrice(cartStore.totalPrice + form.shippingFee) }}</span>
+            <span class="total-val">{{ formatPrice(cartStore.totalPrice + form.shippingFee - discountAmount) }}</span>
           </div>
         </div>
       </div>
 
     </div>
   </div>
+
+  <!-- Address Management Modal -->
+  <div class="modal-overlay" v-if="showAddressModal" @click.self="closeAddressModal">
+    <div class="modal-card address-modal">
+      <div class="modal-header">
+        <h3>📍 Sổ Địa Chỉ Giao Nhận Hàng</h3>
+        <button type="button" class="close-modal-btn" @click="closeAddressModal">&times;</button>
+      </div>
+      
+      <div class="modal-body">
+        <!-- List of Saved Addresses -->
+        <div class="saved-addresses-list">
+          <div 
+            v-for="addr in savedAddresses" 
+            :key="addr.id" 
+            class="saved-address-item"
+            :class="{ selected: selectedAddressId === addr.id }"
+          >
+            <div class="address-item-left" @click="selectSavedAddress(addr)">
+              <div class="item-badge-row">
+                <span class="badge-label">{{ addr.label }}</span>
+                <span class="badge-default" v-if="addr.isDefault">Mặc định</span>
+              </div>
+              <div class="item-receiver">
+                <strong>{{ addr.name }}</strong> | {{ addr.phone }}
+              </div>
+              <div class="item-address-text">{{ addr.address }}</div>
+            </div>
+            <div class="address-item-right">
+              <button type="button" class="btn-delete-address" @click="deleteSavedAddress(addr.id)" v-if="savedAddresses.length > 1">
+                ❌
+              </button>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Add New Address Form -->
+        <div class="add-address-form-box">
+          <h4>➕ Thêm địa chỉ mới</h4>
+          <div class="form-row-two">
+            <div class="form-group">
+              <label class="form-label-sm">Tên gợi nhớ (ví dụ: Nhà riêng, Công ty)</label>
+              <input type="text" v-model="newAddrForm.label" placeholder="Nhà riêng" class="form-input-sm" />
+            </div>
+            <div class="form-group">
+              <label class="form-label-sm">Họ tên người nhận *</label>
+              <input type="text" v-model="newAddrForm.name" placeholder="Nguyễn Văn A" class="form-input-sm" />
+            </div>
+          </div>
+          <div class="form-row-two mt-3">
+            <div class="form-group">
+              <label class="form-label-sm">Số điện thoại *</label>
+              <input type="tel" v-model="newAddrForm.phone" placeholder="0901234567" class="form-input-sm" />
+            </div>
+            <div class="form-group">
+              <label class="form-label-sm">Địa chỉ chi tiết *</label>
+              <input type="text" v-model="newAddrForm.address" placeholder="Số nhà, tên đường, phường/xã..." class="form-input-sm" />
+            </div>
+          </div>
+          <div class="form-group-checkbox mt-3">
+            <label class="checkbox-container">
+              <input type="checkbox" v-model="newAddrForm.isDefault" />
+              Đặt làm địa chỉ mặc định
+            </label>
+          </div>
+          <button type="button" class="btn-save-new-address" @click="addNewAddress">
+            Lưu Địa Chỉ Mới
+          </button>
+        </div>
+      </div>
+      
+      <div class="modal-footer">
+        <button type="button" class="btn-modal-cancel" @click="closeAddressModal">Đóng</button>
+      </div>
+    </div>
+  </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, onUnmounted } from 'vue';
+import { ref, computed, watch, onUnmounted, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useCartStore } from '../stores/cart';
+import { useAuthStore } from '../stores/auth';
 import api from '../utils/api';
 
 const router = useRouter();
 const cartStore = useCartStore();
+const authStore = useAuthStore();
 
 const currentStep = ref(1);
 const tempOrderCode = ref(`GF-2026-${Math.floor(100000 + Math.random() * 900000)}`);
 const createdOrder = ref(null);
 const submitting = ref(false);
 const submitError = ref('');
+
+const voucherCodeInput = ref('');
+const appliedVoucher = ref(null);
+const voucherMessage = ref('');
+const voucherError = ref('');
+const discountAmount = ref(0);
+const availableVouchers = ref([]);
+const showVoucherList = ref(false);
+const autoAppliedCode = ref('');
+const loadingVouchers = ref(false);
 
 const form = ref({
   name: '',
@@ -411,6 +630,173 @@ const form = ref({
   shippingFee: 30000,
   paymentMethod: 'COD'
 });
+
+const showAddressModal = ref(false);
+const savedAddresses = ref([]);
+const selectedAddressId = ref(null);
+const selectedAddressLabel = ref('');
+const selectedAddressIsDefault = ref(false);
+
+const newAddrForm = ref({
+  label: '',
+  name: '',
+  phone: '',
+  address: '',
+  isDefault: false
+});
+
+const variantStocks = ref({});
+const stockErrors = ref({});
+
+const hasStockErrors = computed(() => {
+  return Object.keys(stockErrors.value).length > 0;
+});
+
+function selectSavedAddress(addr) {
+  selectedAddressId.value = addr.id;
+  selectedAddressLabel.value = addr.label;
+  selectedAddressIsDefault.value = addr.isDefault;
+  
+  form.value.name = addr.name;
+  form.value.phone = addr.phone;
+  form.value.address = addr.address;
+}
+
+function closeAddressModal() {
+  showAddressModal.value = false;
+  resetNewAddressForm();
+}
+
+function resetNewAddressForm() {
+  newAddrForm.value = {
+    label: '',
+    name: '',
+    phone: '',
+    address: '',
+    isDefault: false
+  };
+}
+
+function addNewAddress() {
+  const name = newAddrForm.value.name.trim();
+  const phone = newAddrForm.value.phone.trim();
+  const address = newAddrForm.value.address.trim();
+
+  if (!name || !phone || !address) {
+    alert('Vui lòng nhập đầy đủ thông tin tên, số điện thoại và địa chỉ giao hàng!');
+    return;
+  }
+
+  if (name.length < 2) {
+    alert('Họ tên người nhận không hợp lệ (tối thiểu 2 ký tự).');
+    return;
+  }
+
+  const phoneRegex = /^(03|05|07|08|09)\d{8}$/;
+  if (!phoneRegex.test(phone)) {
+    alert('Số điện thoại không đúng định dạng Việt Nam (phải gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08, hoặc 09).');
+    return;
+  }
+
+  if (address.length < 10) {
+    alert('Địa chỉ nhận hàng quá ngắn. Vui lòng nhập chi tiết địa chỉ giao hàng (số nhà, tên đường, phường/xã, quận/huyện) để đảm bảo giao hàng chính xác.');
+    return;
+  }
+  
+  const label = newAddrForm.value.label.trim() || 'Địa chỉ mới';
+  
+  const newAddr = {
+    id: Date.now(),
+    label,
+    name,
+    phone,
+    address,
+    isDefault: newAddrForm.value.isDefault
+  };
+  
+  if (newAddr.isDefault) {
+    savedAddresses.value.forEach(a => a.isDefault = false);
+  }
+  
+  savedAddresses.value.push(newAddr);
+  localStorage.setItem(`addresses_${authStore.user?.tenDangNhap || 'default'}`, JSON.stringify(savedAddresses.value));
+  
+  selectSavedAddress(newAddr);
+  closeAddressModal();
+}
+
+function deleteSavedAddress(id) {
+  if (confirm('Bạn có chắc chắn muốn xóa địa chỉ này khỏi sổ địa chỉ không?')) {
+    const wasSelected = selectedAddressId.value === id;
+    savedAddresses.value = savedAddresses.value.filter(a => a.id !== id);
+    localStorage.setItem(`addresses_${authStore.user?.tenDangNhap || 'default'}`, JSON.stringify(savedAddresses.value));
+    
+    if (wasSelected && savedAddresses.value.length > 0) {
+      selectSavedAddress(savedAddresses.value[0]);
+    }
+  }
+}
+
+async function validateStock() {
+  const uniqueProductIds = [...new Set(cartStore.items.map(item => item.id))];
+  const stocks = {};
+  const errors = {};
+  
+  try {
+    await Promise.all(uniqueProductIds.map(async (productId) => {
+      const response = await api.get(`/admin/products/${productId}`);
+      const productData = response.value ? response.value : (response.data ? response.data : null);
+      if (productData && productData.bienTheList) {
+        productData.bienTheList.forEach(variant => {
+          stocks[variant.id] = variant.soLuongTon;
+        });
+      }
+    }));
+    
+    cartStore.items.forEach(item => {
+      const stock = stocks[item.variantId];
+      if (stock !== undefined) {
+        variantStocks.value[item.variantId] = stock;
+        if (item.quantity > stock) {
+          errors[item.variantId] = `Vượt quá tồn kho! Trong kho chỉ còn ${stock} đôi.`;
+        }
+      }
+    });
+    
+    stockErrors.value = errors;
+  } catch (error) {
+    console.error('Lỗi khi kiểm tra tồn kho:', error);
+  }
+}
+
+function increaseQty(item) {
+  const currentStock = variantStocks.value[item.variantId] || 999;
+  if (item.quantity >= currentStock) {
+    alert(`Không thể tăng! Số lượng tồn kho tối đa là ${currentStock}.`);
+    return;
+  }
+  cartStore.updateQuantity(item.variantId || item.id, item.quantity + 1);
+  validateStock();
+}
+
+function decreaseQty(item) {
+  if (item.quantity <= 1) {
+    if (confirm('Bạn có muốn xóa sản phẩm này khỏi giỏ hàng?')) {
+      cartStore.removeFromCart(item.variantId || item.id);
+      validateStock();
+    }
+  } else {
+    cartStore.updateQuantity(item.variantId || item.id, item.quantity - 1);
+    validateStock();
+  }
+}
+
+function removeItem(item) {
+  if (confirm('Bạn có muốn xóa sản phẩm này khỏi giỏ hàng?')) {
+    cartStore.removeFromCart(item.variantId || item.id);
+    validateStock();
+  }
+}
 
 const vnpaySelectedBank = ref('NCB');
 const vnpayCard = ref({
@@ -427,6 +813,110 @@ let timerInterval = null;
 const orderTrackingStatus = ref(0);
 let trackingInterval = null;
 
+onMounted(async () => {
+  if (authStore.user) {
+    form.value.name = authStore.user.hoTen || '';
+    form.value.phone = authStore.user.soDienThoai || '';
+    
+    // Multiple addresses book initialization
+    const stored = localStorage.getItem(`addresses_${authStore.user.tenDangNhap || 'default'}`);
+    if (stored) {
+      savedAddresses.value = JSON.parse(stored);
+    } else {
+      const defaultAddress = authStore.user.diaChi || '';
+      savedAddresses.value = [
+        { id: 1, label: 'Nhà riêng (Mặc định)', address: defaultAddress, name: authStore.user.hoTen || 'Khách Hàng', phone: authStore.user.soDienThoai || '0901234567', isDefault: true }
+      ];
+      if (defaultAddress) {
+        localStorage.setItem(`addresses_${authStore.user.tenDangNhap || 'default'}`, JSON.stringify(savedAddresses.value));
+      }
+    }
+    
+    const activeAddr = savedAddresses.value.find(a => a.isDefault) || savedAddresses.value[0];
+    if (activeAddr) {
+      selectSavedAddress(activeAddr);
+    }
+  }
+  
+  // Auto-apply best voucher on load
+  await fetchAndAutoApplyBestVoucher();
+  
+  // Validate stock of cart items
+  await validateStock();
+});
+
+async function fetchAndAutoApplyBestVoucher() {
+  if (cartStore.items.length === 0) return;
+  loadingVouchers.value = true;
+  try {
+    const response = await api.get('/vouchers/available', {
+      params: { orderAmount: cartStore.totalPrice }
+    });
+    const list = response.data || response;
+    availableVouchers.value = Array.isArray(list) ? list : [];
+    
+    if (availableVouchers.value.length > 0 && !appliedVoucher.value) {
+      // Find the voucher that gives the best discount
+      let bestVoucher = null;
+      let bestDiscount = 0;
+      const orderAmt = cartStore.totalPrice;
+      
+      for (const v of availableVouchers.value) {
+        let disc = 0;
+        if (v.loaiVoucher === 1) {
+          disc = v.giaTriGiam;
+        } else if (v.loaiVoucher === 0) {
+          disc = orderAmt * (v.giaTriGiam / 100);
+          if (v.giaTriGiamToiDa && disc > v.giaTriGiamToiDa) {
+            disc = v.giaTriGiamToiDa;
+          }
+        }
+        if (disc > orderAmt) disc = orderAmt;
+        if (disc > bestDiscount) {
+          bestDiscount = disc;
+          bestVoucher = v;
+        }
+      }
+      
+      if (bestVoucher) {
+        appliedVoucher.value = bestVoucher;
+        voucherCodeInput.value = bestVoucher.maVoucher;
+        autoAppliedCode.value = bestVoucher.maVoucher;
+        calculateDiscount(bestVoucher);
+        voucherMessage.value = `✨ Tự động áp dụng mã tốt nhất: ${bestVoucher.tenVoucher}`;
+      }
+    }
+  } catch (e) {
+    console.error('Lỗi tải danh sách voucher:', e);
+  } finally {
+    loadingVouchers.value = false;
+  }
+}
+
+function selectVoucher(voucher) {
+  appliedVoucher.value = voucher;
+  voucherCodeInput.value = voucher.maVoucher;
+  calculateDiscount(voucher);
+  voucherError.value = '';
+  voucherMessage.value = `Áp dụng thành công mã: ${voucher.tenVoucher}`;
+  showVoucherList.value = false;
+}
+
+function getVoucherDiscount(voucher) {
+  const orderAmt = cartStore.totalPrice;
+  let disc = 0;
+  if (voucher.loaiVoucher === 1) {
+    disc = voucher.giaTriGiam;
+  } else if (voucher.loaiVoucher === 0) {
+    disc = orderAmt * (voucher.giaTriGiam / 100);
+    if (voucher.giaTriGiamToiDa && disc > voucher.giaTriGiamToiDa) {
+      disc = voucher.giaTriGiamToiDa;
+    }
+  }
+  if (disc > orderAmt) disc = orderAmt;
+  return disc;
+}
+
 function formatPrice(value) {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
 }
@@ -441,6 +931,27 @@ function goToPaymentStep() {
     router.push('/products');
     return;
   }
+  
+  const name = form.value.name.trim();
+  const phone = form.value.phone.trim();
+  const address = form.value.address.trim();
+
+  if (!name || name.length < 2) {
+    alert('Họ tên người nhận không hợp lệ (tối thiểu 2 ký tự).');
+    return;
+  }
+
+  const phoneRegex = /^(03|05|07|08|09)\d{8}$/;
+  if (!phoneRegex.test(phone)) {
+    alert('Số điện thoại không đúng định dạng Việt Nam (phải gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08, hoặc 09).');
+    return;
+  }
+
+  if (!address || address.length < 10) {
+    alert('Địa chỉ nhận hàng quá ngắn. Vui lòng nhập chi tiết địa chỉ giao hàng (số nhà, tên đường, phường/xã, quận/huyện) để đảm bảo hàng được giao chính xác.');
+    return;
+  }
+
   currentStep.value = 2;
 }
 
@@ -449,6 +960,71 @@ function autoFillVnpayTestCard() {
   vnpayCard.value.holder = 'NGUYEN VAN A';
   vnpayCard.value.expiry = '07/15';
   vnpaySelectedBank.value = 'NCB';
+}
+
+async function applyVoucherCode() {
+  if (!voucherCodeInput.value.trim()) {
+    voucherError.value = 'Vui lòng nhập mã giảm giá!';
+    voucherMessage.value = '';
+    return;
+  }
+  try {
+    voucherError.value = '';
+    voucherMessage.value = 'Đang kiểm tra mã...';
+    
+    const response = await api.get('/vouchers/apply', {
+      params: {
+        code: voucherCodeInput.value.trim().toUpperCase(),
+        orderAmount: cartStore.totalPrice
+      }
+    });
+    
+    const voucher = response.value ? response.value : (response.data ? response.data : response);
+    appliedVoucher.value = voucher;
+    voucherError.value = '';
+    voucherMessage.value = `Áp dụng thành công mã: ${voucher.tenVoucher}`;
+    
+    calculateDiscount(voucher);
+  } catch (error) {
+    console.error('Lỗi áp dụng voucher:', error);
+    appliedVoucher.value = null;
+    discountAmount.value = 0;
+    const errorMsg = error.response?.data?.message || error.message || 'Mã giảm giá không hợp lệ hoặc đã hết hạn.';
+    voucherError.value = errorMsg;
+    voucherMessage.value = '';
+  }
+}
+
+function calculateDiscount(voucher) {
+  if (!voucher) {
+    discountAmount.value = 0;
+    return;
+  }
+  let discount = 0;
+  const orderAmount = cartStore.totalPrice;
+  
+  if (voucher.loaiVoucher === 1) { // Tiền mặt
+    discount = voucher.giaTriGiam;
+  } else if (voucher.loaiVoucher === 0) { // Phần trăm
+    const percent = voucher.giaTriGiam / 100;
+    discount = orderAmount * percent;
+    if (voucher.giaTriGiamToiDa && discount > voucher.giaTriGiamToiDa) {
+      discount = voucher.giaTriGiamToiDa;
+    }
+  }
+  
+  if (discount > orderAmount) {
+    discount = orderAmount;
+  }
+  discountAmount.value = discount;
+}
+
+function removeVoucher() {
+  appliedVoucher.value = null;
+  voucherCodeInput.value = '';
+  discountAmount.value = 0;
+  voucherMessage.value = '';
+  voucherError.value = '';
 }
 
 function startTimer() {
@@ -491,7 +1067,7 @@ watch([currentStep, () => form.value.paymentMethod], ([step, method]) => {
 function getPaymentMethodName(method) {
   switch (method) {
     case 'COD': return 'Thanh toán tiền mặt khi giao hàng (COD)';
-    case 'VNPAY': return 'Ví điện tử / Cổng thanh toán VNPAY (Sandbox)';
+    case 'VNPAY': return 'Ví điện tử / Cổng thanh toán VNPAY';
     default: return method;
   }
 }
@@ -499,6 +1075,14 @@ function getPaymentMethodName(method) {
 async function submitOrder() {
   if (cartStore.items.length === 0) {
     submitError.value = 'Giỏ hàng trống!';
+    return;
+  }
+
+  // Validate stock levels before submit
+  await validateStock();
+  if (Object.keys(stockErrors.value).length > 0) {
+    submitError.value = 'Một số sản phẩm vượt quá số lượng tồn kho!';
+    alert('❌ Đặt hàng thất bại: Vui lòng điều chỉnh lại số lượng sản phẩm vượt quá số lượng tồn kho trước khi đặt hàng.');
     return;
   }
 
@@ -521,9 +1105,11 @@ async function submitOrder() {
       customerName: form.value.name,
       customerPhone: form.value.phone,
       deliveryAddress: `${form.value.address} (Vận chuyển: ${form.value.shippingCarrier} - Phí: ${form.value.shippingFee}đ)`,
-      paymentMethod: getPaymentMethodName(form.value.paymentMethod) + vnpayInfo,
+      paymentMethod: form.value.paymentMethod === 'VNPAY' ? `VNPAY (${vnpaySelectedBank.value})` : 'COD',
       note: form.value.note || 'Không có ghi chú',
       status: 0, // Chờ xác nhận
+      customerUserId: authStore.user?.id || null,
+      voucherCode: appliedVoucher.value ? appliedVoucher.value.maVoucher : null,
       orderDetails: cartStore.items.map(item => ({
         productVariantId: item.variantId || item.id,
         quantity: item.quantity
@@ -538,7 +1124,7 @@ async function submitOrder() {
     
     // Switch to step 3 and start tracking progress timeline
     currentStep.value = 3;
-    startTrackingSimulation();
+    startOrderPolling();
   } catch (error) {
     console.error('Lỗi đặt hàng:', error);
     const errorMsg = error.response?.data?.message || error.message || 'Có lỗi xảy ra khi tạo đơn hàng. Vui lòng kiểm tra lại số lượng tồn kho.';
@@ -549,33 +1135,149 @@ async function submitOrder() {
   }
 }
 
-function advanceTrackingStatus() {
-  if (orderTrackingStatus.value < 3) {
-    orderTrackingStatus.value++;
+function getCreatedOrderSubtotal() {
+  if (!createdOrder.value) return 0;
+  if (createdOrder.value.orderDetails && createdOrder.value.orderDetails.length > 0) {
+    return createdOrder.value.orderDetails.reduce((sum, item) => sum + (item.subTotal || (item.unitPrice * item.quantity)), 0);
+  }
+  return (createdOrder.value.totalAmount || 0) + (createdOrder.value.tienGiamGia || 0);
+}
+
+let pollingInterval = null;
+
+function startOrderPolling() {
+  orderTrackingStatus.value = 0;
+  if (pollingInterval) clearInterval(pollingInterval);
+  
+  pollingInterval = setInterval(async () => {
+    if (!createdOrder.value || !createdOrder.value.id) return;
+    try {
+      const response = await api.get(`/admin/orders/${createdOrder.value.id}`);
+      const data = response.value ? response.value : (response.data ? response.data : null);
+      if (data) {
+        createdOrder.value = data;
+        orderTrackingStatus.value = data.status !== undefined ? data.status : data.trangThai;
+        if (orderTrackingStatus.value === 3 || orderTrackingStatus.value === 4) {
+          clearInterval(pollingInterval);
+        }
+      }
+    } catch (error) {
+      console.error('Lỗi khi đồng bộ trạng thái đơn hàng (polling):', error);
+    }
+  }, 4000);
+}
+
+async function advanceTrackingStatus() {
+  if (!createdOrder.value || !createdOrder.value.id) return;
+  const currentStatus = createdOrder.value.status !== undefined ? createdOrder.value.status : createdOrder.value.trangThai;
+  if (currentStatus < 3) {
+    const nextStatus = currentStatus + 1;
+    try {
+      const response = await api.put(`/admin/orders/${createdOrder.value.id}/status`, { status: nextStatus });
+      const data = response.value ? response.value : (response.data ? response.data : null);
+      if (data) {
+        createdOrder.value = data;
+        orderTrackingStatus.value = data.status !== undefined ? data.status : data.trangThai;
+      }
+    } catch (error) {
+      console.error('Lỗi khi cập nhật tiến độ giao hàng:', error);
+      alert('Không thể cập nhật trạng thái đơn hàng.');
+    }
   }
 }
 
-function startTrackingSimulation() {
-  orderTrackingStatus.value = 0;
-  if (trackingInterval) clearInterval(trackingInterval);
+function formatDateTime(date) {
+  if (!date) return '';
+  return date.toLocaleString('vi-VN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+function getOrderLogs(order) {
+  if (!order) return [];
+  const logs = [];
+  const createdStr = order.createdDate || order.ngayTao;
+  if (!createdStr) return [];
   
-  trackingInterval = setInterval(() => {
-    if (orderTrackingStatus.value < 3) {
-      orderTrackingStatus.value++;
-    } else {
-      clearInterval(trackingInterval);
-    }
-  }, 12000); // 12 seconds per step
+  const createdDate = new Date(createdStr);
+  const status = order.status !== undefined ? order.status : order.trangThai;
+  
+  logs.push({
+    title: 'Đơn hàng đã đặt thành công',
+    desc: 'Hệ thống đã ghi nhận đơn hàng. Chờ người bán xác nhận và đóng gói.',
+    time: formatDateTime(createdDate),
+    icon: '📝',
+    class: 'completed'
+  });
+  
+  if (status >= 1 && status !== 4) {
+    const confTime = new Date(createdDate.getTime() + 2 * 60 * 1000);
+    logs.push({
+      title: 'Đã xác nhận đơn hàng',
+      desc: 'Nhân viên kho đã kiểm tra tồn kho, chuẩn bị đóng gói sản phẩm.',
+      time: formatDateTime(confTime),
+      icon: '✔️',
+      class: 'completed'
+    });
+  }
+  
+  if (status >= 2 && status !== 4) {
+    const shipTime = new Date(createdDate.getTime() + 5 * 60 * 1000);
+    logs.push({
+      title: 'Đơn hàng đang được giao',
+      desc: `Đơn hàng đã được bàn giao cho đối tác bưu tá.`,
+      time: formatDateTime(shipTime),
+      icon: '🚚',
+      class: 'completed'
+    });
+  }
+  
+  if (status === 3) {
+    const compTime = new Date(createdDate.getTime() + 15 * 60 * 1000);
+    logs.push({
+      title: 'Giao hàng thành công',
+      desc: 'Người nhận đã ký xác nhận nhận hàng và thanh toán thành công.',
+      time: formatDateTime(compTime),
+      icon: '🤝',
+      class: 'completed'
+    });
+  }
+  
+  if (status === 4) {
+    const cancelTime = new Date(createdDate.getTime() + 3 * 60 * 1000);
+    logs.push({
+      title: 'Đơn hàng đã bị hủy',
+      desc: 'Hệ thống ghi nhận trạng thái HỦY đơn hàng. Tồn kho biến thể đã được tự động cộng trả lại.',
+      time: formatDateTime(cancelTime),
+      icon: '❌',
+      class: 'cancelled'
+    });
+  }
+  
+  return logs.reverse();
 }
 
 onUnmounted(() => {
   stopTimer();
-  if (trackingInterval) clearInterval(trackingInterval);
+  if (pollingInterval) clearInterval(pollingInterval);
 });
+
+function resolveImageUrl(url) {
+  if (!url) return '/gofit_default_shoe.png';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
+    return url;
+  }
+  const cleanPath = url.startsWith('/') ? url : '/' + url;
+  return 'http://localhost:8080' + cleanPath;
+}
 
 function getItemImage(item) {
   if (item && item.anhChinh) {
-    return item.anhChinh;
+    return resolveImageUrl(item.anhChinh);
   }
   const name = item ? item.tenSanPham : '';
   if (!name) return '/gofit_default_shoe.png';
@@ -600,18 +1302,7 @@ function handleImageError(e) {
   padding: 1.5rem 0;
 }
 
-.sandbox-warning-alert-banner {
-  background-color: #fef3c7; /* Soft amber */
-  border: 1px solid #fcd34d;
-  color: #d97706; /* Dark amber text */
-  padding: 0.85rem 1rem;
-  border-radius: var(--border-radius-sm);
-  font-size: 0.88rem;
-  font-weight: 700;
-  text-align: center;
-  margin-bottom: 1.5rem;
-  letter-spacing: 0.5px;
-}
+
 
 /* Stepper Indicator */
 .checkout-stepper-gofit {
@@ -896,11 +1587,11 @@ function handleImageError(e) {
   color: var(--text-secondary);
 }
 
-/* Payment Sandbox Details Boxes */
+/* Payment Secure Details Boxes */
 .payment-sandbox-details {
-  border: 1px dashed var(--accent-color);
+  border: 1px solid var(--glass-border);
   background-color: var(--bg-secondary);
-  border-radius: var(--border-radius-sm);
+  border-radius: var(--border-radius-md);
   padding: 1.5rem;
   margin-bottom: 2rem;
   position: relative;
@@ -956,11 +1647,11 @@ function handleImageError(e) {
 }
 
 .vnpay-badge {
-  background-color: #e02020;
+  background-color: #10b981; /* Secured Emerald Green */
   color: #ffffff;
   font-size: 0.65rem;
   font-weight: 800;
-  padding: 0.15rem 0.4rem;
+  padding: 0.15rem 0.45rem;
   border-radius: 3px;
   letter-spacing: 0.5px;
 }
@@ -1333,6 +2024,39 @@ function handleImageError(e) {
   font-weight: 900;
 }
 
+.order-summary-success-details {
+  margin-top: 1.2rem;
+  border-top: 1px dashed var(--glass-border);
+  padding-top: 1rem;
+}
+
+.success-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.45rem;
+}
+
+.success-summary-row strong {
+  color: #002d62;
+}
+
+.success-summary-row.text-red {
+  color: #dc3545;
+  font-weight: 600;
+}
+
+.success-summary-row.total-row {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--glass-border);
+  padding-top: 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #002d62;
+}
+
 /* TIMELINE STEPPER */
 .tracking-timeline-stepper {
   max-width: 600px;
@@ -1432,10 +2156,10 @@ function handleImageError(e) {
   color: var(--accent-color);
 }
 
-/* Simulator controller styling */
+/* Administrative controller styling */
 .simulation-controls-box {
-  background-color: rgba(0, 130, 195, 0.03);
-  border: 1px dashed var(--accent-color);
+  background-color: var(--bg-secondary);
+  border: 1px dashed var(--text-secondary);
   border-radius: var(--border-radius-md);
   padding: 1.25rem;
   margin-top: 2rem;
@@ -1443,7 +2167,7 @@ function handleImageError(e) {
 }
 
 .sim-badge {
-  background-color: var(--accent-color);
+  background-color: #4b5563; /* Cool gray for administrative control badge */
   color: #ffffff;
   font-size: 0.68rem;
   font-weight: 800;
@@ -1667,5 +2391,652 @@ function handleImageError(e) {
     flex-direction: column;
     gap: 0.75rem;
   }
+}
+
+/* Voucher section in Summary */
+.summary-voucher-section {
+  border-top: 1px dashed var(--glass-border);
+  border-bottom: 1px dashed var(--glass-border);
+  padding: 1rem 0;
+  margin: 0.5rem 0;
+}
+
+.voucher-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.form-label-voucher {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #002d62;
+  letter-spacing: 0.3px;
+}
+
+.btn-show-vouchers {
+  background: none;
+  border: none;
+  color: var(--accent-color);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 0;
+  transition: color 0.2s;
+}
+.btn-show-vouchers:hover {
+  color: var(--accent-hover);
+}
+
+/* Auto-apply badge */
+.auto-apply-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+  border: 1px solid #6ee7b7;
+  border-radius: 8px;
+  padding: 0.45rem 0.75rem;
+  margin-bottom: 0.6rem;
+  animation: fadeSlideIn 0.4s ease;
+}
+.auto-badge-icon { font-size: 1rem; }
+.auto-apply-badge span:last-child {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #047857;
+}
+
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Voucher list dropdown */
+.voucher-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 0.65rem;
+  max-height: 220px;
+  overflow-y: auto;
+  animation: fadeSlideIn 0.3s ease;
+}
+.voucher-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(255,255,255,0.7);
+  border: 1.5px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.55rem 0.7rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.voucher-list-item:hover {
+  border-color: var(--accent-color);
+  background: rgba(0, 130, 195, 0.04);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(0,130,195,0.08);
+}
+.voucher-list-item.vl-active {
+  border-color: #10b981;
+  background: linear-gradient(135deg, rgba(16,185,129,0.06), rgba(16,185,129,0.02));
+}
+.vl-left { flex: 1; min-width: 0; }
+.vl-code {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #002d62;
+  letter-spacing: 0.5px;
+}
+.vl-name {
+  font-size: 0.68rem;
+  color: #475569;
+  font-weight: 600;
+  margin-top: 1px;
+}
+.vl-condition {
+  font-size: 0.6rem;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+.vl-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+  margin-left: 0.5rem;
+}
+.vl-discount {
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: #ef4444;
+}
+.vl-applied-tag {
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: #10b981;
+  background: #ecfdf5;
+  padding: 1px 6px;
+  border-radius: 99px;
+  border: 1px solid #6ee7b7;
+}
+.vl-use-tag {
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: var(--accent-color);
+  background: rgba(0,130,195,0.08);
+  padding: 1px 6px;
+  border-radius: 99px;
+  border: 1px solid rgba(0,130,195,0.2);
+}
+
+.voucher-input-group {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.voucher-input {
+  flex-grow: 1;
+  padding: 0.55rem;
+  font-size: 0.85rem;
+}
+
+.btn-voucher-action {
+  background-color: var(--accent-color);
+  color: #ffffff;
+  border: none;
+  padding: 0.55rem 1rem;
+  font-weight: 700;
+  font-size: 0.82rem;
+  border-radius: var(--border-radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.btn-voucher-action:hover {
+  background-color: var(--accent-hover);
+}
+
+.btn-voucher-action.btn-remove {
+  background-color: #ef4444;
+}
+
+.btn-voucher-action.btn-remove:hover {
+  background-color: #dc2626;
+}
+
+.voucher-error-msg {
+  color: #ef4444;
+  font-size: 0.75rem;
+  font-weight: 700;
+  margin-top: 0.4rem;
+  margin-bottom: 0;
+}
+
+.voucher-success-msg {
+  color: #10b981;
+  font-size: 0.75rem;
+  font-weight: 700;
+  margin-top: 0.4rem;
+  margin-bottom: 0;
+}
+
+.voucher-discount-row {
+  animation: fadeIn 0.3s ease;
+}
+
+.discount-red-text {
+  color: #ef4444;
+}
+
+/* Detailed Tracking Logs */
+.tracking-logs-container {
+  margin-top: 2.2rem;
+  background-color: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  padding: 1.25rem;
+  border: 1px solid var(--glass-border);
+}
+
+.logs-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #002d62;
+  margin-bottom: 1.2rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+}
+
+.logs-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.log-item {
+  display: flex;
+  gap: 1.2rem;
+}
+
+.log-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.log-icon-circle {
+  width: 30px;
+  height: 30px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--glass-border);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  z-index: 5;
+}
+
+.log-item.completed:first-child .log-icon-circle {
+  background-color: #e6f4ea;
+  border-color: #34a853;
+  box-shadow: 0 0 8px rgba(52, 168, 83, 0.4);
+}
+
+.log-item.cancelled:first-child .log-icon-circle {
+  background-color: #fce8e6;
+  border-color: #ea4335;
+  box-shadow: 0 0 8px rgba(234, 67, 53, 0.4);
+}
+
+.log-line-connector {
+  width: 2px;
+  flex-grow: 1;
+  background-color: var(--glass-border);
+  margin: 0.2rem 0;
+  min-height: 25px;
+}
+
+.log-right {
+  flex-grow: 1;
+  padding-bottom: 1.5rem;
+  text-align: left;
+}
+
+.log-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.25rem;
+}
+
+.log-status-title {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #002d62;
+}
+
+.log-item.completed:first-child .log-status-title {
+  color: #34a853;
+}
+
+.log-item.cancelled:first-child .log-status-title {
+  color: #ea4335;
+}
+
+.log-timestamp {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  opacity: 0.7;
+  font-weight: 600;
+}
+
+.log-description {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin: 0;
+  line-height: 1.4;
+}
+
+.order-cancelled-banner-checkout {
+  background-color: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  border-radius: 8px;
+  padding: 1rem;
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  text-align: left;
+  margin-bottom: 1.5rem;
+}
+
+.order-cancelled-banner-checkout .cancelled-icon {
+  font-size: 1.8rem;
+}
+
+.order-cancelled-banner-checkout h4 {
+  margin: 0 0 0.2rem 0;
+  color: #ea4335;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.order-cancelled-banner-checkout p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.voucher-code-badge {
+  background-color: #fee2e2;
+  color: #ef4444;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.1rem 0.3rem;
+  border-radius: 4px;
+  border: 1px solid #fca5a5;
+  margin-left: 0.25rem;
+  text-transform: uppercase;
+  display: inline-block;
+  line-height: 1.2;
+}
+
+/* Quantity adjust controls in checkout */
+.summary-item {
+  flex-wrap: wrap;
+}
+
+.qty-adjust-controls-checkout {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  padding: 0.15rem 0.35rem;
+}
+
+.btn-qty-adj {
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 0.25rem;
+  font-size: 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+}
+
+.btn-qty-adj:hover {
+  background-color: var(--bg-tertiary);
+}
+
+.btn-remove-checkout {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 0.75rem;
+  padding: 0.25rem;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+
+.btn-remove-checkout:hover {
+  opacity: 1;
+}
+
+.stock-warning-text {
+  color: #ef4444;
+  font-size: 0.72rem;
+  font-weight: 700;
+  margin-top: 0.25rem;
+  width: 100%;
+  text-align: left;
+}
+
+/* Saved addresses section in checkout */
+.saved-addresses-section {
+  background-color: rgba(0, 130, 195, 0.03);
+  border: 1px dashed var(--accent-color);
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.saved-addresses-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.addresses-section-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #002d62;
+  text-transform: uppercase;
+}
+
+.btn-change-address {
+  background-color: #ffffff;
+  border: 1px solid var(--accent-color);
+  color: var(--accent-color);
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 0.3rem 0.65rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-change-address:hover {
+  background-color: rgba(0, 130, 195, 0.05);
+}
+
+.active-address-card-checkout {
+  background-color: #ffffff;
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  padding: 0.75rem;
+  text-align: left;
+}
+
+.addr-card-badge-row {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.addr-label-badge {
+  background-color: #e0f2fe;
+  color: #0369a1;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
+.addr-receiver-info {
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  margin-bottom: 0.25rem;
+}
+
+.addr-text {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* Address Management Modal */
+.address-modal {
+  max-width: 600px !important;
+}
+
+.saved-addresses-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: 250px;
+  overflow-y: auto;
+  margin-bottom: 1.5rem;
+  padding-right: 0.5rem;
+}
+
+.saved-address-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  padding: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  background-color: #ffffff;
+}
+
+.saved-address-item:hover {
+  border-color: var(--accent-color);
+  background-color: rgba(0, 130, 195, 0.01);
+}
+
+.saved-address-item.selected {
+  border-color: var(--accent-color);
+  background-color: rgba(0, 130, 195, 0.03);
+  box-shadow: 0 0 0 1px var(--accent-color);
+}
+
+.address-item-left {
+  flex-grow: 1;
+  text-align: left;
+}
+
+.item-badge-row {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.badge-label {
+  background-color: #f1f5f9;
+  color: #475569;
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 0.1rem 0.3rem;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
+.badge-default {
+  background-color: #d1fae5;
+  color: #065f46;
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 0.1rem 0.3rem;
+  border-radius: 4px;
+}
+
+.item-receiver {
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  margin-bottom: 0.2rem;
+}
+
+.item-address-text {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.btn-delete-address {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.add-address-form-box {
+  border-top: 1px solid var(--glass-border);
+  padding-top: 1.25rem;
+}
+
+.add-address-form-box h4 {
+  margin-top: 0;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #002d62;
+  text-align: left;
+}
+
+.form-label-sm {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #002d62;
+  text-align: left;
+}
+
+.form-input-sm {
+  width: 100%;
+  padding: 0.55rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  font-size: 0.8rem;
+  outline: none;
+  background-color: var(--bg-secondary);
+}
+
+.form-input-sm:focus {
+  border-color: var(--accent-color);
+  background-color: #ffffff;
+}
+
+.form-group-checkbox {
+  display: flex;
+  align-items: center;
+  margin-top: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.checkbox-container {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+}
+
+.btn-save-new-address {
+  background-color: var(--accent-color);
+  color: #ffffff;
+  border: none;
+  font-weight: 800;
+  font-size: 0.8rem;
+  padding: 0.55rem 1.25rem;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 2px 6px rgba(0, 130, 195, 0.15);
+}
+
+.btn-save-new-address:hover {
+  background-color: var(--accent-hover);
 }
 </style>

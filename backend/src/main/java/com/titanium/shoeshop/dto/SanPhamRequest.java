@@ -10,6 +10,7 @@ import java.util.List;
 @Builder
 public class SanPhamRequest {
     private String tenSanPham;
+    private String maSanPham;
     private Long idThuongHieu;
     private Long idDanhMuc;
     private Integer idDeGiay;
@@ -20,6 +21,17 @@ public class SanPhamRequest {
     private String tieuDeSeo;
     private String moTaSeo;
     private Byte trangThai;
-    private List<String> hinhAnhList;
+    private String gioiTinh;
+    private List<HinhAnhRequest> hinhAnhList;
     private List<SanPhamChiTietRequest> bienTheList;
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class HinhAnhRequest {
+        private String duongDanAnh;
+        private Integer idMauSac;
+    }
 }

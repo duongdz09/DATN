@@ -456,6 +456,78 @@ function closeModal() {
 
 async function submitForm() {
   modalError.value = '';
+  
+  // Validations
+  const username = (form.value.tenDangNhap || '').trim();
+  if (!username) {
+    modalError.value = 'Tên đăng nhập không được để trống!';
+    return;
+  }
+  const usernamePattern = /^[a-zA-Z0-9_]{3,20}$/;
+  if (!usernamePattern.test(username)) {
+    modalError.value = 'Tên đăng nhập phải dài từ 3-20 ký tự, chỉ chứa chữ cái, số và dấu gạch dưới (_)';
+    return;
+  }
+  
+  if (!isEdit.value) {
+    const password = form.value.matKhau;
+    if (!password || password.length < 6) {
+      modalError.value = 'Mật khẩu bắt buộc và phải có ít nhất 6 ký tự!';
+      return;
+    }
+  } else {
+    const password = form.value.matKhau;
+    if (password && password.length < 6) {
+      modalError.value = 'Mật khẩu mới phải có ít nhất 6 ký tự!';
+      return;
+    }
+  }
+  
+  const fullname = (form.value.hoTen || '').trim();
+  if (!fullname) {
+    modalError.value = 'Họ và tên không được để trống!';
+    return;
+  }
+  if (fullname.length < 3) {
+    modalError.value = 'Họ và tên phải có ít nhất 3 ký tự!';
+    return;
+  }
+  
+  const emailVal = (form.value.email || '').trim();
+  if (!emailVal) {
+    modalError.value = 'Email liên hệ không được để trống!';
+    return;
+  }
+  const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+  if (!emailPattern.test(emailVal)) {
+    modalError.value = 'Email không đúng định dạng!';
+    return;
+  }
+  
+  const phone = (form.value.soDienThoai || '').trim();
+  if (phone) {
+    const phonePattern = /^(0[3|5|7|8|9])[0-9]{8}$/;
+    if (!phonePattern.test(phone)) {
+      modalError.value = 'Số điện thoại không hợp lệ (Phải là 10 số bắt đầu bằng 03/05/07/08/09)';
+      return;
+    }
+  }
+  
+  const points = form.value.diemTichLuy;
+  if (points !== null && points !== undefined && (isNaN(points) || points < 0)) {
+    modalError.value = 'Điểm tích lũy không được âm!';
+    return;
+  }
+  
+  const avatar = (form.value.anhDaiDien || '').trim();
+  if (avatar) {
+    const urlPattern = /^(https?:\/\/)?([\w.-]+)+([\w\-_.~:/?#[\]@!$&'()*+,;=.]+)+$/;
+    if (!urlPattern.test(avatar)) {
+      modalError.value = 'Đường dẫn ảnh đại diện không hợp lệ!';
+      return;
+    }
+  }
+  
   saving.value = true;
   
   try {

@@ -11,6 +11,7 @@ import java.util.List;
 public class SanPhamResponse {
     private Long id;
     private String tenSanPham;
+    private String maSanPham;
     private String duongDanTinh;
     private Long idThuongHieu;
     private String tenThuongHieu;
@@ -27,6 +28,20 @@ public class SanPhamResponse {
     private String tieuDeSeo;
     private String moTaSeo;
     private Byte trangThai;
-    private List<String> hinhAnhList;
+    private String gioiTinh;
+    private List<HinhAnhResponse> hinhAnhList;
     private List<SanPhamChiTietResponse> bienTheList;
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class HinhAnhResponse {
+        private Long id;
+        private String duongDanAnh;
+        private Boolean laAnhChinh;
+        private Integer thuTuHienThi;
+        private Integer idMauSac;
+    }
 }

@@ -90,6 +90,7 @@
                 <th class="col-code">MÃ ĐƠN</th>
                 <th>KHÁCH HÀNG</th>
                 <th>SỐ ĐIỆN THOẠI</th>
+                <th>PHÍ SHIP</th>
                 <th>TỔNG TIỀN</th>
                 <th>NGÀY TẠO</th>
                 <th>TRẠNG THÁI</th>
@@ -106,7 +107,10 @@
                   </div>
                 </td>
                 <td>{{ o.customerPhone || 'Không có' }}</td>
-                <td class="font-bold text-indigo">{{ formatPrice(o.totalAmount) }}</td>
+                <td>{{ formatPrice(extractShippingFee(o.deliveryAddress)) }}</td>
+                <td class="font-bold text-indigo">
+                  {{ formatPrice((o.totalAmount || 0) + extractShippingFee(o.deliveryAddress)) }}
+                </td>
                 <td class="text-muted">{{ formatDateTime(o.createdDate) }}</td>
                 <td>
                   <span :class="['status-badge-inline', getStatusClass(o.status)]">
@@ -190,8 +194,22 @@
                   </tbody>
                   <tfoot>
                     <tr>
-                      <td colspan="3" class="text-right font-bold">Tổng thanh toán:</td>
-                      <td class="text-right font-bold text-indigo text-lg">{{ formatPrice(selectedOrder.totalAmount) }}</td>
+                      <td colspan="3" class="text-right font-bold">Tạm tính:</td>
+                      <td class="text-right font-bold text-indigo">{{ formatPrice(getOrderSubtotal(selectedOrder)) }}</td>
+                    </tr>
+                    <tr v-if="selectedOrder.tienGiamGia > 0">
+                      <td colspan="3" class="text-right font-bold text-red">Giảm giá (Voucher <span class="voucher-code-badge" v-if="selectedOrder.voucherCode">{{ selectedOrder.voucherCode }}</span>):</td>
+                      <td class="text-right font-bold text-red">- {{ formatPrice(selectedOrder.tienGiamGia) }}</td>
+                    </tr>
+                    <tr v-if="extractShippingFee(selectedOrder.deliveryAddress) > 0">
+                      <td colspan="3" class="text-right font-bold text-blue">Phí giao hàng:</td>
+                      <td class="text-right font-bold text-blue">+ {{ formatPrice(extractShippingFee(selectedOrder.deliveryAddress)) }}</td>
+                    </tr>
+                    <tr>
+                      <td colspan="3" class="text-right font-bold text-lg">Tổng thanh toán:</td>
+                      <td class="text-right font-bold text-indigo text-lg">
+                        {{ formatPrice((selectedOrder.totalAmount || 0) + extractShippingFee(selectedOrder.deliveryAddress)) }}
+                      </td>
                     </tr>
                   </tfoot>
                 </table>
@@ -482,6 +500,20 @@ function formatDateTime(dateStr) {
     minute: '2-digit'
   });
 }
+
+function getOrderSubtotal(order) {
+  if (!order) return 0;
+  if (order.orderDetails && order.orderDetails.length > 0) {
+    return order.orderDetails.reduce((sum, item) => sum + (item.subTotal || (item.unitPrice * item.quantity)), 0);
+  }
+  return (order.totalAmount || 0) + (order.tienGiamGia || 0);
+}
+
+function extractShippingFee(deliveryAddress) {
+  if (!deliveryAddress) return 0;
+  const match = deliveryAddress.match(/Phí:\s*(\d+)đ/);
+  return match ? parseInt(match[1]) : 0;
+}
 </script>
 
 <style scoped>
@@ -489,6 +521,10 @@ function formatDateTime(dateStr) {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
+}
+
+.text-red {
+  color: #dc3545;
 }
 
 .page-header {
@@ -1172,5 +1208,19 @@ function formatDateTime(dateStr) {
 
 .btn-modal-cancel:hover {
   background-color: #cbd5e1;
+}
+
+.voucher-code-badge {
+  background-color: #fee2e2;
+  color: #ef4444;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.1rem 0.3rem;
+  border-radius: 4px;
+  border: 1px solid #fca5a5;
+  margin-left: 0.25rem;
+  text-transform: uppercase;
+  display: inline-block;
+  line-height: 1.2;
 }
 </style>

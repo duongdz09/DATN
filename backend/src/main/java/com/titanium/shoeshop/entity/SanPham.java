@@ -39,6 +39,9 @@ public class SanPham {
     @Column(name = "ten_san_pham", length = 255, nullable = false)
     private String tenSanPham;
 
+    @Column(name = "ma_san_pham", length = 50, unique = true)
+    private String maSanPham;
+
     @Column(name = "duong_dan_tinh", length = 255, unique = true)
     private String duongDanTinh;
 
@@ -59,8 +62,22 @@ public class SanPham {
     @Builder.Default
     private Byte trangThai = 1;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "gioi_tinh", length = 20)
+    @Builder.Default
+    private GioiTinh gioiTinh = GioiTinh.UNISEX;
+
     @Version
     @Column(name = "phien_ban")
     @Builder.Default
     private Integer phienBan = 0;
+
+    @PrePersist
+    public void prePersist() {
+        if (this.maSanPham == null || this.maSanPham.trim().isEmpty()) {
+            this.maSanPham = "SP-" + java.util.UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        } else {
+            this.maSanPham = this.maSanPham.trim().toUpperCase();
+        }
+    }
 }

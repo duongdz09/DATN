@@ -30,15 +30,26 @@
             <div class="form-card">
               <h2 class="card-title">Thông tin cơ bản</h2>
               
-              <div class="form-group">
-                <label class="form-label required">Tên sản phẩm</label>
-                <input 
-                  type="text" 
-                  v-model="productForm.tenSanPham" 
-                  placeholder="Ví dụ: Giày Sneaker Nam Thể Thao Nike Air Max"
-                  class="form-input" 
-                  required
-                />
+              <div class="form-row">
+                <div class="form-group col-half">
+                  <label class="form-label required">Tên sản phẩm</label>
+                  <input 
+                    type="text" 
+                    v-model="productForm.tenSanPham" 
+                    placeholder="Ví dụ: Giày Sneaker Nam Thể Thao Nike Air Max"
+                    class="form-input" 
+                    required
+                  />
+                </div>
+                <div class="form-group col-half">
+                  <label class="form-label">Mã sản phẩm</label>
+                  <input 
+                    type="text" 
+                    v-model="productForm.maSanPham" 
+                    placeholder="Ví dụ: SP-AM90 (Tự sinh nếu để trống)"
+                    class="form-input" 
+                  />
+                </div>
               </div>
 
               <div class="form-row">
@@ -82,8 +93,8 @@
                 </div>
               </div>
 
-              <div class="form-row">
-                <div class="form-group col-half">
+              <div class="form-row-triple">
+                <div class="form-group">
                   <label class="form-label required">Khối lượng (Gram)</label>
                   <input 
                     type="number" 
@@ -94,10 +105,18 @@
                     required
                   />
                 </div>
-                <div class="form-group col-half">
+                <div class="form-group">
+                  <label class="form-label required">Đối tượng (Giới tính)</label>
+                  <select v-model="productForm.gioiTinh" class="form-select" required>
+                    <option value="UNISEX">Unisex (Cả nam và nữ)</option>
+                    <option value="NAM">Giày Nam</option>
+                    <option value="NU">Giày Nữ</option>
+                  </select>
+                </div>
+                <div class="form-group">
                   <label class="form-label">Trạng thái kinh doanh</label>
                   <select v-model.number="productForm.trangThai" class="form-select">
-                    <option :value="1">Đang bán (Hiển thị ở cửa hàng)</option>
+                    <option :value="1">Đang bán (Hiển thị)</option>
                     <option :value="0">Tạm ẩn (Nháp / Ngừng bán)</option>
                   </select>
                 </div>
@@ -143,30 +162,63 @@
             <div class="form-card">
               <h2 class="card-title">Hình ảnh sản phẩm</h2>
               
-              <!-- Image Add Section -->
-              <div class="image-input-wrapper">
+              <!-- File Upload and URL Section -->
+              <div class="file-upload-wrapper">
+                <input 
+                  type="file" 
+                  multiple 
+                  accept="image/*" 
+                  @change="onFileUploaded" 
+                  class="file-upload-input" 
+                  id="fileUpload" 
+                  style="display: none;" 
+                />
+                <label for="fileUpload" class="btn-upload-file-label">
+                  <span class="upload-icon">📁</span> Chọn ảnh từ máy tính (Có thể chọn nhiều)
+                </label>
+              </div>
+
+              <div class="image-input-wrapper" style="margin-top: 1rem;">
                 <input 
                   type="text" 
                   v-model="newImageUrl" 
-                  placeholder="Nhập link hình ảnh (URL)..."
+                  placeholder="Hoặc nhập link hình ảnh (URL)..."
                   class="form-input text-url"
                   @keyup.enter="addImage"
                 />
                 <button type="button" @click="addImage" class="btn-add-image">Thêm</button>
               </div>
               
-              <p class="image-tip">Nhập URL ảnh từ nguồn bên ngoài (ví dụ: Imgur, Cloudinary) để hiển thị trong gian hàng.</p>
+              <p class="image-tip">Cho phép tải lên nhiều file cùng lúc từ máy tính hoặc nhập liên kết hình ảnh trực tiếp.</p>
 
               <!-- Image Previews -->
-              <div class="image-gallery" v-if="productForm.hinhAnhList.length > 0">
+              <div class="image-gallery-custom" v-if="productForm.hinhAnhList.length > 0">
                 <div 
                   v-for="(img, idx) in productForm.hinhAnhList" 
                   :key="idx" 
-                  class="image-item"
+                  class="image-item-custom"
                 >
-                  <img :src="img" alt="Product Image Preview" @error="handleImageError" />
-                  <span class="badge-main-img" v-if="idx === 0">Ảnh chính</span>
-                  <button type="button" @click="removeImage(idx)" class="btn-remove-image" title="Xóa ảnh">&times;</button>
+                  <div class="image-preview-wrapper">
+                    <img :src="typeof img === 'object' ? img.duongDanAnh : img" alt="Product Image Preview" @error="handleImageError" />
+                    <span class="badge-main-img" v-if="idx === 0">Ảnh chính</span>
+                    <button type="button" @click="removeImage(idx)" class="btn-remove-image-custom" title="Xóa ảnh">&times;</button>
+                  </div>
+                  
+                  <div class="image-color-selector">
+                    <select 
+                      v-model="img.idMauSac"
+                      class="form-select-mini"
+                    >
+                      <option :value="null">Ảnh dùng chung</option>
+                      <option 
+                        v-for="color in productColors" 
+                        :key="color.id" 
+                        :value="color.id"
+                      >
+                        Màu: {{ color.tenMau }}
+                      </option>
+                    </select>
+                  </div>
                 </div>
               </div>
               
@@ -402,7 +454,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import AdminLayout from '../components/AdminLayout.vue';
 import api from '../utils/api';
@@ -426,6 +478,7 @@ const showBulkGen = ref(false);
 
 const productForm = ref({
   tenSanPham: '',
+  maSanPham: '',
   idThuongHieu: null,
   idDanhMuc: null,
   idDeGiay: null,
@@ -436,6 +489,7 @@ const productForm = ref({
   tieuDeSeo: '',
   moTaSeo: '',
   trangThai: 1,
+  gioiTinh: 'UNISEX',
   hinhAnhList: [],
   bienTheList: []
 });
@@ -455,8 +509,13 @@ const bulkForm = ref({
   selectedSizes: [],
   defaultGiaNhap: 720000,
   defaultGiaNiemYet: 1500000,
-  defaultGiaBan: 1200000,
+  defaultGiaBan: 1500000,
   defaultSoLuong: 10
+});
+
+// Sync defaultGiaBan when defaultGiaNiemYet changes
+watch(() => bulkForm.value.defaultGiaNiemYet, (newVal) => {
+  bulkForm.value.defaultGiaBan = newVal;
 });
 
 // Fetch on mount
@@ -490,6 +549,7 @@ async function fetchProductDetails() {
     
     // Mapping product properties
     productForm.value.tenSanPham = data.tenSanPham;
+    productForm.value.maSanPham = data.maSanPham || '';
     productForm.value.idThuongHieu = data.idThuongHieu;
     productForm.value.idDanhMuc = data.idDanhMuc;
     productForm.value.idDeGiay = data.idDeGiay;
@@ -500,6 +560,7 @@ async function fetchProductDetails() {
     productForm.value.tieuDeSeo = data.tieuDeSeo;
     productForm.value.moTaSeo = data.moTaSeo;
     productForm.value.trangThai = data.trangThai;
+    productForm.value.gioiTinh = data.gioiTinh || 'UNISEX';
     productForm.value.hinhAnhList = data.hinhAnhList || [];
     
     // Mapping variants list
@@ -534,12 +595,51 @@ function addImage() {
     return;
   }
   
-  productForm.value.hinhAnhList.push(newImageUrl.value.trim());
+  productForm.value.hinhAnhList.push({
+    duongDanAnh: newImageUrl.value.trim(),
+    idMauSac: null
+  });
   newImageUrl.value = '';
 }
 
 function removeImage(idx) {
   productForm.value.hinhAnhList.splice(idx, 1);
+}
+
+const productColors = computed(() => {
+  if (!productForm.value.bienTheList) return [];
+  const colorIds = [...new Set(productForm.value.bienTheList.map(v => v.idMauSac).filter(Boolean))];
+  return colorIds.map(id => {
+    const c = attributes.value.colors.find(x => x.id == id);
+    return c ? { id: c.id, tenMau: c.name } : null;
+  }).filter(Boolean);
+});
+
+async function onFileUploaded(event) {
+  const files = event.target.files;
+  if (!files || files.length === 0) return;
+
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const response = await api.post('/images/upload', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+      productForm.value.hinhAnhList.push({
+        duongDanAnh: response.data.url,
+        idMauSac: null
+      });
+    } catch (error) {
+      console.error('Lỗi khi tải ảnh lên:', error);
+      alert(`Không thể tải lên ảnh ${file.name}. Lỗi: ${error.response?.data || error.message}`);
+    }
+  }
+  event.target.value = '';
 }
 
 // Add dynamic rows for variants
@@ -641,20 +741,141 @@ function generateVariantMatrix() {
 }
 
 // Final Save Submitter
+// Final Save Submitter
 async function saveProduct() {
   errorMessage.value = '';
   
-  // Basic validation checks
-  if (productForm.value.bienTheList.length === 0) {
+  // 1. Basic product details validations
+  const ten = (productForm.value.tenSanPham || '').trim();
+  if (!ten) {
+    errorMessage.value = 'Tên sản phẩm không được để trống!';
+    return;
+  }
+  if (ten.length < 5) {
+    errorMessage.value = 'Tên sản phẩm phải có ít nhất 5 ký tự!';
+    return;
+  }
+  if (ten.length > 100) {
+    errorMessage.value = 'Tên sản phẩm không được vượt quá 100 ký tự!';
+    return;
+  }
+  
+  if (!productForm.value.idThuongHieu) {
+    errorMessage.value = 'Vui lòng chọn Thương hiệu!';
+    return;
+  }
+  if (!productForm.value.idDanhMuc) {
+    errorMessage.value = 'Vui lòng chọn Danh mục!';
+    return;
+  }
+  if (!productForm.value.idDeGiay) {
+    errorMessage.value = 'Vui lòng chọn Loại đế giày!';
+    return;
+  }
+  if (!productForm.value.idChatLieu) {
+    errorMessage.value = 'Vui lòng chọn Chất liệu!';
+    return;
+  }
+  if (!productForm.value.idCoGiay) {
+    errorMessage.value = 'Vui lòng chọn Loại cổ giày!';
+    return;
+  }
+  
+  const weight = productForm.value.khoiLuongGram;
+  if (weight === null || weight === undefined || isNaN(weight) || weight <= 0) {
+    errorMessage.value = 'Khối lượng phải là số nguyên dương lớn hơn 0!';
+    return;
+  }
+
+  // 2. Images validation
+  if (!productForm.value.hinhAnhList || productForm.value.hinhAnhList.length === 0) {
+    errorMessage.value = 'Sản phẩm phải có ít nhất 1 hình ảnh!';
+    return;
+  }
+
+  // 3. Variants validation
+  if (!productForm.value.bienTheList || productForm.value.bienTheList.length === 0) {
     errorMessage.value = 'Sản phẩm phải có ít nhất 1 biến thể (Màu sắc, kích cỡ, giá và số lượng)!';
     return;
   }
 
-  // Validate variant fields
+  // Set to keep track of unique combinations
+  const colorSizeSet = new Set();
+  const skuSet = new Set();
+
   for (let i = 0; i < productForm.value.bienTheList.length; i++) {
     const v = productForm.value.bienTheList[i];
-    if (!v.idMauSac || !v.idKichCo || !v.maSku || v.giaNhap === null || v.giaBan === null || v.giaNiemYet === null || v.soLuongTon === null) {
-      errorMessage.value = `Dòng biến thể thứ ${i + 1} chứa thông tin rỗng hoặc không hợp lệ. Vui lòng điền đủ tất cả các trường có dấu *.`;
+    const idx = i + 1;
+    
+    // Check required fields
+    if (!v.idMauSac) {
+      errorMessage.value = `Dòng biến thể thứ ${idx}: Chưa chọn Màu sắc!`;
+      return;
+    }
+    if (!v.idKichCo) {
+      errorMessage.value = `Dòng biến thể thứ ${idx}: Chưa chọn Kích cỡ!`;
+      return;
+    }
+    
+    const sku = (v.maSku || '').trim();
+    if (!sku) {
+      errorMessage.value = `Dòng biến thể thứ ${idx}: Chưa nhập Mã SKU!`;
+      return;
+    }
+    if (sku.includes(' ')) {
+      errorMessage.value = `Dòng biến thể thứ ${idx}: Mã SKU không được chứa khoảng trắng!`;
+      return;
+    }
+
+    // Uniqueness checks on frontend
+    const colorSizeKey = `${v.idMauSac}-${v.idKichCo}`;
+    if (colorSizeSet.has(colorSizeKey)) {
+      const colorObj = attributes.value.colors.find(c => c.id == v.idMauSac);
+      const sizeObj = attributes.value.sizes.find(s => s.id == v.idKichCo);
+      const colorName = colorObj ? colorObj.name : 'không xác định';
+      const sizeVal = sizeObj ? sizeObj.value : 'không xác định';
+      errorMessage.value = `Dòng biến thể thứ ${idx}: Tổ hợp Màu: ${colorName} - Size: ${sizeVal} đã bị trùng lặp!`;
+      return;
+    }
+    colorSizeSet.add(colorSizeKey);
+
+    const skuKey = sku.toUpperCase();
+    if (skuSet.has(skuKey)) {
+      errorMessage.value = `Dòng biến thể thứ ${idx}: Mã SKU '${sku}' bị trùng lặp trong danh sách!`;
+      return;
+    }
+    skuSet.add(skuKey);
+
+    // Number validations
+    if (v.giaNhap === null || v.giaNhap === undefined || isNaN(v.giaNhap) || v.giaNhap < 0) {
+      errorMessage.value = `Dòng biến thể thứ ${idx}: Giá nhập phải lớn hơn hoặc bằng 0!`;
+      return;
+    }
+    if (v.giaNiemYet === null || v.giaNiemYet === undefined || isNaN(v.giaNiemYet) || v.giaNiemYet < 0) {
+      errorMessage.value = `Dòng biến thể thứ ${idx}: Giá niêm yết phải lớn hơn hoặc bằng 0!`;
+      return;
+    }
+    if (v.giaBan === null || v.giaBan === undefined || isNaN(v.giaBan) || v.giaBan < 0) {
+      errorMessage.value = `Dòng biến thể thứ ${idx}: Giá bán phải lớn hơn hoặc bằng 0!`;
+      return;
+    }
+
+    // Logical pricing relations
+    if (Number(v.giaBan) > Number(v.giaNiemYet)) {
+      errorMessage.value = `Dòng biến thể thứ ${idx}: Giá bán lẻ không được lớn hơn Giá niêm yết!`;
+      return;
+    }
+    if (Number(v.giaBan) < Number(v.giaNhap)) {
+      errorMessage.value = `Dòng biến thể thứ ${idx}: Giá bán lẻ không được thấp hơn Giá nhập (tránh bán lỗ)!`;
+      return;
+    }
+
+    if (v.soLuongTon === null || v.soLuongTon === undefined || isNaN(v.soLuongTon) || v.soLuongTon < 0) {
+      errorMessage.value = `Dòng biến thể thứ ${idx}: Số lượng tồn kho phải lớn hơn hoặc bằng 0!`;
+      return;
+    }
+    if (v.mucTonKhoToiThieu === null || v.mucTonKhoToiThieu === undefined || isNaN(v.mucTonKhoToiThieu) || v.mucTonKhoToiThieu < 0) {
+      errorMessage.value = `Dòng biến thể thứ ${idx}: Hạn mức báo yếu phải lớn hơn hoặc bằng 0!`;
       return;
     }
   }
@@ -673,6 +894,8 @@ async function saveProduct() {
     console.error('Lỗi khi lưu sản phẩm:', error);
     if (error.response && error.response.data && error.response.data.message) {
       errorMessage.value = `Lỗi hệ thống: ${error.response.data.message}`;
+    } else if (error.response && error.response.data) {
+      errorMessage.value = `Lỗi hệ thống: ${error.response.data}`;
     } else {
       errorMessage.value = 'Có lỗi xảy ra trong quá trình lưu dữ liệu. Kiểm tra trùng lặp mã SKU và thử lại.';
     }
@@ -1288,5 +1511,88 @@ async function saveProduct() {
 @keyframes spin {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
+}
+
+/* Custom Image Uploader & Gallery Styles */
+.file-upload-wrapper {
+  width: 100%;
+}
+.btn-upload-file-label {
+  display: block;
+  text-align: center;
+  padding: 0.8rem 1rem;
+  background-color: #f1f5f9;
+  color: #1e293b;
+  border: 2px dashed #cbd5e1;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+  transition: all 0.2s ease;
+}
+.btn-upload-file-label:hover {
+  background-color: #e2e8f0;
+  border-color: var(--accent-color);
+}
+.image-gallery-custom {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.image-item-custom {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.4rem;
+  position: relative;
+}
+.image-preview-wrapper {
+  width: 100%;
+  aspect-ratio: 1;
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background-color: white;
+}
+.image-preview-wrapper img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.btn-remove-image-custom {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background-color: rgba(239, 68, 68, 0.9);
+  color: white;
+  border: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 14px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+}
+.btn-remove-image-custom:hover {
+  background-color: #ef4444;
+}
+.image-color-selector {
+  width: 100%;
+}
+.form-select-mini {
+  width: 100%;
+  padding: 0.25rem;
+  font-size: 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background-color: white;
 }
 </style>

@@ -15,6 +15,8 @@ public interface SanPhamRepository extends JpaRepository<SanPham, Long> {
 
     Optional<SanPham> findByDuongDanTinh(String duongDanTinh);
 
+    boolean existsByMaSanPham(String maSanPham);
+
     @Query("SELECT s FROM SanPham s WHERE " +
            "(:keyword IS NULL OR LOWER(s.tenSanPham) LIKE LOWER(CONCAT('%', :keyword, '%')) OR LOWER(s.moTaChiTiet) LIKE LOWER(CONCAT('%', :keyword, '%'))) AND " +
            "(:brandId IS NULL OR s.thuongHieu.id = :brandId) AND " +

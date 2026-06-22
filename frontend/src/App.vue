@@ -3,6 +3,7 @@ import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useCartStore } from './stores/cart';
 import { useAuthStore } from './stores/auth';
+import AIChatWidget from './components/AIChatWidget.vue';
 
 const router = useRouter();
 const cartStore = useCartStore();
@@ -30,9 +31,24 @@ const notifications = ref([
 const unreadCount = computed(() => notifications.value.filter(n => n.unread).length);
 
 function handleSearch() {
-  if (searchQuery.value.trim()) {
-    router.push({ path: '/products', query: { search: searchQuery.value.trim() } });
+  const query = searchQuery.value.trim();
+  if (query) {
+    if (query.length > 50) {
+      alert('Từ khóa tìm kiếm quá dài (tối đa 50 ký tự)!');
+      return;
+    }
+    const sanitized = query
+      .replace(/<[^>]*>/g, '')
+      .replace(/['"\\%;()]/g, '')
+      .trim();
+    if (!sanitized) {
+      alert('Từ khóa tìm kiếm chứa ký tự không hợp lệ!');
+      return;
+    }
+    router.push({ path: '/products', query: { search: sanitized } });
     searchQuery.value = '';
+  } else {
+    router.push({ path: '/products', query: { ...router.currentRoute.value.query, search: undefined } });
   }
 }
 
@@ -79,10 +95,10 @@ function handleLogoutClick() {
           
           <!-- Categories links matching GOFIT menu structure -->
           <div class="nav-categories-row">
-            <router-link to="/products" class="nav-cat-item">Giày Chạy Bộ</router-link>
-            <router-link to="/products" class="nav-cat-item">Giày Trail</router-link>
-            <router-link to="/products" class="nav-cat-item">Giày Tập Luyện</router-link>
-            <router-link to="/products" class="nav-cat-item sale-yellow">Sale</router-link>
+            <router-link :to="{ path: '/products', query: { category: 1 } }" class="nav-cat-item">Giày Chạy Bộ</router-link>
+            <router-link :to="{ path: '/products', query: { category: 5 } }" class="nav-cat-item">Giày Trail</router-link>
+            <router-link :to="{ path: '/products', query: { category: 6 } }" class="nav-cat-item">Giày Tập Luyện</router-link>
+            <router-link :to="{ path: '/products', query: { sale: 1 } }" class="nav-cat-item sale-yellow">Sale</router-link>
           </div>
 
           <!-- Center Search Bar -->
@@ -149,6 +165,9 @@ function handleLogoutClick() {
                 <router-link v-if="isAuthenticated" to="/account" class="dropdown-menu-item" @click="showUserDropdown = false">
                   📦 Đơn Hàng & Tài Khoản
                 </router-link>
+                <router-link v-if="isAuthenticated && (authStore.isAdmin || authStore.isStaff)" to="/admin" class="dropdown-menu-item admin-link-highlight" @click="showUserDropdown = false">
+                  ⚙️ Quản Trị Hệ Thống
+                </router-link>
                 
                 <div class="dropdown-divider"></div>
                 <router-link v-if="!isAuthenticated" to="/login" class="dropdown-menu-item login-highlight" @click="showUserDropdown = false">
@@ -174,9 +193,57 @@ function handleLogoutClick() {
     </main>
 
     <!-- Render Footer ONLY for client storefront routes -->
-    <footer v-if="!isAdminRoute" class="footer">
-      <p>&copy; 2026 GOFIT Sports Shoes E-Commerce. Hệ thống đồ án bán giày thể thao cao cấp GOFIT Style.</p>
+    <footer v-if="!isAdminRoute" class="footer-corporate">
+      <div class="footer-columns-container">
+        <div class="footer-column">
+          <h4 class="footer-col-title">HỖ TRỢ KHÁCH HÀNG</h4>
+          <ul class="footer-links-list">
+            <li><a href="#" @click.prevent>Hotline: 1800 9999 (Miễn phí)</a></li>
+            <li><a href="#" @click.prevent>Email: support@gofit.vn</a></li>
+            <li><router-link to="/account">Theo dõi đơn hàng</router-link></li>
+            <li><a href="#" @click.prevent>Chính sách đổi trả 30 ngày</a></li>
+            <li><a href="#" @click.prevent>Chính sách bảo hành 2 năm</a></li>
+          </ul>
+        </div>
+        <div class="footer-column">
+          <h4 class="footer-col-title">VỀ GOFIT</h4>
+          <ul class="footer-links-list">
+            <li><a href="#" @click.prevent>Giới thiệu thương hiệu</a></li>
+            <li><a href="#" @click.prevent>Tuyển dụng thành viên</a></li>
+            <li><a href="#" @click.prevent>Hệ thống cửa hàng</a></li>
+            <li><a href="#" @click.prevent>Cam kết 100% chính hãng</a></li>
+          </ul>
+        </div>
+        <div class="footer-column">
+          <h4 class="footer-col-title">THƯƠNG HIỆU ĐỐI TÁC</h4>
+          <ul class="footer-links-list">
+            <li><router-link :to="{ path: '/products', query: { search: 'Nike' } }">Nike Running</router-link></li>
+            <li><router-link :to="{ path: '/products', query: { search: 'Adidas' } }">Adidas Performance</router-link></li>
+            <li><router-link :to="{ path: '/products', query: { search: 'Salomon' } }">Salomon Trail</router-link></li>
+            <li><router-link :to="{ path: '/products', query: { search: 'Reebok' } }">Reebok Crossfit</router-link></li>
+          </ul>
+        </div>
+        <div class="footer-column footer-newsletter-col">
+          <h4 class="footer-col-title">ĐĂNG KÝ NHẬN TIN</h4>
+          <p class="newsletter-text">Nhận thông tin khuyến mãi sớm nhất từ GOFIT Sports.</p>
+          <div class="newsletter-input-box">
+            <input type="email" placeholder="Email của bạn..." class="newsletter-input" />
+            <button class="newsletter-submit-btn">ĐĂNG KÝ</button>
+          </div>
+          <div class="social-icons-row">
+            <span class="social-icon">📘</span>
+            <span class="social-icon">📸</span>
+            <span class="social-icon">🎥</span>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom-bar">
+        <p>&copy; 2026 GOFIT Sports Shoes E-Commerce. Thiết kế tối ưu trải nghiệm người dùng theo tiêu chuẩn Decathlon.</p>
+      </div>
     </footer>
+
+    <!-- Floating AI Chat Widget -->
+    <AIChatWidget v-if="!isAdminRoute" />
   </div>
 </template>
 
@@ -212,7 +279,7 @@ function handleLogoutClick() {
 
 .logo-text {
   font-weight: 900 !important;
-  color: #ffffff !important;
+  color: var(--text-primary) !important;
 }
 
 .logo-gf-box {
@@ -236,7 +303,7 @@ function handleLogoutClick() {
 }
 
 .nav-cat-item {
-  color: #e2e8f0;
+  color: var(--text-secondary);
   font-weight: 700;
   font-size: 0.9rem;
   padding: 0.5rem 0;
@@ -244,15 +311,15 @@ function handleLogoutClick() {
 }
 
 .nav-cat-item:hover {
-  color: #ffffff;
+  color: var(--accent-color);
 }
 
 .nav-cat-item.sale-yellow {
-  color: #fbbf24 !important;
+  color: #ef4444 !important;
 }
 
 .nav-cat-item.sale-yellow:hover {
-  color: #f59e0b !important;
+  color: #b91c1c !important;
 }
 
 /* Navbar Search styles */
@@ -260,9 +327,9 @@ function handleLogoutClick() {
   position: relative;
   display: flex;
   align-items: center;
-  background: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.15);
-  border-radius: 4px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
   overflow: hidden;
   max-width: 400px;
   width: 100%;
@@ -270,7 +337,13 @@ function handleLogoutClick() {
   padding-left: 0.75rem;
   margin: 0 1.5rem;
   flex-grow: 1;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+  transition: all 0.2s ease;
+}
+
+.navbar-search:focus-within {
+  border-color: var(--accent-color);
+  background: #ffffff;
+  box-shadow: 0 0 0 2px rgba(0, 130, 195, 0.15);
 }
 
 .search-icon-inside {
@@ -283,7 +356,7 @@ function handleLogoutClick() {
   border: none;
   outline: none;
   color: #0f172a;
-  padding: 0 0.5rem 0 0.5rem;
+  padding: 0 0.5rem;
   font-size: 0.88rem;
   flex-grow: 1;
   font-family: inherit;
@@ -302,10 +375,10 @@ function handleLogoutClick() {
 }
 
 .btn-action-icon {
-  background: rgba(255, 255, 255, 0.1);
+  background: #f1f5f9;
   border: none;
   font-size: 1.25rem;
-  color: #ffffff;
+  color: #475569;
   position: relative;
   display: flex;
   align-items: center;
@@ -318,7 +391,8 @@ function handleLogoutClick() {
 }
 
 .btn-action-icon:hover, .btn-action-icon.active {
-  background: rgba(255, 255, 255, 0.25);
+  background: #e2e8f0;
+  color: var(--accent-color);
   transform: scale(1.05);
 }
 
@@ -340,7 +414,7 @@ function handleLogoutClick() {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid #002d62;
+  border: 2px solid #ffffff;
 }
 
 .cart-icon-wrapper {
@@ -361,7 +435,7 @@ function handleLogoutClick() {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid #002d62;
+  border: 2px solid #ffffff;
 }
 
 /* Notification & User Dropdown styles */
@@ -462,6 +536,15 @@ function handleLogoutClick() {
   background-color: #fef2f2;
 }
 
+.dropdown-menu-item.admin-link-highlight {
+  font-weight: 700;
+  color: var(--accent-color);
+}
+
+.dropdown-menu-item.admin-link-highlight:hover {
+  background-color: #f0f9ff;
+}
+
 .notif-header {
   padding: 0.75rem 1rem;
   font-weight: 700;
@@ -500,5 +583,147 @@ function handleLogoutClick() {
 .notif-time {
   font-size: 0.7rem;
   color: #94a3b8;
+}
+
+/* Corporate Footer Styling */
+.footer-corporate {
+  background-color: #0f172a;
+  color: #cbd5e1;
+  padding: 4rem 2rem 2rem;
+  border-top: 1px solid #1e293b;
+  font-size: 0.88rem;
+  margin-top: 3rem;
+}
+
+.footer-columns-container {
+  max-width: 1440px;
+  margin: 0 auto 3rem;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3rem;
+}
+
+.footer-column {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.footer-col-title {
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  position: relative;
+  padding-bottom: 0.5rem;
+}
+
+.footer-col-title::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 30px;
+  height: 2px;
+  background-color: var(--accent-color);
+}
+
+.footer-links-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.footer-links-list a {
+  color: #94a3b8;
+  transition: color 0.2s ease;
+}
+
+.footer-links-list a:hover {
+  color: #ffffff;
+}
+
+.footer-newsletter-col {
+  gap: 1rem;
+}
+
+.newsletter-text {
+  color: #94a3b8;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.newsletter-input-box {
+  display: flex;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.newsletter-input {
+  flex-grow: 1;
+  background-color: #1e293b;
+  border: 1px solid #334155;
+  color: #ffffff;
+  padding: 0.6rem 0.85rem;
+  font-size: 0.82rem;
+  outline: none;
+  width: 100%;
+}
+
+.newsletter-submit-btn {
+  background-color: var(--accent-color);
+  color: #ffffff;
+  font-weight: 750;
+  font-size: 0.8rem;
+  padding: 0 1rem;
+  border: none;
+  cursor: pointer;
+}
+
+.newsletter-submit-btn:hover {
+  background-color: var(--accent-hover);
+}
+
+.social-icons-row {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+
+.social-icon {
+  font-size: 1.5rem;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.social-icon:hover {
+  transform: translateY(-2px);
+}
+
+.footer-bottom-bar {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding-top: 2rem;
+  border-top: 1px solid #1e293b;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 1024px) {
+  .footer-columns-container {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .footer-columns-container {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
 }
 </style>

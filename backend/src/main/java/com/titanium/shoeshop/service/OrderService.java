@@ -2,6 +2,7 @@ package com.titanium.shoeshop.service;
 
 import com.titanium.shoeshop.dto.*;
 import com.titanium.shoeshop.entity.*;
+import com.titanium.shoeshop.exception.ResourceNotFoundException;
 import com.titanium.shoeshop.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -27,6 +28,8 @@ public class OrderService {
     private final NguoiDungRepository nguoiDungRepository;
     private final VoucherRepository voucherRepository;
     private final VoucherService voucherService;
+    private final DotGiamGiaRepository dotGiamGiaRepository;
+    private final HinhAnhSanPhamRepository hinhAnhSanPhamRepository;
 
     @Transactional(readOnly = true)
     public Page<OrderResponse> getOrders(String keyword, Integer status, String orderType, Pageable pageable) {
@@ -37,11 +40,26 @@ public class OrderService {
     @Transactional(readOnly = true)
     public OrderResponse getOrderById(Long id) {
         HoaDon order = hoaDonRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy hóa đơn với ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn với ID: " + id));
         return mapToResponse(order);
     }
 
     public OrderResponse createOrder(OrderRequest request) {
+        // Fetch active promotions
+        LocalDateTime now = LocalDateTime.now();
+        List<DotGiamGia> activePromotions = dotGiamGiaRepository.findActivePromotions(now);
+        java.util.Map<Long, Integer> variantDiscountMap = new java.util.HashMap<>();
+        for (DotGiamGia promo : activePromotions) {
+            if (promo.getSanPhamChiTiets() != null) {
+                for (SanPhamChiTiet variant : promo.getSanPhamChiTiets()) {
+                    int currentMax = variantDiscountMap.getOrDefault(variant.getId(), 0);
+                    if (promo.getGiaTriGiam() != null && promo.getGiaTriGiam() > currentMax) {
+                        variantDiscountMap.put(variant.getId(), promo.getGiaTriGiam());
+                    }
+                }
+            }
+        }
+
         // Generate unique order code
         String prefix = (request.getStaffUserId() != null) ? "HD-POS-" : "HD-WEB-";
         String orderCode = prefix + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
@@ -49,13 +67,13 @@ public class OrderService {
         NguoiDung customer = null;
         if (request.getCustomerUserId() != null) {
             customer = nguoiDungRepository.findById(request.getCustomerUserId())
-                    .orElseThrow(() -> new RuntimeException("Không tìm thấy khách hàng với ID: " + request.getCustomerUserId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khách hàng với ID: " + request.getCustomerUserId()));
         }
 
         NguoiDung staff = null;
         if (request.getStaffUserId() != null) {
             staff = nguoiDungRepository.findById(request.getStaffUserId())
-                    .orElseThrow(() -> new RuntimeException("Không tìm thấy nhân viên với ID: " + request.getStaffUserId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhân viên với ID: " + request.getStaffUserId()));
         }
 
         Integer status = request.getStatus() != null ? request.getStatus() : 3; // Default complete for POS
@@ -82,12 +100,12 @@ public class OrderService {
 
         for (OrderDetailRequest detailReq : request.getOrderDetails()) {
             SanPhamChiTiet variant = sanPhamChiTietRepository.findById(detailReq.getProductVariantId())
-                    .orElseThrow(() -> new RuntimeException("Không tìm thấy sản phẩm chi tiết ID: " + detailReq.getProductVariantId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm chi tiết ID: " + detailReq.getProductVariantId()));
 
             if (!isPos) {
                 // Inventory Check (only for WEB orders, POS reserves stock in real-time)
                 if (variant.getSoLuongTon() < detailReq.getQuantity()) {
-                    throw new RuntimeException("Sản phẩm '" + variant.getSanPham().getTenSanPham() +
+                    throw new IllegalArgumentException("Sản phẩm '" + variant.getSanPham().getTenSanPham() +
                             "' (SKU: " + variant.getMaSku() + ") chỉ còn " + variant.getSoLuongTon() + " sản phẩm trong kho.");
                 }
 
@@ -96,15 +114,26 @@ public class OrderService {
                 sanPhamChiTietRepository.save(variant);
             }
 
-            BigDecimal subTotal = variant.getGiaBan().multiply(BigDecimal.valueOf(detailReq.getQuantity()));
+            BigDecimal originalPrice = variant.getGiaNiemYet() != null ? variant.getGiaNiemYet() : variant.getGiaBan();
+            BigDecimal basePrice = variant.getGiaBan() != null ? variant.getGiaBan() : originalPrice;
+            BigDecimal sellingPrice = basePrice;
+            
+            Integer discountPercent = variantDiscountMap.get(variant.getId());
+            if (discountPercent != null && discountPercent > 0) {
+                BigDecimal promoPrice = originalPrice.multiply(BigDecimal.valueOf(100 - discountPercent))
+                        .divide(BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
+                sellingPrice = basePrice.min(promoPrice);
+            }
+
+            BigDecimal subTotal = sellingPrice.multiply(BigDecimal.valueOf(detailReq.getQuantity()));
             totalAmount = totalAmount.add(subTotal);
 
             HoaDonChiTiet orderDetail = HoaDonChiTiet.builder()
                     .hoaDon(order)
                     .sanPhamChiTiet(variant)
                     .soLuong(detailReq.getQuantity())
-                    .donGia(variant.getGiaBan())
-                    .giaNhap(variant.getGiaNhap() != null ? variant.getGiaNhap() : variant.getGiaBan().multiply(new java.math.BigDecimal("0.6")))
+                    .donGia(sellingPrice)
+                    .giaNhap(variant.getGiaNhap() != null ? variant.getGiaNhap() : sellingPrice.multiply(new BigDecimal("0.6")))
                     .build();
 
             detailEntities.add(orderDetail);
@@ -119,7 +148,7 @@ public class OrderService {
             voucherService.validateAndCalculateDiscount(code, totalAmount);
             // Fetch voucher entity
             voucher = voucherRepository.findByMaVoucherAndTrangThai(code, 1)
-                    .orElseThrow(() -> new RuntimeException("Mã voucher không tồn tại"));
+                    .orElseThrow(() -> new ResourceNotFoundException("Mã voucher không tồn tại"));
             // Calculate actual discount
             tienGiamGia = voucherService.calculateDiscountAmount(voucher, totalAmount);
             
@@ -144,7 +173,7 @@ public class OrderService {
 
     public OrderResponse updateOrderStatus(Long id, Integer newStatus) {
         HoaDon order = hoaDonRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy hóa đơn với ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn với ID: " + id));
 
         Integer oldStatus = order.getTrangThai();
         
@@ -171,7 +200,7 @@ public class OrderService {
             for (HoaDonChiTiet detail : order.getChiTietHoaDons()) {
                 SanPhamChiTiet variant = detail.getSanPhamChiTiet();
                 if (variant.getSoLuongTon() < detail.getSoLuong()) {
-                    throw new RuntimeException("Không thể mở lại đơn hàng! Sản phẩm '" + 
+                    throw new IllegalArgumentException("Không thể mở lại đơn hàng! Sản phẩm '" + 
                             variant.getSanPham().getTenSanPham() + "' không đủ số lượng tồn trong kho.");
                 }
                 variant.setSoLuongTon(variant.getSoLuongTon() - detail.getSoLuong());
@@ -181,7 +210,7 @@ public class OrderService {
             if (order.getVoucher() != null) {
                 Voucher v = order.getVoucher();
                 if (v.getSoLuong() <= 0) {
-                    throw new RuntimeException("Không thể mở lại đơn hàng! Mã voucher đã hết lượt sử dụng.");
+                    throw new IllegalArgumentException("Không thể mở lại đơn hàng! Mã voucher đã hết lượt sử dụng.");
                 }
                 v.setSoLuong(v.getSoLuong() - 1);
                 voucherRepository.save(v);
@@ -195,7 +224,7 @@ public class OrderService {
 
     public OrderResponse updateOrderPaymentMethod(Long id, String paymentMethod) {
         HoaDon order = hoaDonRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy hóa đơn với ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn với ID: " + id));
         order.setPhuongThucThanhToan(paymentMethod);
         HoaDon saved = hoaDonRepository.save(order);
         return mapToResponse(saved);
@@ -205,6 +234,22 @@ public class OrderService {
         List<OrderDetailResponse> details = h.getChiTietHoaDons().stream().map(d -> {
             SanPhamChiTiet v = d.getSanPhamChiTiet();
             BigDecimal subTotal = d.getDonGia().multiply(BigDecimal.valueOf(d.getSoLuong()));
+            String imgUrl = null;
+            if (v.getSanPham() != null) {
+                List<HinhAnhSanPham> images = hinhAnhSanPhamRepository.findBySanPhamId(v.getSanPham().getId());
+                if (!images.isEmpty()) {
+                    HinhAnhSanPham matchColor = images.stream()
+                            .filter(img -> img.getMauSac() != null && img.getMauSac().getId().equals(v.getMauSac().getId()))
+                            .findFirst().orElse(null);
+                    if (matchColor != null) {
+                        imgUrl = matchColor.getDuongDanAnh();
+                    } else {
+                        HinhAnhSanPham main = images.stream().filter(HinhAnhSanPham::getLaAnhChinh).findFirst().orElse(images.get(0));
+                        imgUrl = main.getDuongDanAnh();
+                    }
+                }
+            }
+
             return OrderDetailResponse.builder()
                     .id(d.getId())
                     .productVariantId(v.getId())
@@ -215,6 +260,7 @@ public class OrderService {
                     .quantity(d.getSoLuong())
                     .unitPrice(d.getDonGia())
                     .subTotal(subTotal)
+                    .imageUrl(imgUrl)
                     .build();
         }).collect(Collectors.toList());
 

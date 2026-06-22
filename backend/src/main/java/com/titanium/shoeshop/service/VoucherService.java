@@ -15,11 +15,21 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
 @Service
 @RequiredArgsConstructor
 public class VoucherService {
 
     private final VoucherRepository voucherRepository;
+
+    @Transactional(readOnly = true)
+    public List<VoucherResponse> getAvailableVouchers(BigDecimal orderAmount) {
+        return voucherRepository.findAvailableVouchers(orderAmount).stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
 
     @Transactional(readOnly = true)
     public Page<VoucherResponse> getVouchers(String keyword, Integer status, Pageable pageable) {

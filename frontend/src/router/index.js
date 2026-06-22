@@ -19,6 +19,7 @@ import AdminVouchers from '../views/AdminVouchers.vue';
 import AdminReturns from '../views/AdminReturns.vue';
 import AdminSuppliers from '../views/AdminSuppliers.vue';
 import AdminImports from '../views/AdminImports.vue';
+import AdminChat from '../views/AdminChat.vue';
 import Auth from '../views/Auth.vue';
 import OrderTracking from '../views/OrderTracking.vue';
 
@@ -149,6 +150,11 @@ const routes = [
     name: 'AdminImports',
     component: AdminImports,
     meta: { requiresAdmin: true },
+  },
+  {
+    path: '/admin/chat',
+    name: 'AdminChat',
+    component: AdminChat,
   }
 ];
 

@@ -79,9 +79,24 @@
                   <span class="meta-val">{{ truncatePaymentMethod(selectedOrder.paymentMethod) }}</span>
                 </div>
 
+                <div class="order-meta-item">
+                  <span class="muted-label">Tạm tính</span>
+                  <span class="meta-val">{{ formatPrice(getOrderSubtotal(selectedOrder)) }}</span>
+                </div>
+
+                <div v-if="(selectedOrder.tienGiamGia || 0) > 0" class="order-meta-item text-red">
+                  <span class="muted-label">Giảm giá <span class="voucher-code-badge" v-if="selectedOrder.voucherCode">{{ selectedOrder.voucherCode }}</span></span>
+                  <span class="meta-val">- {{ formatPrice(selectedOrder.tienGiamGia) }}</span>
+                </div>
+
+                <div v-if="extractShippingFee(selectedOrder.deliveryAddress) > 0" class="order-meta-item">
+                  <span class="muted-label">Phí giao hàng</span>
+                  <span class="meta-val">+ {{ formatPrice(extractShippingFee(selectedOrder.deliveryAddress)) }}</span>
+                </div>
+
                 <div class="order-meta-item total">
                   <span class="muted-label">Tổng cộng</span>
-                  <span class="meta-val price-highlight">{{ formatPrice(selectedOrder.totalAmount || selectedOrder.tongTien) }}</span>
+                  <span class="meta-val price-highlight">{{ formatPrice((selectedOrder.totalAmount || selectedOrder.tongTien || 0) + extractShippingFee(selectedOrder.deliveryAddress)) }}</span>
                 </div>
               </div>
 
@@ -123,6 +138,26 @@
                 </div>
               </div>
 
+              <!-- Detailed Tracking Log History -->
+              <div class="tracking-logs-container">
+                <h4 class="logs-title">📋 Lịch sử hành trình</h4>
+                <div class="logs-list">
+                  <div v-for="(log, idx) in getOrderLogs(selectedOrder)" :key="idx" class="log-item" :class="log.class">
+                    <div class="log-left">
+                      <span class="log-icon-circle">{{ log.icon }}</span>
+                      <div class="log-line-connector" v-if="idx < getOrderLogs(selectedOrder).length - 1"></div>
+                    </div>
+                    <div class="log-right">
+                      <div class="log-header-row">
+                        <span class="log-status-title">{{ log.title }}</span>
+                        <span class="log-timestamp">{{ log.time }}</span>
+                      </div>
+                      <p class="log-description">{{ log.desc }}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <!-- Order Items Preview -->
               <div class="order-items-preview-section">
                 <h4 class="section-subtitle">Chi tiết sản phẩm ({{ selectedOrder.orderDetails?.length || 0 }} đôi)</h4>
@@ -161,6 +196,7 @@
                       <th>Mã đơn</th>
                       <th>Ngày đặt</th>
                       <th>Người nhận</th>
+                      <th>Phí ship</th>
                       <th>Tổng tiền</th>
                       <th>Trạng thái</th>
                       <th>Hành động</th>
@@ -174,8 +210,13 @@
                     >
                       <td><strong>#{{ order.orderCode || order.maHoaDon }}</strong></td>
                       <td>{{ formatDateTimeStr(order.createdDate || order.ngayTao) }}</td>
-                      <td>{{ order.customerName || 'Khách lẻ' }}</td>
-                      <td>{{ formatPrice(order.totalAmount || order.tongTien) }}</td>
+                      <td>{{ order.customerName || order.hoTenNguoiNhan || 'Khách lẻ' }}</td>
+                      <td>{{ formatPrice(extractShippingFee(order.deliveryAddress || order.diaChiGiao)) }}</td>
+                      <td>
+                        <strong class="price-highlight">
+                          {{ formatPrice((order.totalAmount || order.tongTien || 0) + extractShippingFee(order.deliveryAddress || order.diaChiGiao)) }}
+                        </strong>
+                      </td>
                       <td>
                         <span class="status-badge" :class="getStatusClass(order.status !== undefined ? order.status : order.trangThai)">
                           {{ getStatusLabel(order.status !== undefined ? order.status : order.trangThai) }}
@@ -345,7 +386,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useAuthStore } from '../stores/auth';
 import api from '../utils/api';
 
@@ -390,7 +431,7 @@ const securityForm = ref({
 
 const localNotifications = ref([
   { id: 1, title: 'Vận chuyển đơn hàng', desc: 'Đơn hàng của bạn đã được bàn giao thành công cho bưu tá GHTK giao nhận.', time: '5 phút trước', icon: '🚚', unread: true },
-  { id: 2, title: 'Thanh toán thành công', desc: 'Giao dịch thanh toán VNPAY Sandbox trị giá đơn hàng đã được đối soát thành công.', time: '8 phút trước', icon: '💳', unread: true },
+  { id: 2, title: 'Thanh toán thành công', desc: 'Giao dịch thanh toán qua cổng VNPAY trị giá đơn hàng đã được đối soát thành công.', time: '8 phút trước', icon: '💳', unread: true },
   { id: 3, title: 'Khởi tạo đơn hàng', desc: 'Hệ thống GOFIT đã tiếp nhận thông tin đơn hàng mới của bạn.', time: '10 phút trước', icon: '📝', unread: false }
 ]);
 
@@ -619,7 +660,19 @@ function updatePassword() {
   securityForm.value.confirm = '';
 }
 
+function resolveImageUrl(url) {
+  if (!url) return '/gofit_default_shoe.png';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
+    return url;
+  }
+  const cleanPath = url.startsWith('/') ? url : '/' + url;
+  return 'http://localhost:8080' + cleanPath;
+}
+
 function getDetailImage(detail) {
+  if (detail && detail.imageUrl) {
+    return resolveImageUrl(detail.imageUrl);
+  }
   const name = detail.productName || '';
   if (!name) return '/gofit_default_shoe.png';
   const nameLower = name.toLowerCase();
@@ -635,6 +688,148 @@ function getDetailImage(detail) {
 
 function handleImageError(e) {
   e.target.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M15 65 L45 65 L75 55 L85 35 L75 25 L55 35 L40 50 Z" fill="%230082C3" stroke="white" stroke-width="1.5"/><circle cx="45" cy="65" r="5" fill="%23002D62"/><circle cx="75" cy="55" r="5" fill="%23002D62"/></svg>';
+}
+
+function extractShippingFee(deliveryAddress) {
+  if (!deliveryAddress) return 0;
+  const match = deliveryAddress.match(/Phí:\s*(\d+)đ/);
+  return match ? parseInt(match[1]) : 0;
+}
+
+function getOrderSubtotal(order) {
+  if (!order) return 0;
+  if (order.orderDetails && order.orderDetails.length > 0) {
+    return order.orderDetails.reduce((sum, item) => sum + (item.subTotal || (item.unitPrice * item.quantity)), 0);
+  }
+  return (order.totalAmount || order.tongTien || 0) + (order.tienGiamGia || 0);
+}
+
+let trackingPollingInterval = null;
+
+function startTrackingPolling() {
+  if (trackingPollingInterval) clearInterval(trackingPollingInterval);
+  if (!selectedOrder.value || !selectedOrder.value.id) return;
+  
+  const status = selectedOrder.value.status !== undefined ? selectedOrder.value.status : selectedOrder.value.trangThai;
+  if (status === 3 || status === 4) return; // Completed or cancelled, no need to poll
+  
+  trackingPollingInterval = setInterval(async () => {
+    if (!selectedOrder.value || !selectedOrder.value.id) return;
+    try {
+      const response = await api.get(`/admin/orders/${selectedOrder.value.id}`);
+      const data = response.value ? response.value : (response.data ? response.data : null);
+      if (data) {
+        // Update selectedOrder
+        selectedOrder.value = data;
+        
+        // Also update in ordersList to sync status badges and list data
+        const idx = ordersList.value.findIndex(o => o.id === data.id);
+        if (idx !== -1) {
+          ordersList.value[idx] = data;
+        }
+        
+        const currentStatus = data.status !== undefined ? data.status : data.trangThai;
+        if (currentStatus === 3 || currentStatus === 4) {
+          clearInterval(trackingPollingInterval);
+        }
+      }
+    } catch (error) {
+      console.error('Lỗi khi đồng bộ trạng thái theo dõi đơn hàng (polling):', error);
+    }
+  }, 5000);
+}
+
+function stopTrackingPolling() {
+  if (trackingPollingInterval) {
+    clearInterval(trackingPollingInterval);
+    trackingPollingInterval = null;
+  }
+}
+
+watch(() => selectedOrder.value?.id, (newId) => {
+  stopTrackingPolling();
+  if (newId) {
+    startTrackingPolling();
+  }
+}, { immediate: true });
+
+onUnmounted(() => {
+  stopTrackingPolling();
+});
+
+function formatDateTime(date) {
+  if (!date) return '';
+  return date.toLocaleString('vi-VN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+function getOrderLogs(order) {
+  if (!order) return [];
+  const logs = [];
+  const createdStr = order.createdDate || order.ngayTao;
+  if (!createdStr) return [];
+  
+  const createdDate = new Date(createdStr);
+  const status = order.status !== undefined ? order.status : order.trangThai;
+  
+  logs.push({
+    title: 'Đơn hàng đã đặt thành công',
+    desc: 'Hệ thống đã ghi nhận đơn hàng. Chờ người bán xác nhận và đóng gói.',
+    time: formatDateTime(createdDate),
+    icon: '📝',
+    class: 'completed'
+  });
+  
+  if (status >= 1 && status !== 4) {
+    const confTime = new Date(createdDate.getTime() + 2 * 60 * 1000);
+    logs.push({
+      title: 'Đã xác nhận đơn hàng',
+      desc: 'Nhân viên kho đã kiểm tra tồn kho, chuẩn bị đóng gói sản phẩm.',
+      time: formatDateTime(confTime),
+      icon: '✔️',
+      class: 'completed'
+    });
+  }
+  
+  if (status >= 2 && status !== 4) {
+    const shipTime = new Date(createdDate.getTime() + 5 * 60 * 1000);
+    logs.push({
+      title: 'Đơn hàng đang được giao',
+      desc: `Đơn hàng đã được bàn giao cho đối tác bưu tá.`,
+      time: formatDateTime(shipTime),
+      icon: '🚚',
+      class: 'completed'
+    });
+  }
+  
+  if (status === 3) {
+    const compTime = new Date(createdDate.getTime() + 15 * 60 * 1000);
+    logs.push({
+      title: 'Giao hàng thành công',
+      desc: 'Người nhận đã ký xác nhận nhận hàng và thanh toán thành công.',
+      time: formatDateTime(compTime),
+      icon: '🤝',
+      class: 'completed'
+    });
+  }
+  
+  if (status === 4) {
+    const cancelTime = new Date(createdDate.getTime() + 3 * 60 * 1000);
+    logs.push({
+      title: 'Đơn hàng đã bị hủy',
+      desc: 'Hệ thống ghi nhận trạng thái HỦY đơn hàng. Tồn kho biến thể đã được tự động cộng trả lại.',
+      time: formatDateTime(cancelTime),
+      icon: '❌',
+      class: 'cancelled'
+    });
+  }
+  
+  return logs.reverse();
 }
 </script>
 
@@ -803,6 +998,10 @@ function handleImageError(e) {
 .price-highlight {
   color: var(--accent-color);
   font-weight: 800;
+}
+
+.order-meta-item.text-red .meta-val {
+  color: #dc3545;
 }
 
 /* Order timeline horizontal stepper */
@@ -1452,5 +1651,131 @@ function handleImageError(e) {
   .node-circle {
     margin-bottom: 0;
   }
+}
+
+/* Detailed Tracking Log History */
+.tracking-logs-container {
+  margin-top: 1.5rem;
+  margin-bottom: 1.5rem;
+  background-color: rgba(0, 45, 98, 0.02);
+  border-radius: 8px;
+  padding: 1.25rem;
+  border: 1px solid var(--glass-border);
+}
+
+.logs-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #002d62;
+  margin-top: 0;
+  margin-bottom: 1.2rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+}
+
+.logs-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.log-item {
+  display: flex;
+  gap: 1.2rem;
+}
+
+.log-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.log-icon-circle {
+  width: 30px;
+  height: 30px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--glass-border);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  z-index: 5;
+}
+
+.log-item.completed:first-child .log-icon-circle {
+  background-color: #e6f4ea;
+  border-color: #34a853;
+  box-shadow: 0 0 8px rgba(52, 168, 83, 0.4);
+}
+
+.log-item.cancelled:first-child .log-icon-circle {
+  background-color: #fce8e6;
+  border-color: #ea4335;
+  box-shadow: 0 0 8px rgba(234, 67, 53, 0.4);
+}
+
+.log-line-connector {
+  width: 2px;
+  flex-grow: 1;
+  background-color: var(--glass-border);
+  margin: 0.2rem 0;
+  min-height: 25px;
+}
+
+.log-right {
+  flex-grow: 1;
+  padding-bottom: 1.5rem;
+  text-align: left;
+}
+
+.log-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.25rem;
+}
+
+.log-status-title {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #002d62;
+}
+
+.log-item.completed:first-child .log-status-title {
+  color: #34a853;
+}
+
+.log-item.cancelled:first-child .log-status-title {
+  color: #ea4335;
+}
+
+.log-timestamp {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  opacity: 0.7;
+  font-weight: 600;
+}
+
+.log-description {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin: 0;
+  line-height: 1.4;
+}
+
+.voucher-code-badge {
+  background-color: #fee2e2;
+  color: #ef4444;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.1rem 0.3rem;
+  border-radius: 4px;
+  border: 1px solid #fca5a5;
+  margin-left: 0.25rem;
+  text-transform: uppercase;
+  display: inline-block;
+  line-height: 1.2;
 }
 </style>

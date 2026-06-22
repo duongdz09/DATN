@@ -60,12 +60,17 @@ public class VoucherController {
         return ResponseEntity.noContent().build();
     }
 
-    // Public/Cashier Endpoints
     @GetMapping("/vouchers/apply")
     public ResponseEntity<VoucherResponse> applyVoucher(
             @RequestParam String code,
             @RequestParam BigDecimal orderAmount) {
         VoucherResponse response = voucherService.validateAndCalculateDiscount(code, orderAmount);
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/vouchers/available")
+    public ResponseEntity<java.util.List<VoucherResponse>> getAvailableVouchers(
+            @RequestParam BigDecimal orderAmount) {
+        return ResponseEntity.ok(voucherService.getAvailableVouchers(orderAmount));
     }
 }

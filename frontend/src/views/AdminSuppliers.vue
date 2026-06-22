@@ -352,6 +352,37 @@ function closeModal() {
 
 async function submitForm() {
   modalError.value = '';
+  
+  // Validations
+  const name = (form.value.tenNhaCungCap || '').trim();
+  if (!name) {
+    modalError.value = 'Tên nhà cung cấp không được để trống!';
+    return;
+  }
+  if (name.length < 3) {
+    modalError.value = 'Tên nhà cung cấp phải có ít nhất 3 ký tự!';
+    return;
+  }
+  
+  const phone = (form.value.soDienThoai || '').trim();
+  if (phone) {
+    const phonePattern = /^(0[3|5|7|8|9])[0-9]{8}$/;
+    const fixedPhonePattern = /^(02)[0-9]{8,9}$/;
+    if (!phonePattern.test(phone) && !fixedPhonePattern.test(phone)) {
+      modalError.value = 'Số điện thoại không hợp lệ (Phải là số di động 10 chữ số hoặc số cố định bắt đầu bằng 02)';
+      return;
+    }
+  }
+  
+  const emailVal = (form.value.email || '').trim();
+  if (emailVal) {
+    const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    if (!emailPattern.test(emailVal)) {
+      modalError.value = 'Email liên hệ không đúng định dạng!';
+      return;
+    }
+  }
+  
   saving.value = true;
   
   try {

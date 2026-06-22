@@ -181,7 +181,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 
@@ -273,7 +273,7 @@ function validateSignupIdentifier() {
   if (!val) {
     signupVal.identifierValid = false;
     signupVal.identifierError = 'Vui lòng nhập Email hoặc Số điện thoại!';
-  } else if (!emailRegex.test(val) && !phoneRegex.test(val) && val.length < 4) {
+  } else if (!emailRegex.test(val) && !phoneRegex.test(val)) {
     signupVal.identifierValid = false;
     signupVal.identifierError = 'Email hoặc Số điện thoại không đúng định dạng!';
   } else {
@@ -351,29 +351,93 @@ async function handleLoginSubmit() {
 
   try {
     const identifierLower = loginForm.identifier.trim().toLowerCase();
+    const password = loginForm.password;
     
-    // Default mock user credentials matching
+    // Check if matches a registered user in localStorage
+    const registered = JSON.parse(localStorage.getItem('registered_users') || '[]');
+    const matchedUser = registered.find(u => u.identifier.toLowerCase() === identifierLower);
+
     let role = 'CUSTOMER';
     let hoTen = 'Khách hàng';
-    
-    if (identifierLower === 'admin') {
-      role = 'ADMIN';
-      hoTen = 'Quản trị viên';
-    } else if (identifierLower.startsWith('staff')) {
-      role = 'STAFF';
-      hoTen = 'Nguyễn Văn Nhân';
-    } else if (loginForm.identifier.includes('@')) {
-      hoTen = loginForm.identifier.split('@')[0];
+    let id = Math.floor(1000 + Math.random() * 9000);
+    let email = 'customer@gofit.vn';
+    let phone = '0901234567';
+
+    if (matchedUser) {
+      if (matchedUser.password !== password) {
+        alert('Mật khẩu nhập vào không chính xác!');
+        return;
+      }
+      hoTen = matchedUser.fullName;
+      if (matchedUser.identifier.includes('@')) {
+        email = matchedUser.identifier;
+      } else {
+        phone = matchedUser.identifier;
+      }
     } else {
-      hoTen = loginForm.identifier;
+      // Default mock user credentials matching
+      if (identifierLower === 'admin') {
+        role = 'ADMIN';
+        hoTen = 'Quản trị viên';
+        id = 1;
+        email = 'admin@shoeshop.com';
+        phone = '0999999999';
+      } else if (identifierLower === 'staff1') {
+        role = 'STAFF';
+        hoTen = 'Nguyễn Văn Nhân';
+        id = 2;
+        email = 'staff1@shoeshop.com';
+        phone = '0988888888';
+      } else if (identifierLower === 'staff2') {
+        role = 'STAFF';
+        hoTen = 'Lê Thị Viên';
+        id = 3;
+        email = 'staff2@shoeshop.com';
+        phone = '0977777777';
+      } else if (identifierLower.startsWith('staff')) {
+        role = 'STAFF';
+        hoTen = 'Nguyễn Văn Nhân';
+        id = 2;
+        email = 'staff1@shoeshop.com';
+        phone = '0988888888';
+      } else if (identifierLower === 'khiemnv') {
+        role = 'CUSTOMER';
+        hoTen = 'Nguyễn Văn Khiêm';
+        id = 4;
+        email = 'khiemnv@gmail.com';
+        phone = '0912345678';
+      } else if (identifierLower === 'hoangth') {
+        role = 'CUSTOMER';
+        hoTen = 'Trần Huy Hoàng';
+        id = 5;
+        email = 'hoangth@gmail.com';
+        phone = '0987654321';
+      } else if (identifierLower === 'phuongltt') {
+        role = 'CUSTOMER';
+        hoTen = 'Lê Thị Thanh Phương';
+        id = 6;
+        email = 'phuongltt@gmail.com';
+        phone = '0934567890';
+      } else if (loginForm.identifier.includes('@')) {
+        hoTen = loginForm.identifier.split('@')[0];
+        email = loginForm.identifier;
+      } else {
+        hoTen = loginForm.identifier;
+      }
     }
 
+    // Clear logged out status
+    localStorage.removeItem('logged_out');
+
     authStore.user = {
+      id: id,
       tenDangNhap: loginForm.identifier,
       hoTen: hoTen,
-      vaiTro: role
+      vaiTro: role,
+      email: email,
+      soDienThoai: phone
     };
-    authStore.token = 'mock-customer-token';
+    authStore.token = role === 'ADMIN' ? 'mock-admin-token' : (role === 'STAFF' ? 'mock-staff-token' : 'mock-customer-token');
     
     localStorage.setItem('user', JSON.stringify(authStore.user));
     localStorage.setItem('token', authStore.token);
@@ -391,6 +455,21 @@ function handleSignupSubmit() {
   validateSignupPassword();
   validateSignupConfirmPassword();
   if (!isSignupFormValid.value) return;
+
+  const newUser = {
+    fullName: signupForm.fullName.trim(),
+    identifier: signupForm.identifier.trim(),
+    password: signupForm.password
+  };
+
+  const registered = JSON.parse(localStorage.getItem('registered_users') || '[]');
+  if (registered.some(u => u.identifier.toLowerCase() === newUser.identifier.toLowerCase())) {
+    alert('Email hoặc Số điện thoại này đã được đăng ký tài khoản!');
+    return;
+  }
+
+  registered.push(newUser);
+  localStorage.setItem('registered_users', JSON.stringify(registered));
 
   alert('Đăng ký tài khoản mới thành công! Bạn hiện có thể đăng nhập.');
   isLogin.value = true;
@@ -414,6 +493,9 @@ function forgotPassword() {
 }
 
 function socialLogin(platform) {
+  // Clear logged out status
+  localStorage.removeItem('logged_out');
+
   authStore.user = {
     tenDangNhap: `${platform.toLowerCase()}_user`,
     hoTen: `Khách liên kết ${platform}`,
@@ -426,6 +508,12 @@ function socialLogin(platform) {
   alert(`Đăng nhập liên kết thành công qua ${platform}!`);
   router.push('/');
 }
+
+onMounted(() => {
+  if (authStore.isAuthenticated) {
+    router.push('/');
+  }
+});
 </script>
 
 <style scoped>

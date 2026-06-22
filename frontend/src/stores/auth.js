@@ -6,9 +6,11 @@ export const useAuthStore = defineStore('auth', () => {
   const user = ref(JSON.parse(localStorage.getItem('user') || 'null'));
   const token = ref(localStorage.getItem('token') || '');
 
-  // Default to ADMIN if no user is set to maintain smooth demo flow
-  if (!user.value) {
+  // Default to ADMIN if no user is set to maintain smooth demo flow (only if they didn't explicitly log out)
+  const loggedOut = localStorage.getItem('logged_out') === 'true';
+  if (!user.value && !loggedOut) {
     user.value = {
+      id: 1,
       tenDangNhap: 'admin',
       hoTen: 'Quản trị viên',
       vaiTro: 'ADMIN'
@@ -46,8 +48,10 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function switchRole(targetRole) {
+    localStorage.removeItem('logged_out');
     if (targetRole === 'ADMIN') {
       user.value = {
+        id: 1,
         tenDangNhap: 'admin',
         hoTen: 'Quản trị viên',
         vaiTro: 'ADMIN'
@@ -55,6 +59,7 @@ export const useAuthStore = defineStore('auth', () => {
       token.value = 'mock-admin-token';
     } else {
       user.value = {
+        id: 2,
         tenDangNhap: 'staff1',
         hoTen: 'Nguyễn Văn Nhân',
         vaiTro: 'STAFF'
@@ -70,6 +75,7 @@ export const useAuthStore = defineStore('auth', () => {
     token.value = '';
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    localStorage.setItem('logged_out', 'true');
   }
 
   return {

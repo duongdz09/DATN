@@ -117,7 +117,7 @@
                     <div class="img-wrapper">
                       <img 
                         v-if="product.hinhAnhList && product.hinhAnhList.length > 0" 
-                        :src="product.hinhAnhList[0]" 
+                        :src="resolveImageUrl(typeof product.hinhAnhList[0] === 'object' ? (product.hinhAnhList[0].duongDanAnh || product.hinhAnhList[0].url) : product.hinhAnhList[0])" 
                         alt="Thumbnail" 
                         @error="handleImageError"
                       />
@@ -126,6 +126,7 @@
                   </td>
                   <td class="col-name">
                     <span class="product-title-text">{{ product.tenSanPham }}</span>
+                    <div class="product-code-sub">Mã SP: <strong class="text-blue">{{ product.maSanPham }}</strong></div>
                     <span class="product-sku-count" v-if="product.bienTheList">
                       ({{ product.bienTheList.length }} biến thể)
                     </span>
@@ -427,6 +428,15 @@ function getStockStatusClass(product) {
   return 'stock-ok';
 }
 
+function resolveImageUrl(url) {
+  if (!url) return 'https://placehold.co/48?text=Giay';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
+    return url;
+  }
+  const cleanPath = url.startsWith('/') ? url : '/' + url;
+  return 'http://localhost:8080' + cleanPath;
+}
+
 function handleImageError(e) {
   e.target.src = 'https://placehold.co/48?text=Giay';
 }
@@ -716,6 +726,19 @@ function handleImageError(e) {
 .product-sku-count {
   font-size: 0.75rem;
   color: #64748b;
+}
+
+.product-code-sub {
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-top: 0.15rem;
+  margin-bottom: 0.15rem;
+}
+
+.product-code-sub .text-blue {
+  color: #2563eb;
+  font-family: monospace;
+  font-weight: 700;
 }
 
 .badge-tag {

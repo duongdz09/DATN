@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -30,20 +31,24 @@ public class SanPhamService {
     private final CoGiayRepository coGiayRepository;
     private final KichCoRepository kichCoRepository;
     private final MauSacRepository mauSacRepository;
+    private final DotGiamGiaRepository dotGiamGiaRepository;
 
     public Page<SanPhamResponse> getProducts(String keyword, Long brandId, Long categoryId, Byte status, Pageable pageable) {
         Page<SanPham> productsPage = sanPhamRepository.searchProducts(keyword, brandId, categoryId, status, pageable);
-        return productsPage.map(this::mapToResponseSimple);
+        Map<Long, Integer> variantDiscountMap = getActivePromotionsMap();
+        return productsPage.map(sp -> this.mapToResponseSimple(sp, variantDiscountMap));
     }
 
     public SanPhamResponse getProductById(Long id) {
         SanPham sanPham = sanPhamRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm với ID: " + id));
-        return mapToResponseDetailed(sanPham);
+        Map<Long, Integer> variantDiscountMap = getActivePromotionsMap();
+        return mapToResponseDetailed(sanPham, variantDiscountMap);
     }
 
     @Transactional
     public SanPhamResponse createProduct(SanPhamRequest request) {
+        validateSanPhamRequest(request);
         // Validate các thuộc tính tĩnh
         ThuongHieu brand = thuongHieuRepository.findById(request.getIdThuongHieu())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy Thương hiệu ID: " + request.getIdThuongHieu()));
@@ -58,8 +63,16 @@ public class SanPhamService {
 
         // Tạo sản phẩm
         String slug = toSlug(request.getTenSanPham()) + "-" + (System.currentTimeMillis() % 10000);
+        String maSanPham = request.getMaSanPham();
+        if (maSanPham != null && !maSanPham.trim().isEmpty()) {
+            maSanPham = maSanPham.trim().toUpperCase();
+            if (sanPhamRepository.existsByMaSanPham(maSanPham)) {
+                throw new IllegalArgumentException("Mã sản phẩm '" + maSanPham + "' đã tồn tại!");
+            }
+        }
         SanPham sanPham = SanPham.builder()
                 .tenSanPham(request.getTenSanPham())
+                .maSanPham(maSanPham)
                 .duongDanTinh(slug)
                 .thuongHieu(brand)
                 .danhMuc(category)
@@ -71,6 +84,7 @@ public class SanPhamService {
                 .tieuDeSeo(request.getTieuDeSeo())
                 .moTaSeo(request.getMoTaSeo())
                 .trangThai(request.getTrangThai() != null ? request.getTrangThai() : 1)
+                .gioiTinh(parseGioiTinh(request.getGioiTinh()))
                 .build();
 
         sanPham = sanPhamRepository.save(sanPham);
@@ -78,10 +92,15 @@ public class SanPhamService {
         // Lưu hình ảnh
         if (request.getHinhAnhList() != null) {
             int order = 1;
-            for (String imgUrl : request.getHinhAnhList()) {
+            for (SanPhamRequest.HinhAnhRequest imgReq : request.getHinhAnhList()) {
+                MauSac color = null;
+                if (imgReq.getIdMauSac() != null) {
+                    color = mauSacRepository.findById(imgReq.getIdMauSac()).orElse(null);
+                }
                 HinhAnhSanPham img = HinhAnhSanPham.builder()
                         .sanPham(sanPham)
-                        .duongDanAnh(imgUrl)
+                        .duongDanAnh(imgReq.getDuongDanAnh())
+                        .mauSac(color)
                         .laAnhChinh(order == 1)
                         .thuTuHienThi(order++)
                         .build();
@@ -117,11 +136,13 @@ public class SanPhamService {
             }
         }
 
-        return mapToResponseDetailed(sanPham);
+        Map<Long, Integer> variantDiscountMap = getActivePromotionsMap();
+        return mapToResponseDetailed(sanPham, variantDiscountMap);
     }
 
     @Transactional
     public SanPhamResponse updateProduct(Long id, SanPhamRequest request) {
+        validateSanPhamRequest(request);
         SanPham sanPham = sanPhamRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm ID: " + id));
 
@@ -136,6 +157,19 @@ public class SanPhamService {
         CoGiay collar = coGiayRepository.findById(request.getIdCoGiay())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy Cổ giày ID: " + request.getIdCoGiay()));
 
+        String maSanPham = request.getMaSanPham();
+        if (maSanPham != null && !maSanPham.trim().isEmpty()) {
+            maSanPham = maSanPham.trim().toUpperCase();
+            if (!maSanPham.equals(sanPham.getMaSanPham())) {
+                if (sanPhamRepository.existsByMaSanPham(maSanPham)) {
+                    throw new IllegalArgumentException("Mã sản phẩm '" + maSanPham + "' đã tồn tại!");
+                }
+            }
+            sanPham.setMaSanPham(maSanPham);
+        } else if (sanPham.getMaSanPham() == null || sanPham.getMaSanPham().trim().isEmpty()) {
+            sanPham.setMaSanPham("SP-" + java.util.UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        }
+
         sanPham.setTenSanPham(request.getTenSanPham());
         sanPham.setThuongHieu(brand);
         sanPham.setDanhMuc(category);
@@ -149,6 +183,9 @@ public class SanPhamService {
         if (request.getTrangThai() != null) {
             sanPham.setTrangThai(request.getTrangThai());
         }
+        if (request.getGioiTinh() != null) {
+            sanPham.setGioiTinh(parseGioiTinh(request.getGioiTinh()));
+        }
 
         sanPhamRepository.save(sanPham);
 
@@ -156,10 +193,15 @@ public class SanPhamService {
         hinh_anh_san_pham_repository_deleteBySanPhamId(id);
         if (request.getHinhAnhList() != null) {
             int order = 1;
-            for (String imgUrl : request.getHinhAnhList()) {
+            for (SanPhamRequest.HinhAnhRequest imgReq : request.getHinhAnhList()) {
+                MauSac color = null;
+                if (imgReq.getIdMauSac() != null) {
+                    color = mauSacRepository.findById(imgReq.getIdMauSac()).orElse(null);
+                }
                 HinhAnhSanPham img = HinhAnhSanPham.builder()
                         .sanPham(sanPham)
-                        .duongDanAnh(imgUrl)
+                        .duongDanAnh(imgReq.getDuongDanAnh())
+                        .mauSac(color)
                         .laAnhChinh(order == 1)
                         .thuTuHienThi(order++)
                         .build();
@@ -226,7 +268,8 @@ public class SanPhamService {
             }
         }
 
-        return mapToResponseDetailed(sanPham);
+        Map<Long, Integer> variantDiscountMap = getActivePromotionsMap();
+        return mapToResponseDetailed(sanPham, variantDiscountMap);
     }
 
     @Transactional
@@ -251,13 +294,32 @@ public class SanPhamService {
         hinhAnhSanPhamRepository.deleteAll(list);
     }
 
-    private SanPhamResponse mapToResponseSimple(SanPham sp) {
+    private SanPhamResponse mapToResponseSimple(SanPham sp, Map<Long, Integer> variantDiscountMap) {
         List<HinhAnhSanPham> images = hinhAnhSanPhamRepository.findBySanPhamId(sp.getId());
-        List<String> imgUrls = images.stream().map(HinhAnhSanPham::getDuongDanAnh).collect(Collectors.toList());
+        List<SanPhamResponse.HinhAnhResponse> imgResponses = images.stream().map(img -> 
+            SanPhamResponse.HinhAnhResponse.builder()
+                    .id(img.getId())
+                    .duongDanAnh(img.getDuongDanAnh())
+                    .laAnhChinh(img.getLaAnhChinh())
+                    .thuTuHienThi(img.getThuTuHienThi())
+                    .idMauSac(img.getMauSac() != null ? img.getMauSac().getId() : null)
+                    .build()
+        ).collect(Collectors.toList());
 
         List<SanPhamChiTiet> variants = sanPhamChiTietRepository.findBySanPhamId(sp.getId());
-        List<SanPhamChiTietResponse> variantResponses = variants.stream().map(v -> 
-            SanPhamChiTietResponse.builder()
+        List<SanPhamChiTietResponse> variantResponses = variants.stream().map(v -> {
+            java.math.BigDecimal originalPrice = v.getGiaNiemYet() != null ? v.getGiaNiemYet() : v.getGiaBan();
+            java.math.BigDecimal basePrice = v.getGiaBan() != null ? v.getGiaBan() : originalPrice;
+            java.math.BigDecimal sellingPrice = basePrice;
+            
+            Integer discountPercent = variantDiscountMap.get(v.getId());
+            if (discountPercent != null && discountPercent > 0) {
+                java.math.BigDecimal promoPrice = originalPrice.multiply(java.math.BigDecimal.valueOf(100 - discountPercent))
+                        .divide(java.math.BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
+                sellingPrice = basePrice.min(promoPrice);
+            }
+
+            return SanPhamChiTietResponse.builder()
                     .id(v.getId())
                     .maSku(v.getMaSku())
                     .idKichCo(v.getKichCo().getId())
@@ -265,17 +327,18 @@ public class SanPhamService {
                     .idMauSac(v.getMauSac().getId())
                     .tenMauSac(v.getMauSac().getTenMau())
                     .maHexMauSac(v.getMauSac().getMaHex())
-                    .giaBan(v.getGiaBan())
-                    .giaNiemYet(v.getGiaNiemYet())
+                    .giaBan(sellingPrice)
+                    .giaNiemYet(originalPrice)
                     .giaNhap(v.getGiaNhap())
                     .soLuongTon(v.getSoLuongTon())
                     .mucTonKhoToiThieu(v.getMucTonKhoToiThieu())
-                    .build()
-        ).collect(Collectors.toList());
+                    .build();
+        }).collect(Collectors.toList());
 
         return SanPhamResponse.builder()
                 .id(sp.getId())
                 .tenSanPham(sp.getTenSanPham())
+                .maSanPham(sp.getMaSanPham() != null ? sp.getMaSanPham() : "SP-LEGACY-" + sp.getId())
                 .duongDanTinh(sp.getDuongDanTinh())
                 .idThuongHieu(sp.getThuongHieu().getId())
                 .tenThuongHieu(sp.getThuongHieu().getTenThuongHieu())
@@ -289,18 +352,38 @@ public class SanPhamService {
                 .tenCoGiay(sp.getCoGiay().getTenCoGiay())
                 .khoiLuongGram(sp.getKhoiLuongGram())
                 .trangThai(sp.getTrangThai())
-                .hinhAnhList(imgUrls)
+                .gioiTinh(sp.getGioiTinh() != null ? sp.getGioiTinh().name() : "UNISEX")
+                .hinhAnhList(imgResponses)
                 .bienTheList(variantResponses)
                 .build();
     }
 
-    private SanPhamResponse mapToResponseDetailed(SanPham sp) {
+    private SanPhamResponse mapToResponseDetailed(SanPham sp, Map<Long, Integer> variantDiscountMap) {
         List<HinhAnhSanPham> images = hinhAnhSanPhamRepository.findBySanPhamId(sp.getId());
-        List<String> imgUrls = images.stream().map(HinhAnhSanPham::getDuongDanAnh).collect(Collectors.toList());
+        List<SanPhamResponse.HinhAnhResponse> imgResponses = images.stream().map(img -> 
+            SanPhamResponse.HinhAnhResponse.builder()
+                    .id(img.getId())
+                    .duongDanAnh(img.getDuongDanAnh())
+                    .laAnhChinh(img.getLaAnhChinh())
+                    .thuTuHienThi(img.getThuTuHienThi())
+                    .idMauSac(img.getMauSac() != null ? img.getMauSac().getId() : null)
+                    .build()
+        ).collect(Collectors.toList());
 
         List<SanPhamChiTiet> variants = sanPhamChiTietRepository.findBySanPhamId(sp.getId());
-        List<SanPhamChiTietResponse> variantResponses = variants.stream().map(v -> 
-            SanPhamChiTietResponse.builder()
+        List<SanPhamChiTietResponse> variantResponses = variants.stream().map(v -> {
+            java.math.BigDecimal originalPrice = v.getGiaNiemYet() != null ? v.getGiaNiemYet() : v.getGiaBan();
+            java.math.BigDecimal basePrice = v.getGiaBan() != null ? v.getGiaBan() : originalPrice;
+            java.math.BigDecimal sellingPrice = basePrice;
+            
+            Integer discountPercent = variantDiscountMap.get(v.getId());
+            if (discountPercent != null && discountPercent > 0) {
+                java.math.BigDecimal promoPrice = originalPrice.multiply(java.math.BigDecimal.valueOf(100 - discountPercent))
+                        .divide(java.math.BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
+                sellingPrice = basePrice.min(promoPrice);
+            }
+
+            return SanPhamChiTietResponse.builder()
                     .id(v.getId())
                     .maSku(v.getMaSku())
                     .idKichCo(v.getKichCo().getId())
@@ -308,17 +391,18 @@ public class SanPhamService {
                     .idMauSac(v.getMauSac().getId())
                     .tenMauSac(v.getMauSac().getTenMau())
                     .maHexMauSac(v.getMauSac().getMaHex())
-                    .giaBan(v.getGiaBan())
-                    .giaNiemYet(v.getGiaNiemYet())
+                    .giaBan(sellingPrice)
+                    .giaNiemYet(originalPrice)
                     .giaNhap(v.getGiaNhap())
                     .soLuongTon(v.getSoLuongTon())
                     .mucTonKhoToiThieu(v.getMucTonKhoToiThieu())
-                    .build()
-        ).collect(Collectors.toList());
+                    .build();
+        }).collect(Collectors.toList());
 
         return SanPhamResponse.builder()
                 .id(sp.getId())
                 .tenSanPham(sp.getTenSanPham())
+                .maSanPham(sp.getMaSanPham() != null ? sp.getMaSanPham() : "SP-LEGACY-" + sp.getId())
                 .duongDanTinh(sp.getDuongDanTinh())
                 .idThuongHieu(sp.getThuongHieu().getId())
                 .tenThuongHieu(sp.getThuongHieu().getTenThuongHieu())
@@ -335,9 +419,19 @@ public class SanPhamService {
                 .tieuDeSeo(sp.getTieuDeSeo())
                 .moTaSeo(sp.getMoTaSeo())
                 .trangThai(sp.getTrangThai())
-                .hinhAnhList(imgUrls)
+                .gioiTinh(sp.getGioiTinh() != null ? sp.getGioiTinh().name() : "UNISEX")
+                .hinhAnhList(imgResponses)
                 .bienTheList(variantResponses)
                 .build();
+    }
+
+    private GioiTinh parseGioiTinh(String s) {
+        if (s == null) return GioiTinh.UNISEX;
+        try {
+            return GioiTinh.valueOf(s.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            return GioiTinh.UNISEX;
+        }
     }
 
     @Transactional
@@ -359,5 +453,100 @@ public class SanPhamService {
         String slug = pattern.matcher(normalized).replaceAll("").toLowerCase();
         slug = slug.replaceAll("[đĐ]", "d");
         return slug.replaceAll("[^a-z0-9\\-]", "");
+    }
+
+    public Map<Long, Integer> getActivePromotionsMap() {
+        LocalDateTime now = LocalDateTime.now();
+        List<DotGiamGia> activePromotions = dotGiamGiaRepository.findActivePromotions(now);
+        Map<Long, Integer> variantDiscountMap = new HashMap<>();
+        for (DotGiamGia promo : activePromotions) {
+            if (promo.getSanPhamChiTiets() != null) {
+                for (SanPhamChiTiet variant : promo.getSanPhamChiTiets()) {
+                    int currentMax = variantDiscountMap.getOrDefault(variant.getId(), 0);
+                    if (promo.getGiaTriGiam() != null && promo.getGiaTriGiam() > currentMax) {
+                        variantDiscountMap.put(variant.getId(), promo.getGiaTriGiam());
+                    }
+                }
+            }
+        }
+        return variantDiscountMap;
+    }
+
+    private void validateSanPhamRequest(SanPhamRequest request) {
+        if (request.getTenSanPham() == null || request.getTenSanPham().trim().isEmpty()) {
+            throw new IllegalArgumentException("Tên sản phẩm không được để trống!");
+        }
+        if (request.getTenSanPham().trim().length() < 5) {
+            throw new IllegalArgumentException("Tên sản phẩm phải có ít nhất 5 ký tự!");
+        }
+        if (request.getTenSanPham().trim().length() > 100) {
+            throw new IllegalArgumentException("Tên sản phẩm không được vượt quá 100 ký tự!");
+        }
+        if (request.getKhoiLuongGram() == null || request.getKhoiLuongGram() <= 0) {
+            throw new IllegalArgumentException("Khối lượng phải là số nguyên dương lớn hơn 0!");
+        }
+        if (request.getHinhAnhList() == null || request.getHinhAnhList().isEmpty()) {
+            throw new IllegalArgumentException("Sản phẩm phải có ít nhất 1 hình ảnh!");
+        }
+        if (request.getBienTheList() == null || request.getBienTheList().isEmpty()) {
+            throw new IllegalArgumentException("Sản phẩm phải có ít nhất 1 biến thể!");
+        }
+
+        // Validate variants
+        Set<String> colorSizeSet = new HashSet<>();
+        Set<String> skuSet = new HashSet<>();
+        for (int i = 0; i < request.getBienTheList().size(); i++) {
+            SanPhamChiTietRequest v = request.getBienTheList().get(i);
+            int idx = i + 1;
+            
+            if (v.getIdMauSac() == null) {
+                throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Chưa chọn Màu sắc!");
+            }
+            if (v.getIdKichCo() == null) {
+                throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Chưa chọn Kích cỡ!");
+            }
+            if (v.getMaSku() == null || v.getMaSku().trim().isEmpty()) {
+                throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Chưa nhập Mã SKU!");
+            }
+            if (v.getMaSku().contains(" ")) {
+                throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Mã SKU không được chứa khoảng trắng!");
+            }
+
+            // Uniqueness checks
+            String colorSizeKey = v.getIdMauSac() + "-" + v.getIdKichCo();
+            if (colorSizeSet.contains(colorSizeKey)) {
+                throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Tổ hợp Màu sắc và Kích cỡ này đã bị trùng lặp!");
+            }
+            colorSizeSet.add(colorSizeKey);
+
+            String skuKey = v.getMaSku().trim().toUpperCase();
+            if (skuSet.contains(skuKey)) {
+                throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Mã SKU '" + v.getMaSku() + "' bị trùng lặp trong danh sách!");
+            }
+            skuSet.add(skuKey);
+
+            // Price validations
+            if (v.getGiaNhap() == null || v.getGiaNhap().compareTo(java.math.BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Giá nhập phải lớn hơn hoặc bằng 0!");
+            }
+            if (v.getGiaNiemYet() == null || v.getGiaNiemYet().compareTo(java.math.BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Giá niêm yết phải lớn hơn hoặc bằng 0!");
+            }
+            if (v.getGiaBan() == null || v.getGiaBan().compareTo(java.math.BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Giá bán phải lớn hơn hoặc bằng 0!");
+            }
+            if (v.getGiaBan().compareTo(v.getGiaNiemYet()) > 0) {
+                throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Giá bán không được lớn hơn giá niêm yết!");
+            }
+            if (v.getGiaBan().compareTo(v.getGiaNhap()) < 0) {
+                throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Giá bán không được nhỏ hơn giá nhập (tránh bán lỗ)!");
+            }
+            if (v.getSoLuongTon() == null || v.getSoLuongTon() < 0) {
+                throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Số lượng tồn kho phải lớn hơn hoặc bằng 0!");
+            }
+            if (v.getMucTonKhoToiThieu() == null || v.getMucTonKhoToiThieu() < 0) {
+                throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Hạn mức báo yếu phải lớn hơn hoặc bằng 0!");
+            }
+        }
     }
 }

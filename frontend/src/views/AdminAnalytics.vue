@@ -80,6 +80,14 @@
             </div>
             <div class="stat-icon-wrapper red">⚠️</div>
           </div>
+          <!-- Card 6: Phí vận chuyển thu được -->
+          <div class="stat-card">
+            <div class="stat-info">
+              <span class="stat-label">Tổng phí ship thu</span>
+              <span class="stat-value text-blue">{{ formatPrice(shippingStats.totalShippingFee) }}</span>
+            </div>
+            <div class="stat-icon-wrapper blue">🚚</div>
+          </div>
         </div>
 
         <!-- Charts Section -->
@@ -366,6 +374,58 @@
             </div>
           </div>
         </div>
+
+        <!-- Shipping Analytics Section -->
+        <div class="shipping-analytics-section">
+          <div class="chart-panel">
+            <div class="chart-header">
+              <h3 class="chart-title">🚚 Quản lý & Hiệu suất Đơn vị Vận chuyển</h3>
+              <span class="chart-subtitle">Phân tích tần suất giao hàng và phí vận chuyển thu hộ</span>
+            </div>
+            <div class="shipping-stats-grid">
+              <!-- Summary Metrics -->
+              <div class="shipping-metric-cards">
+                <div class="metric-mini-card">
+                  <span class="metric-lbl">Đơn hàng đang giao</span>
+                  <span class="metric-val text-warning">{{ shippingStats.activeShipments }} đơn</span>
+                </div>
+                <div class="metric-mini-card">
+                  <span class="metric-lbl">Phí ship trung bình</span>
+                  <span class="metric-val text-indigo">{{ formatPrice(shippingStats.averageFee) }}</span>
+                </div>
+              </div>
+              
+              <!-- Carrier Table -->
+              <div class="carrier-performance-table-wrapper">
+                <table class="report-table">
+                  <thead>
+                    <tr>
+                      <th>Đơn vị vận chuyển</th>
+                      <th class="text-center">Số lượng đơn</th>
+                      <th class="text-right">Tổng phí thu hộ</th>
+                      <th class="text-right">Tỷ lệ đóng góp</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="(count, carrier) in shippingStats.carrierCounts" :key="carrier">
+                      <td>
+                        <span class="carrier-badge" :class="carrier.toLowerCase()">{{ carrier }}</span>
+                      </td>
+                      <td class="text-center font-bold">{{ count }} đơn</td>
+                      <td class="text-right text-indigo font-bold">{{ formatPrice(shippingStats.carrierFees[carrier]) }}</td>
+                      <td class="text-right font-bold text-success">
+                        {{ Math.round((shippingStats.carrierFees[carrier] / (shippingStats.totalShippingFee || 1)) * 100) }}%
+                      </td>
+                    </tr>
+                    <tr v-if="Object.keys(shippingStats.carrierCounts).length === 0">
+                      <td colspan="4" class="empty-table text-center text-muted">Chưa ghi nhận dữ liệu đơn vận chuyển.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </AdminLayout>
@@ -408,6 +468,14 @@ const analyticsData = ref({
 });
 const hoveredPoint = ref(null);
 
+const shippingStats = ref({
+  totalShippingFee: 0,
+  carrierCounts: {},
+  carrierFees: {},
+  activeShipments: 0,
+  averageFee: 0
+});
+
 onMounted(() => {
   fetchAnalytics();
 });
@@ -418,10 +486,56 @@ async function fetchAnalytics() {
   try {
     const response = await api.get('/admin/analytics');
     analyticsData.value = response.value ? response.value : (response.data ? response.data : analyticsData.value);
+    await fetchShippingStats();
   } catch (error) {
     console.error('Lỗi nạp báo cáo thống kê:', error);
   } finally {
     loading.value = false;
+  }
+}
+
+function parseShippingInfo(deliveryAddress) {
+  if (!deliveryAddress) return { carrier: 'Không rõ', fee: 0 };
+  const carrierMatch = deliveryAddress.match(/Vận chuyển:\s*([^-)]+)/);
+  const feeMatch = deliveryAddress.match(/Phí:\s*(\d+)đ/);
+  return {
+    carrier: carrierMatch ? carrierMatch[1].trim() : 'Mua tại quầy',
+    fee: feeMatch ? parseInt(feeMatch[1]) : 0
+  };
+}
+
+async function fetchShippingStats() {
+  try {
+    const response = await api.get('/admin/orders', { params: { page: 0, size: 1000, orderType: 'WEB' } });
+    const list = response.value ? response.value.content : (response.data ? response.data.content : []);
+    
+    let totalFee = 0;
+    let active = 0;
+    const counts = {};
+    const fees = {};
+    
+    list.forEach(order => {
+      if (order.status === 2) {
+        active++;
+      }
+      
+      const { carrier, fee } = parseShippingInfo(order.deliveryAddress);
+      if (fee > 0) {
+        totalFee += fee;
+        counts[carrier] = (counts[carrier] || 0) + 1;
+        fees[carrier] = (fees[carrier] || 0) + fee;
+      }
+    });
+    
+    shippingStats.value = {
+      totalShippingFee: totalFee,
+      carrierCounts: counts,
+      carrierFees: fees,
+      activeShipments: active,
+      averageFee: list.length > 0 ? Math.round(totalFee / list.filter(o => parseShippingInfo(o.deliveryAddress).fee > 0).length || 1) : 0
+    };
+  } catch (error) {
+    console.error('Lỗi khi tính toán thống kê vận chuyển:', error);
   }
 }
 
@@ -1173,5 +1287,81 @@ function formatPrice(value) {
 .sku-link-analytics:hover .sku-code {
   background-color: rgba(59, 130, 246, 0.15);
   color: #1d4ed8;
+}
+
+/* Shipping Analytics */
+.shipping-analytics-section {
+  margin-top: 2rem;
+}
+
+.shipping-stats-grid {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+.shipping-metric-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.metric-mini-card {
+  background-color: #ffffff;
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  padding: 1.25rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.metric-lbl {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.metric-val {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.carrier-performance-table-wrapper {
+  background-color: #ffffff;
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.carrier-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
+.carrier-badge.ghtk {
+  background-color: #e6f4ea;
+  color: #137333;
+  border: 1px solid #ceead6;
+}
+
+.carrier-badge.ghn {
+  background-color: #feefe3;
+  color: #b06000;
+  border: 1px solid #fad2b2;
+}
+
+@media (max-width: 768px) {
+  .shipping-stats-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
 }
 </style>
