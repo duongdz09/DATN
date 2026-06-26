@@ -65,4 +65,12 @@ public class NguoiDung {
     @Column(name = "phien_ban")
     @Builder.Default
     private Integer phienBan = 0;
+
+    public String getHangThanhVien() {
+        return this.hangThanhVien != null ? this.hangThanhVien : "BRONZE";
+    }
+
+    public Integer getDiemTichLuy() {
+        return this.diemTichLuy != null ? this.diemTichLuy : 0;
+    }
 }

@@ -140,6 +140,7 @@ CREATE TABLE san_pham_chi_tiet (
     gia_ban DECIMAL(18,2) NOT NULL,            -- Giá bán hiện tại
     gia_niem_yet DECIMAL(18,2),                -- Giá cũ (Dùng để hiển thị gạch chéo giảm giá)
     so_luong_ton INT DEFAULT 0 CHECK (so_luong_ton >= 0), -- Số lượng tồn kho thực tế (Chống bán âm hàng)
+    so_luong_tam_giu INT DEFAULT 0 CHECK (so_luong_tam_giu >= 0), -- Số lượng tạm giữ kho
     muc_ton_kho_toi_thieu INT DEFAULT 5,       -- Ngưỡng báo động sắp hết hàng
     phien_ban INT DEFAULT 0
 );

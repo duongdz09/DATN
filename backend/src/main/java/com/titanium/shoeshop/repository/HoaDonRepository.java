@@ -15,14 +15,16 @@ public interface HoaDonRepository extends JpaRepository<HoaDon, Long> {
 
     Optional<HoaDon> findByMaHoaDon(String maHoaDon);
 
-    @Query("SELECT h FROM HoaDon h WHERE " +
-           "(:keyword IS NULL OR LOWER(h.maHoaDon) LIKE LOWER(CONCAT('%', :keyword, '%')) OR LOWER(h.hoTenNguoiNhan) LIKE LOWER(CONCAT('%', :keyword, '%')) OR h.soDienThoaiNhan LIKE CONCAT('%', :keyword, '%')) AND " +
+    @Query("SELECT h FROM HoaDon h LEFT JOIN h.voucher v WHERE " +
+           "(:keyword IS NULL OR LOWER(h.maHoaDon) LIKE LOWER(CONCAT('%', :keyword, '%')) OR LOWER(h.hoTenNguoiNhan) LIKE LOWER(CONCAT('%', :keyword, '%')) OR h.soDienThoaiNhan LIKE CONCAT('%', :keyword, '%') OR (v IS NOT NULL AND LOWER(v.maVoucher) LIKE LOWER(CONCAT('%', :keyword, '%')))) AND " +
            "(:status IS NULL OR h.trangThai = :status) AND " +
+           "(:paymentMethod IS NULL OR LOWER(h.phuongThucThanhToan) LIKE LOWER(CONCAT('%', :paymentMethod, '%'))) AND " +
            "(:orderType IS NULL OR " +
            "(:orderType = 'POS' AND h.maHoaDon LIKE 'HD-POS-%') OR " +
            "(:orderType = 'WEB' AND h.maHoaDon LIKE 'HD-WEB-%'))")
     Page<HoaDon> searchOrders(@Param("keyword") String keyword, 
                               @Param("status") Integer status, 
+                              @Param("paymentMethod") String paymentMethod,
                               @Param("orderType") String orderType,
                               Pageable pageable);
 }

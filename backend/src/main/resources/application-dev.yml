@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: jdbc:sqlserver://localhost:1433;databaseName=DB_Web_Viet;encrypt=true;trustServerCertificate=true
+    username: sa
+    password: 123
+  jpa:
+    hibernate:
+      ddl-auto: update # Tự động cập nhật schema trong môi trường dev
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true

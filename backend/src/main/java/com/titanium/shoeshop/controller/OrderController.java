@@ -26,12 +26,13 @@ public class OrderController {
     public ResponseEntity<Page<OrderResponse>> getOrders(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Integer status,
+            @RequestParam(required = false) String paymentMethod,
             @RequestParam(required = false) String orderType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
-        Page<OrderResponse> response = orderService.getOrders(keyword, status, orderType, pageable);
+        Page<OrderResponse> response = orderService.getOrders(keyword, status, paymentMethod, orderType, pageable);
         return ResponseEntity.ok(response);
     }
 

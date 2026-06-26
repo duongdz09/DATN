@@ -1,0 +1,448 @@
+package com.titanium.shoeshop.service.impl;
+
+import com.titanium.shoeshop.service.VoucherService;
+
+import com.titanium.shoeshop.service.OrderService;
+
+import com.titanium.shoeshop.dto.*;
+import com.titanium.shoeshop.entity.*;
+import com.titanium.shoeshop.exception.ResourceNotFoundException;
+import com.titanium.shoeshop.repository.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class OrderServiceImpl implements OrderService {
+
+    private final HoaDonRepository hoaDonRepository;
+    private final HoaDonChiTietRepository hoaDonChiTietRepository;
+    private final SanPhamChiTietRepository sanPhamChiTietRepository;
+    private final NguoiDungRepository nguoiDungRepository;
+    private final VoucherRepository voucherRepository;
+    private final VoucherService voucherService;
+    private final DotGiamGiaRepository dotGiamGiaRepository;
+    private final HinhAnhSanPhamRepository hinhAnhSanPhamRepository;
+
+    @Transactional(readOnly = true)
+    public Page<OrderResponse> getOrders(String keyword, Integer status, String paymentMethod, String orderType, Pageable pageable) {
+        Page<HoaDon> orders = hoaDonRepository.searchOrders(keyword, status, paymentMethod, orderType, pageable);
+        return orders.map(this::mapToResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse getOrderById(Long id) {
+        HoaDon order = hoaDonRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn với ID: " + id));
+        return mapToResponse(order);
+    }
+
+    public OrderResponse createOrder(OrderRequest request) {
+        // Fetch active promotions
+        LocalDateTime now = LocalDateTime.now();
+        List<DotGiamGia> activePromotions = dotGiamGiaRepository.findActivePromotions(now);
+        java.util.Map<Long, Integer> variantDiscountMap = new java.util.HashMap<>();
+        for (DotGiamGia promo : activePromotions) {
+            if (promo.getSanPhamChiTiets() != null) {
+                for (SanPhamChiTiet variant : promo.getSanPhamChiTiets()) {
+                    int currentMax = variantDiscountMap.getOrDefault(variant.getId(), 0);
+                    if (promo.getGiaTriGiam() != null && promo.getGiaTriGiam() > currentMax) {
+                        variantDiscountMap.put(variant.getId(), promo.getGiaTriGiam());
+                    }
+                }
+            }
+        }
+
+        // Generate unique order code
+        String prefix = (request.getStaffUserId() != null) ? "HD-POS-" : "HD-WEB-";
+        String orderCode = prefix + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+
+        NguoiDung customer = null;
+        if (request.getCustomerUserId() != null) {
+            customer = nguoiDungRepository.findById(request.getCustomerUserId()).orElse(null);
+            if (customer == null && request.getCustomerPhone() != null && !request.getCustomerPhone().trim().isEmpty()) {
+                String phone = request.getCustomerPhone().trim();
+                customer = nguoiDungRepository.findAll().stream()
+                        .filter(u -> phone.equals(u.getSoDienThoai()))
+                        .findFirst()
+                        .orElse(null);
+            }
+        }
+
+        NguoiDung staff = null;
+        if (request.getStaffUserId() != null) {
+            staff = nguoiDungRepository.findById(request.getStaffUserId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhân viên với ID: " + request.getStaffUserId()));
+        }
+
+        Integer status = request.getStatus() != null ? request.getStatus() : 3; // Default complete for POS
+
+        HoaDon order = HoaDon.builder()
+                .maHoaDon(orderCode)
+                .hoTenNguoiNhan(request.getCustomerName())
+                .soDienThoaiNhan(request.getCustomerPhone())
+                .diaChiGiao(request.getDeliveryAddress())
+                .ngayTao(LocalDateTime.now())
+                .phuongThucThanhToan(request.getPaymentMethod())
+                .trangThai(status)
+                .ghiChu(request.getNote())
+                .khachHang(customer)
+                .nhanVien(staff)
+                .chiTietHoaDons(new ArrayList<>())
+                .tongTien(BigDecimal.ZERO)
+                .tienGiamGia(BigDecimal.ZERO)
+                .build();
+
+        boolean isPos = request.getStaffUserId() != null;
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        List<HoaDonChiTiet> detailEntities = new ArrayList<>();
+
+        for (OrderDetailRequest detailReq : request.getOrderDetails()) {
+            SanPhamChiTiet variant = sanPhamChiTietRepository.findById(detailReq.getProductVariantId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm chi tiết ID: " + detailReq.getProductVariantId()));
+
+            if (!isPos) {
+                // Đơn hàng Online: Check tồn khả dụng
+                if (variant.getSoLuongKhaDung() < detailReq.getQuantity()) {
+                    throw new IllegalArgumentException("Sản phẩm '" + variant.getSanPham().getTenSanPham() +
+                            "' (SKU: " + variant.getMaSku() + ") chỉ còn " + variant.getSoLuongKhaDung() + " sản phẩm khả dụng.");
+                }
+
+                // Tạm giữ hàng: tăng soLuongTamGiu, không trừ soLuongTon
+                variant.setSoLuongTamGiu(variant.getSoLuongTamGiu() + detailReq.getQuantity());
+                sanPhamChiTietRepository.save(variant);
+            } else {
+                // Đơn hàng POS: sản phẩm đã được tạm giữ khi thêm vào giỏ hàng POS
+                // Thanh toán thành công -> trừ tồn thực tế và giải phóng lượng giữ tương ứng
+                if (variant.getSoLuongTon() < detailReq.getQuantity()) {
+                    throw new IllegalArgumentException("Sản phẩm '" + variant.getSanPham().getTenSanPham() +
+                            "' (SKU: " + variant.getMaSku() + ") không đủ tồn kho thực tế để thanh toán (Tồn: " + variant.getSoLuongTon() + ").");
+                }
+                variant.setSoLuongTon(variant.getSoLuongTon() - detailReq.getQuantity());
+                int newReserved = variant.getSoLuongTamGiu() - detailReq.getQuantity();
+                variant.setSoLuongTamGiu(Math.max(0, newReserved));
+                sanPhamChiTietRepository.save(variant);
+            }
+
+            BigDecimal originalPrice = variant.getGiaNiemYet() != null ? variant.getGiaNiemYet() : variant.getGiaBan();
+            BigDecimal basePrice = variant.getGiaBan() != null ? variant.getGiaBan() : originalPrice;
+            BigDecimal sellingPrice = basePrice;
+            
+            Integer discountPercent = variantDiscountMap.get(variant.getId());
+            if (discountPercent != null && discountPercent > 0) {
+                BigDecimal promoPrice = originalPrice.multiply(BigDecimal.valueOf(100 - discountPercent))
+                        .divide(BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
+                sellingPrice = basePrice.min(promoPrice);
+            }
+
+            BigDecimal subTotal = sellingPrice.multiply(BigDecimal.valueOf(detailReq.getQuantity()));
+            totalAmount = totalAmount.add(subTotal);
+
+            HoaDonChiTiet orderDetail = HoaDonChiTiet.builder()
+                    .hoaDon(order)
+                    .sanPhamChiTiet(variant)
+                    .soLuong(detailReq.getQuantity())
+                    .donGia(sellingPrice)
+                    .giaNhap(variant.getGiaNhap() != null ? variant.getGiaNhap() : sellingPrice.multiply(new BigDecimal("0.6")))
+                    .build();
+
+            detailEntities.add(orderDetail);
+        }
+
+        // Membership Discount application
+        BigDecimal tienGiamGiaThanhVien = BigDecimal.ZERO;
+        if (customer != null) {
+            String rank = customer.getHangThanhVien();
+            double rate = 0.0;
+            if ("SILVER".equalsIgnoreCase(rank)) rate = 0.02;
+            else if ("GOLD".equalsIgnoreCase(rank)) rate = 0.05;
+            else if ("DIAMOND".equalsIgnoreCase(rank)) rate = 0.10;
+            
+            if (rate > 0.0) {
+                tienGiamGiaThanhVien = totalAmount.multiply(BigDecimal.valueOf(rate))
+                        .setScale(2, java.math.RoundingMode.HALF_UP);
+            }
+        }
+
+        // Voucher application
+        Voucher voucher = null;
+        BigDecimal tienGiamGiaVoucher = BigDecimal.ZERO;
+        if (request.getVoucherCode() != null && !request.getVoucherCode().trim().isEmpty()) {
+            String code = request.getVoucherCode().trim().toUpperCase();
+            // Validate voucher first
+            voucherService.validateAndCalculateDiscount(code, totalAmount);
+            // Fetch voucher entity
+            voucher = voucherRepository.findByMaVoucherAndTrangThai(code, 1)
+                    .orElseThrow(() -> new ResourceNotFoundException("Mã voucher không tồn tại"));
+            // Calculate actual discount
+            tienGiamGiaVoucher = voucherService.calculateDiscountAmount(voucher, totalAmount);
+            
+            // Deduct voucher quantity
+            voucher.setSoLuong(voucher.getSoLuong() - 1);
+            voucherRepository.save(voucher);
+        }
+
+        BigDecimal totalDiscount = tienGiamGiaVoucher.add(tienGiamGiaThanhVien);
+        if (totalDiscount.compareTo(totalAmount) > 0) {
+            totalDiscount = totalAmount;
+        }
+
+        BigDecimal finalPayable = totalAmount.subtract(totalDiscount);
+        if (finalPayable.compareTo(BigDecimal.ZERO) < 0) {
+            finalPayable = BigDecimal.ZERO;
+        }
+
+        // Append membership discount info to note
+        String finalNote = request.getNote() != null ? request.getNote() : "";
+        if (tienGiamGiaThanhVien.compareTo(BigDecimal.ZERO) > 0) {
+            String memberInfo = " [Giảm hạng " + customer.getHangThanhVien() + ": -" + tienGiamGiaThanhVien.intValue() + "đ]";
+            if (finalNote.isEmpty()) {
+                finalNote = memberInfo.trim();
+            } else {
+                finalNote += memberInfo;
+            }
+        }
+
+        order.setTongTien(finalPayable);
+        order.setTienGiamGia(totalDiscount);
+        order.setVoucher(voucher);
+        order.setGhiChu(finalNote);
+        order.setChiTietHoaDons(detailEntities);
+
+        HoaDon savedOrder = hoaDonRepository.save(order);
+
+        // Tích lũy điểm nếu đơn hàng được hoàn thành trực tiếp (Đơn POS bán lẻ tại quầy)
+        if (savedOrder.getTrangThai() == 3 && savedOrder.getKhachHang() != null) {
+            NguoiDung ordCustomer = savedOrder.getKhachHang();
+            int pointsDiff = savedOrder.getTongTien().divide(new BigDecimal("100000"), 0, java.math.RoundingMode.DOWN).intValue();
+            if (pointsDiff > 0) {
+                int currentPoints = ordCustomer.getDiemTichLuy() != null ? ordCustomer.getDiemTichLuy() : 0;
+                int nextPoints = currentPoints + pointsDiff;
+                ordCustomer.setDiemTichLuy(nextPoints);
+                ordCustomer.setHangThanhVien(calculateMembershipRank(nextPoints));
+                nguoiDungRepository.save(ordCustomer);
+            }
+        }
+
+        return mapToResponse(savedOrder);
+    }
+
+    public OrderResponse updateOrderStatus(Long id, Integer newStatus) {
+        HoaDon order = hoaDonRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn với ID: " + id));
+
+        Integer oldStatus = order.getTrangThai();
+        
+        if (oldStatus.equals(newStatus)) {
+            return mapToResponse(order);
+        }
+
+        // Cập nhật tồn kho dựa trên sự thay đổi trạng thái đơn hàng
+        updateInventoryOnStatusChange(order, oldStatus, newStatus);
+
+        // Points Accumulation / Deduction Logic
+        if (order.getKhachHang() != null) {
+            NguoiDung customer = order.getKhachHang();
+            int pointsDiff = order.getTongTien().divide(new BigDecimal("100000"), 0, java.math.RoundingMode.DOWN).intValue();
+            
+            if (pointsDiff > 0) {
+                int currentPoints = customer.getDiemTichLuy() != null ? customer.getDiemTichLuy() : 0;
+                
+                // Completed: add points
+                if (newStatus == 3 && oldStatus != 3) {
+                    int nextPoints = currentPoints + pointsDiff;
+                    customer.setDiemTichLuy(nextPoints);
+                    customer.setHangThanhVien(calculateMembershipRank(nextPoints));
+                    nguoiDungRepository.save(customer);
+                } 
+                // Uncompleted: deduct points
+                else if (oldStatus == 3 && newStatus != 3) {
+                    int nextPoints = Math.max(0, currentPoints - pointsDiff);
+                    customer.setDiemTichLuy(nextPoints);
+                    customer.setHangThanhVien(calculateMembershipRank(nextPoints));
+                    nguoiDungRepository.save(customer);
+                }
+            }
+        }
+
+        // Restore Voucher if order is Cancelled (Status 4)
+        if (newStatus == 4 && !oldStatus.equals(4)) {
+            if (order.getVoucher() != null) {
+                Voucher v = order.getVoucher();
+                v.setSoLuong(v.getSoLuong() + 1);
+                voucherRepository.save(v);
+            }
+        }
+        // Re-deduct Voucher if order is restored from Cancelled
+        else if (oldStatus == 4 && !newStatus.equals(4)) {
+            if (order.getVoucher() != null) {
+                Voucher v = order.getVoucher();
+                if (v.getSoLuong() <= 0) {
+                    throw new IllegalArgumentException("Không thể mở lại đơn hàng! Mã voucher đã hết lượt sử dụng.");
+                }
+                v.setSoLuong(v.getSoLuong() - 1);
+                voucherRepository.save(v);
+            }
+        }
+
+        order.setTrangThai(newStatus);
+        HoaDon saved = hoaDonRepository.save(order);
+        return mapToResponse(saved);
+    }
+
+    private String calculateMembershipRank(int points) {
+        if (points < 100) return "BRONZE";
+        if (points < 300) return "SILVER";
+        if (points < 800) return "GOLD";
+        return "DIAMOND";
+    }
+
+    private void updateInventoryOnStatusChange(HoaDon order, Integer oldStatus, Integer newStatus) {
+        // GROUP_RESERVED: 0 (Chờ xác nhận), 1 (Chờ giao)
+        // GROUP_DEDUCTED: 2 (Đang giao), 3 (Đã hoàn thành)
+        // GROUP_CANCELLED: 4 (Đã hủy)
+        
+        boolean oldIsReserved = (oldStatus == 0 || oldStatus == 1);
+        boolean oldIsDeducted = (oldStatus == 2 || oldStatus == 3);
+        boolean oldIsCancelled = (oldStatus == 4);
+        
+        boolean newIsReserved = (newStatus == 0 || newStatus == 1);
+        boolean newIsDeducted = (newStatus == 2 || newStatus == 3);
+        boolean newIsCancelled = (newStatus == 4);
+        
+        for (HoaDonChiTiet detail : order.getChiTietHoaDons()) {
+            SanPhamChiTiet variant = detail.getSanPhamChiTiet();
+            int qty = detail.getSoLuong();
+            
+            // 1. RESERVED -> DEDUCTED (Shipper đến lấy hàng hoặc đơn POS hoàn tất)
+            if (oldIsReserved && newIsDeducted) {
+                if (variant.getSoLuongTon() < qty) {
+                    throw new IllegalArgumentException("Không đủ hàng trong kho vật lý để xuất! Sản phẩm '" + 
+                            variant.getSanPham().getTenSanPham() + "' (SKU: " + variant.getMaSku() + ") chỉ còn " + variant.getSoLuongTon() + " đôi.");
+                }
+                variant.setSoLuongTon(variant.getSoLuongTon() - qty);
+                int newReserved = variant.getSoLuongTamGiu() - qty;
+                variant.setSoLuongTamGiu(Math.max(0, newReserved));
+            }
+            // 2. RESERVED -> CANCELLED (Hủy đơn online khi chưa giao)
+            else if (oldIsReserved && newIsCancelled) {
+                int newReserved = variant.getSoLuongTamGiu() - qty;
+                variant.setSoLuongTamGiu(Math.max(0, newReserved));
+            }
+            // 3. DEDUCTED -> CANCELLED (Khách bùng đơn khi đang giao / trả hàng)
+            else if (oldIsDeducted && newIsCancelled) {
+                variant.setSoLuongTon(variant.getSoLuongTon() + qty);
+            }
+            // 4. CANCELLED -> RESERVED (Mở lại đơn đã hủy để chuẩn bị)
+            else if (oldIsCancelled && newIsReserved) {
+                if (variant.getSoLuongKhaDung() < qty) {
+                    throw new IllegalArgumentException("Không thể mở lại đơn hàng! Sản phẩm '" + 
+                            variant.getSanPham().getTenSanPham() + "' (SKU: " + variant.getMaSku() + ") không đủ số lượng khả dụng (Chỉ còn " + variant.getSoLuongKhaDung() + " sản phẩm).");
+                }
+                variant.setSoLuongTamGiu(variant.getSoLuongTamGiu() + qty);
+            }
+            // 5. CANCELLED -> DEDUCTED (Mở lại đơn đã hủy và xuất trực tiếp)
+            else if (oldIsCancelled && newIsDeducted) {
+                if (variant.getSoLuongTon() < qty) {
+                    throw new IllegalArgumentException("Không thể mở lại đơn hàng! Sản phẩm '" + 
+                            variant.getSanPham().getTenSanPham() + "' (SKU: " + variant.getMaSku() + ") không đủ tồn thực tế (Chỉ còn " + variant.getSoLuongTon() + " sản phẩm).");
+                }
+                variant.setSoLuongTon(variant.getSoLuongTon() - qty);
+            }
+            
+            sanPhamChiTietRepository.save(variant);
+        }
+    }
+
+    public OrderResponse updateOrderPaymentMethod(Long id, String paymentMethod) {
+        HoaDon order = hoaDonRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn với ID: " + id));
+        order.setPhuongThucThanhToan(paymentMethod);
+        HoaDon saved = hoaDonRepository.save(order);
+        return mapToResponse(saved);
+    }
+
+    private OrderResponse mapToResponse(HoaDon h) {
+        List<OrderDetailResponse> details = h.getChiTietHoaDons().stream().map(d -> {
+            SanPhamChiTiet v = d.getSanPhamChiTiet();
+            BigDecimal subTotal = d.getDonGia().multiply(BigDecimal.valueOf(d.getSoLuong()));
+            String imgUrl = null;
+            if (v.getSanPham() != null) {
+                List<HinhAnhSanPham> images = hinhAnhSanPhamRepository.findBySanPhamId(v.getSanPham().getId());
+                if (!images.isEmpty()) {
+                    HinhAnhSanPham matchColor = images.stream()
+                            .filter(img -> img.getMauSac() != null && img.getMauSac().getId().equals(v.getMauSac().getId()))
+                            .findFirst().orElse(null);
+                    if (matchColor != null) {
+                        imgUrl = matchColor.getDuongDanAnh();
+                    } else {
+                        HinhAnhSanPham main = images.stream().filter(HinhAnhSanPham::getLaAnhChinh).findFirst().orElse(images.get(0));
+                        imgUrl = main.getDuongDanAnh();
+                    }
+                }
+            }
+
+            return OrderDetailResponse.builder()
+                    .id(d.getId())
+                    .productVariantId(v.getId())
+                    .sku(v.getMaSku())
+                    .productName(v.getSanPham() != null ? v.getSanPham().getTenSanPham() : "Không rõ")
+                    .size(v.getKichCo() != null ? v.getKichCo().getGiaTri() : null)
+                    .color(v.getMauSac() != null ? v.getMauSac().getTenMau() : "Không rõ")
+                    .quantity(d.getSoLuong())
+                    .unitPrice(d.getDonGia())
+                    .subTotal(subTotal)
+                    .imageUrl(imgUrl)
+                    .build();
+        }).collect(Collectors.toList());
+
+        String hangThanhVien = h.getKhachHang() != null ? h.getKhachHang().getHangThanhVien() : null;
+        BigDecimal totalItemsAmount = details.stream()
+                .map(OrderDetailResponse::getSubTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal tienGiamGiaThanhVien = BigDecimal.ZERO;
+        if (h.getKhachHang() != null) {
+            String rank = h.getKhachHang().getHangThanhVien();
+            double rate = 0.0;
+            if ("SILVER".equalsIgnoreCase(rank)) rate = 0.02;
+            else if ("GOLD".equalsIgnoreCase(rank)) rate = 0.05;
+            else if ("DIAMOND".equalsIgnoreCase(rank)) rate = 0.10;
+            
+            if (rate > 0.0) {
+                tienGiamGiaThanhVien = totalItemsAmount.multiply(BigDecimal.valueOf(rate))
+                        .setScale(2, java.math.RoundingMode.HALF_UP);
+            }
+        }
+
+        return OrderResponse.builder()
+                .id(h.getId())
+                .orderCode(h.getMaHoaDon())
+                .customerName(h.getHoTenNguoiNhan())
+                .customerPhone(h.getSoDienThoaiNhan())
+                .deliveryAddress(h.getDiaChiGiao())
+                .createdDate(h.getNgayTao())
+                .totalAmount(h.getTongTien())
+                .paymentMethod(h.getPhuongThucThanhToan())
+                .status(h.getTrangThai())
+                .note(h.getGhiChu())
+                .customerUsername(h.getKhachHang() != null ? h.getKhachHang().getTenDangNhap() : "Khách lẻ")
+                .staffName(h.getNhanVien() != null ? h.getNhanVien().getHoTen() : "Hệ thống")
+                .voucherCode(h.getVoucher() != null ? h.getVoucher().getMaVoucher() : null)
+                .tienGiamGia(h.getTienGiamGia() != null ? h.getTienGiamGia() : BigDecimal.ZERO)
+                .hangThanhVien(hangThanhVien)
+                .tienGiamGiaThanhVien(tienGiamGiaThanhVien)
+                .orderDetails(details)
+                .build();
+    }
+}

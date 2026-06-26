@@ -23,11 +23,15 @@ public class PromotionController {
     @GetMapping
     public ResponseEntity<Page<PromotionResponse>> getPromotions(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Long variantId,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.LocalDateTime startDate,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.LocalDateTime endDate,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
-        Page<PromotionResponse> promos = promotionService.getPromotions(keyword, pageable);
+        Page<PromotionResponse> promos = promotionService.getPromotions(keyword, status, variantId, startDate, endDate, pageable);
         return ResponseEntity.ok(promos);
     }
 

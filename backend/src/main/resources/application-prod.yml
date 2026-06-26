@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: jdbc:sqlserver://localhost:1433;databaseName=DB_Web_Viet;encrypt=true;trustServerCertificate=true
+    username: sa
+    password: 123
+  jpa:
+    hibernate:
+      ddl-auto: validate # Nghiêm ngặt validate cấu trúc DB, tránh tự sinh bảng/cột ngoài ý muốn ở prod
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false

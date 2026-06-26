@@ -20,5 +20,8 @@ public class SanPhamChiTietResponse {
     private BigDecimal giaNiemYet;
     private BigDecimal giaNhap;
     private Integer soLuongTon;
+    private Integer soLuongTonThucTe;
+    private Integer soLuongTamGiu;
+    private Integer soLuongKhaDung;
     private Integer mucTonKhoToiThieu;
 }

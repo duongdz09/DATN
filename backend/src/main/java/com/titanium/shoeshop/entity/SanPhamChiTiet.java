@@ -45,6 +45,10 @@ public class SanPhamChiTiet {
     @Builder.Default
     private Integer soLuongTon = 0;
 
+    @Column(name = "so_luong_tam_giu")
+    @Builder.Default
+    private Integer soLuongTamGiu = 0;
+
     @Column(name = "muc_ton_kho_toi_thieu")
     @Builder.Default
     private Integer mucTonKhoToiThieu = 5;
@@ -53,4 +57,22 @@ public class SanPhamChiTiet {
     @Column(name = "phien_ban")
     @Builder.Default
     private Integer phienBan = 0;
+
+    public Integer getSoLuongTon() {
+        return this.soLuongTon != null ? this.soLuongTon : 0;
+    }
+
+    public Integer getSoLuongTamGiu() {
+        return this.soLuongTamGiu != null ? this.soLuongTamGiu : 0;
+    }
+
+    public Integer getMucTonKhoToiThieu() {
+        return this.mucTonKhoToiThieu != null ? this.mucTonKhoToiThieu : 5;
+    }
+
+    public Integer getSoLuongKhaDung() {
+        int ton = getSoLuongTon();
+        int giu = getSoLuongTamGiu();
+        return Math.max(0, ton - giu);
+    }
 }

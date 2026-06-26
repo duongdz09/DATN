@@ -22,10 +22,12 @@ public interface NguoiDungRepository extends JpaRepository<NguoiDung, Long> {
            "AND (:keyword IS NULL OR LOWER(n.hoTen) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
            "OR LOWER(n.email) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
            "OR n.soDienThoai LIKE CONCAT('%', :keyword, '%')) " +
-           "AND (:active IS NULL OR n.trangThaiHoatDong = :active)")
+           "AND (:active IS NULL OR n.trangThaiHoatDong = :active) " +
+           "AND (:hangThanhVien IS NULL OR n.hangThanhVien = :hangThanhVien)")
     Page<NguoiDung> searchUsersByRole(
             @Param("roleName") String roleName,
             @Param("keyword") String keyword,
             @Param("active") Boolean active,
+            @Param("hangThanhVien") String hangThanhVien,
             Pageable pageable);
 }

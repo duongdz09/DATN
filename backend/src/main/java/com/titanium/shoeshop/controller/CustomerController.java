@@ -24,11 +24,12 @@ public class CustomerController {
     public ResponseEntity<Page<CustomerResponse>> getCustomers(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) String hangThanhVien,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
-        Page<CustomerResponse> customers = customerService.getCustomers(keyword, active, pageable);
+        Page<CustomerResponse> customers = customerService.getCustomers(keyword, active, hangThanhVien, pageable);
         return ResponseEntity.ok(customers);
     }
 
