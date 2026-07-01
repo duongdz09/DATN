@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -15,8 +16,10 @@ public interface HoaDonRepository extends JpaRepository<HoaDon, Long> {
 
     Optional<HoaDon> findByMaHoaDon(String maHoaDon);
 
-    @Query("SELECT h FROM HoaDon h LEFT JOIN h.voucher v WHERE " +
-           "(:keyword IS NULL OR LOWER(h.maHoaDon) LIKE LOWER(CONCAT('%', :keyword, '%')) OR LOWER(h.hoTenNguoiNhan) LIKE LOWER(CONCAT('%', :keyword, '%')) OR h.soDienThoaiNhan LIKE CONCAT('%', :keyword, '%') OR (v IS NOT NULL AND LOWER(v.maVoucher) LIKE LOWER(CONCAT('%', :keyword, '%')))) AND " +
+    List<HoaDon> findByTrangThai(Integer status);
+
+    @Query("SELECT h FROM HoaDon h LEFT JOIN h.voucher v LEFT JOIN h.khachHang c WHERE " +
+           "(:keyword IS NULL OR LOWER(h.maHoaDon) LIKE LOWER(CONCAT('%', :keyword, '%')) OR LOWER(h.hoTenNguoiNhan) LIKE LOWER(CONCAT('%', :keyword, '%')) OR h.soDienThoaiNhan LIKE CONCAT('%', :keyword, '%') OR (c IS NOT NULL AND (LOWER(c.tenDangNhap) = LOWER(:keyword) OR c.soDienThoai LIKE CONCAT('%', :keyword, '%') OR LOWER(c.hoTen) LIKE LOWER(CONCAT('%', :keyword, '%')))) OR (v IS NOT NULL AND LOWER(v.maVoucher) LIKE LOWER(CONCAT('%', :keyword, '%')))) AND " +
            "(:status IS NULL OR h.trangThai = :status) AND " +
            "(:paymentMethod IS NULL OR LOWER(h.phuongThucThanhToan) LIKE LOWER(CONCAT('%', :paymentMethod, '%'))) AND " +
            "(:orderType IS NULL OR " +

@@ -50,13 +50,6 @@
             <h3>Bạn chưa có đơn hàng nào</h3>
             <p>Hãy khám phá các sản phẩm giày thể thao mới nhất của GOFIT ngay hôm nay.</p>
             <router-link to="/products" class="btn-shop-now-gofit">MUA SẮM NGAY</router-link>
-            
-            <div v-if="ordersList.length > 0" class="demo-toggle-box">
-              <p>Mẹo: Hệ thống có sẵn đơn hàng demo. Nhấn nút dưới đây để xem toàn bộ đơn hàng.</p>
-              <button @click="showAllDemoOrders = true" class="btn-demo-toggle">
-                🌐 Xem toàn bộ đơn hàng hệ thống (Demo)
-              </button>
-            </div>
           </div>
 
           <!-- Main orders dashboard -->
@@ -80,30 +73,60 @@
                 </div>
 
                 <div class="order-meta-item">
-                  <span class="muted-label">Tạm tính</span>
+                  <span class="muted-label">Tạm tính tiền hàng</span>
                   <span class="meta-val">{{ formatPrice(getOrderSubtotal(selectedOrder)) }}</span>
                 </div>
 
-                <div v-if="(selectedOrder.tienGiamGia || 0) > 0" class="order-meta-item text-red">
-                  <span class="muted-label">Giảm giá <span class="voucher-code-badge" v-if="selectedOrder.voucherCode">{{ selectedOrder.voucherCode }}</span></span>
-                  <span class="meta-val">- {{ formatPrice(selectedOrder.tienGiamGia) }}</span>
+                <!-- Voucher discount row -->
+                <div v-if="selectedOrder.tienGiamGia - (selectedOrder.tienGiamGiaThanhVien || 0) > 0" class="order-meta-item text-red">
+                  <span class="muted-label">
+                    Giảm giá Voucher 
+                    <span class="voucher-code-badge" v-if="selectedOrder.voucherCode">
+                      {{ selectedOrder.voucherCode }}
+                    </span>
+                    <span v-if="selectedOrder.voucherGiaTriGiam" class="voucher-rate-text">
+                      ({{ selectedOrder.voucherLoaiVoucher == 0 ? `Giảm ${selectedOrder.voucherGiaTriGiam}%` : `Giảm ${formatPrice(selectedOrder.voucherGiaTriGiam)}` }})
+                    </span>
+                  </span>
+                  <span class="meta-val">- {{ formatPrice(selectedOrder.tienGiamGia - (selectedOrder.tienGiamGiaThanhVien || 0)) }}</span>
                 </div>
 
-                <div v-if="extractShippingFee(selectedOrder.deliveryAddress) > 0" class="order-meta-item">
-                  <span class="muted-label">Phí giao hàng</span>
-                  <span class="meta-val">+ {{ formatPrice(extractShippingFee(selectedOrder.deliveryAddress)) }}</span>
+                <!-- Membership Rank discount row -->
+                <div v-if="(selectedOrder.tienGiamGiaThanhVien || 0) > 0" class="order-meta-item text-red">
+                  <span class="muted-label">
+                    Ưu đãi hạng 
+                    <span class="rank-code-badge" style="background: #e0f2fe; color: #0369a1; padding: 0.15rem 0.4rem; border-radius: 3px; font-weight: 700; font-size: 0.75rem; margin-left: 0.35rem;">
+                      {{ selectedOrder.hangThanhVien }}
+                    </span>
+                    <span class="rank-rate-text" style="font-size: 0.8rem; margin-left: 0.25rem;">
+                      ({{ getMemberRankPercent(selectedOrder.hangThanhVien) }})
+                    </span>
+                  </span>
+                  <span class="meta-val">- {{ formatPrice(selectedOrder.tienGiamGiaThanhVien) }}</span>
+                </div>
+
+                <div class="order-meta-item">
+                  <span class="muted-label">Phí vận chuyển</span>
+                  <span class="meta-val" v-if="extractShippingFee(selectedOrder.deliveryAddress) === 0" style="color: #10b981; font-weight: 600;">Miễn phí</span>
+                  <span class="meta-val" v-else>+ {{ formatPrice(extractShippingFee(selectedOrder.deliveryAddress)) }}</span>
                 </div>
 
                 <div class="order-meta-item total">
-                  <span class="muted-label">Tổng cộng</span>
-                  <span class="meta-val price-highlight">{{ formatPrice((selectedOrder.totalAmount || selectedOrder.tongTien || 0) + extractShippingFee(selectedOrder.deliveryAddress)) }}</span>
+                  <span class="muted-label">Tổng số tiền</span>
+                  <span class="meta-val price-highlight">{{ formatPrice(selectedOrder.totalAmount || selectedOrder.tongTien || 0) }}</span>
                 </div>
               </div>
 
               <!-- Cancelled Order Banner -->
               <div v-if="selectedOrder.status === 4 || selectedOrder.trangThai === 4" class="order-cancelled-banner">
                 <span class="cancelled-icon">⚠️</span>
-                <div class="cancelled-details">
+                <div class="cancelled-details" v-if="(selectedOrder.note || selectedOrder.ghiChu || '').includes('HẾT HÀNG CONCURRENT')">
+                  <h4 style="color: #ef4444;">Đơn hàng đã bị hủy (Hết hàng)</h4>
+                  <p style="color: #1e293b; font-weight: 500; line-height: 1.5; font-size: 0.95rem;">
+                    💌 <strong>Thông báo từ GOFIT:</strong> Rất tiếc, sản phẩm trong đơn hàng COD của bạn hiện đã hết hàng do có khách hàng khác hoàn tất thanh toán trực tuyến trước đó một vài giây. Chúng tôi xin lỗi chân thành vì sự bất tiện này. Nhân viên chăm sóc khách hàng sẽ liên hệ với bạn ngay lập tức qua số điện thoại để hỗ trợ đổi size, đổi mẫu khác hoặc gửi tặng ưu đãi đặc biệt.
+                  </p>
+                </div>
+                <div class="cancelled-details" v-else>
                   <h4>Đơn hàng đã bị hủy</h4>
                   <p>Hóa đơn này không còn được xử lý giao hàng. Vui lòng liên hệ bộ phận hỗ trợ khách hàng GOFIT nếu có nhầm lẫn.</p>
                 </div>
@@ -180,7 +203,8 @@
                   <strong>Ghi chú giao hàng:</strong> "{{ selectedOrder.note }}"
                 </div>
                 <div v-if="selectedOrder.deliveryAddress" class="order-preview-note-box shipping-address-box">
-                  <strong>Địa chỉ giao hàng:</strong> {{ selectedOrder.deliveryAddress }}
+                  <div style="margin-bottom: 6px;"><strong>Đơn vị vận chuyển:</strong> {{ extractCarrierName(selectedOrder.deliveryAddress) }}</div>
+                  <div><strong>Địa chỉ nhận hàng:</strong> {{ getCleanAddress(selectedOrder.deliveryAddress) }}</div>
                 </div>
               </div>
             </div>
@@ -211,10 +235,13 @@
                       <td><strong>#{{ order.orderCode || order.maHoaDon }}</strong></td>
                       <td>{{ formatDateTimeStr(order.createdDate || order.ngayTao) }}</td>
                       <td>{{ order.customerName || order.hoTenNguoiNhan || 'Khách lẻ' }}</td>
-                      <td>{{ formatPrice(extractShippingFee(order.deliveryAddress || order.diaChiGiao)) }}</td>
+                      <td>
+                        <span v-if="extractShippingFee(order.deliveryAddress || order.diaChiGiao) === 0" style="color: #10b981; font-weight: 600;">Miễn phí</span>
+                        <span v-else>{{ formatPrice(extractShippingFee(order.deliveryAddress || order.diaChiGiao)) }}</span>
+                      </td>
                       <td>
                         <strong class="price-highlight">
-                          {{ formatPrice((order.totalAmount || order.tongTien || 0) + extractShippingFee(order.deliveryAddress || order.diaChiGiao)) }}
+                          {{ formatPrice(order.totalAmount || order.tongTien || 0) }}
                         </strong>
                       </td>
                       <td>
@@ -234,14 +261,6 @@
                     </tr>
                   </tbody>
                 </table>
-              </div>
-
-              <!-- Demo interactive show all systems option toggle -->
-              <div class="demo-toggle-box">
-                <p>Hệ thống hỗ trợ lọc thông tin. Nhấn nút để xem toàn bộ danh mục đơn hàng của hệ thống.</p>
-                <button @click="showAllDemoOrders = !showAllDemoOrders" class="btn-demo-toggle">
-                  {{ showAllDemoOrders ? '📁 Lọc theo thông tin của tôi' : '🌐 Xem toàn bộ đơn hàng hệ thống (Demo)' }}
-                </button>
               </div>
             </div>
           </div>
@@ -387,9 +406,11 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import * as orderService from '../services/orderService';
 
+const route = useRoute();
 const authStore = useAuthStore();
 
 const activeTab = ref('orders');
@@ -446,22 +467,48 @@ onMounted(async () => {
   await loadOrders();
 });
 
+// Sync profileForm and reload orders when authStore user changes
+watch(() => authStore.user, (newVal) => {
+  if (newVal) {
+    profileForm.value.hoTen = newVal.hoTen || '';
+    profileForm.value.phone = newVal.soDienThoai || '0901234567';
+    profileForm.value.email = newVal.email || 'customer@gofit.vn';
+    profileForm.value.diaChi = newVal.diaChi || 'Số 12, Đường Lê Lợi, Quận 1, TP. Hồ Chí Minh';
+    loadOrders();
+  }
+}, { immediate: true, deep: true });
+
+// Reload orders list whenever user navigates back to /account
+watch(() => route.path, (newPath) => {
+  if (newPath === '/account') {
+    loadOrders();
+  }
+});
+
 async function loadOrders() {
   isLoading.value = true;
   fetchOrdersError.value = '';
   try {
-    const response = await orderService.getOrders();
+    const params = {};
+    if (authStore.user) {
+      const userRole = authStore.user.vaiTro || '';
+      const isAdminOrStaff = userRole === 'ADMIN' || userRole === 'ROLE_ADMIN' || userRole === 'STAFF' || userRole === 'ROLE_STAFF';
+      if (!isAdminOrStaff) {
+        // Lọc theo tên đăng nhập hoặc số điện thoại của tài khoản khách hàng thực
+        params.keyword = authStore.user.tenDangNhap || authStore.user.soDienThoai;
+      }
+    }
+    params.size = 100; // Tăng kích thước để đảm bảo tải đủ đơn hàng thực
+    const response = await orderService.getOrders(params);
     const allOrders = response.data?.content || response.data || [];
     ordersList.value = allOrders;
 
-    // Filter list to set initial selectedOrder
+    // Thiết lập đơn hàng được theo dõi ban đầu
     const filtered = filteredOrders.value;
     if (filtered.length > 0) {
       selectedOrder.value = filtered[0];
-    } else if (allOrders.length > 0) {
-      // Fallback: If no filtered orders for current user, auto-enable demo view and select first
-      showAllDemoOrders.value = true;
-      selectedOrder.value = allOrders[0];
+    } else {
+      selectedOrder.value = null;
     }
   } catch (error) {
     console.error('Lỗi tải danh sách đơn hàng:', error);
@@ -476,20 +523,22 @@ const filteredOrders = computed(() => {
   const userRole = authStore.user?.vaiTro || '';
   const isAdminOrStaff = userRole === 'ADMIN' || userRole === 'ROLE_ADMIN' || userRole === 'STAFF' || userRole === 'ROLE_STAFF';
   
-  if (isAdminOrStaff || showAllDemoOrders.value) {
+  if (isAdminOrStaff) {
     // Sort by created Date / ID descending
     return [...allOrders].sort((a, b) => b.id - a.id);
   }
   
-  const currentName = profileForm.value.hoTen.toLowerCase();
-  const currentPhone = profileForm.value.phone;
-  const currentUsername = (authStore.user?.tenDangNhap || '').toLowerCase();
+  if (!authStore.user) {
+    return [];
+  }
+  
+  const currentUsername = (authStore.user.tenDangNhap || '').toLowerCase();
+  const currentPhone = authStore.user.soDienThoai;
   
   const results = allOrders.filter(o => {
-    const matchName = o.customerName && o.customerName.toLowerCase() === currentName;
-    const matchPhone = o.customerPhone && o.customerPhone === currentPhone;
     const matchUser = o.customerUsername && o.customerUsername.toLowerCase() === currentUsername;
-    return matchName || matchPhone || matchUser;
+    const matchPhone = o.customerPhone && o.customerPhone === currentPhone;
+    return matchUser || matchPhone;
   });
 
   return [...results].sort((a, b) => b.id - a.id);
@@ -696,12 +745,32 @@ function extractShippingFee(deliveryAddress) {
   return match ? parseInt(match[1]) : 0;
 }
 
+function extractCarrierName(deliveryAddress) {
+  if (!deliveryAddress) return 'Giao hàng tiêu chuẩn';
+  const match = deliveryAddress.match(/Carrier:\s*([^|)]+)/);
+  return match ? match[1].trim() : 'Giao hàng tiêu chuẩn';
+}
+
+function getCleanAddress(deliveryAddress) {
+  if (!deliveryAddress) return '';
+  return deliveryAddress.replace(/\s*\(Carrier:[^)]+\)/, '');
+}
+
 function getOrderSubtotal(order) {
   if (!order) return 0;
   if (order.orderDetails && order.orderDetails.length > 0) {
     return order.orderDetails.reduce((sum, item) => sum + (item.subTotal || (item.unitPrice * item.quantity)), 0);
   }
   return (order.totalAmount || order.tongTien || 0) + (order.tienGiamGia || 0);
+}
+
+function getMemberRankPercent(rank) {
+  if (!rank) return '';
+  const r = rank.toUpperCase();
+  if (r === 'SILVER') return 'Giảm 2%';
+  if (r === 'GOLD') return 'Giảm 5%';
+  if (r === 'DIAMOND') return 'Giảm 10%';
+  return '';
 }
 
 let trackingPollingInterval = null;

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useCartStore } from './stores/cart';
 import { useAuthStore } from './stores/auth';
@@ -8,6 +8,10 @@ import AIChatWidget from './components/AIChatWidget.vue';
 const router = useRouter();
 const cartStore = useCartStore();
 const authStore = useAuthStore();
+
+onMounted(() => {
+  cartStore.initStockStream();
+});
 
 const totalItems = computed(() => cartStore.totalItemsCount);
 const isAuthenticated = computed(() => authStore.isAuthenticated);

@@ -19,6 +19,7 @@ public class OrderRequest {
     private Long staffUserId; // optional (POS checkout cashier)
     private Integer status; // optional
     private String voucherCode; // optional
+    private java.math.BigDecimal manualDiscount; // optional
 
     @NotEmpty(message = "Đơn hàng phải có ít nhất 1 sản phẩm")
     private List<OrderDetailRequest> orderDetails;

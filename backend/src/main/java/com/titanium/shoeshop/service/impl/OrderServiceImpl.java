@@ -113,15 +113,23 @@ public class OrderServiceImpl implements OrderService {
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm chi tiết ID: " + detailReq.getProductVariantId()));
 
             if (!isPos) {
-                // Đơn hàng Online: Check tồn khả dụng
-                if (variant.getSoLuongKhaDung() < detailReq.getQuantity()) {
+                // Đơn hàng Online: Check tồn kho thực tế (soLuongTon) trực tiếp
+                if (variant.getSoLuongTon() < detailReq.getQuantity()) {
                     throw new IllegalArgumentException("Sản phẩm '" + variant.getSanPham().getTenSanPham() +
-                            "' (SKU: " + variant.getMaSku() + ") chỉ còn " + variant.getSoLuongKhaDung() + " sản phẩm khả dụng.");
+                            "' (SKU: " + variant.getMaSku() + ") chỉ còn " + variant.getSoLuongTon() + " đôi.");
                 }
 
-                // Tạm giữ hàng: tăng soLuongTamGiu, không trừ soLuongTon
-                variant.setSoLuongTamGiu(variant.getSoLuongTamGiu() + detailReq.getQuantity());
-                sanPhamChiTietRepository.save(variant);
+                // Nếu là thanh toán trực tuyến (VNPAY) và đã thanh toán thành công (status = 1 hoặc 3): Trừ tồn thực tế ngay lập tức
+                boolean isVnpay = request.getPaymentMethod() != null && request.getPaymentMethod().toUpperCase().startsWith("VNPAY");
+                boolean isPaidSuccess = (status == 1 || status == 3);
+                if (isVnpay && isPaidSuccess) {
+                    variant.setSoLuongTon(variant.getSoLuongTon() - detailReq.getQuantity());
+                    sanPhamChiTietRepository.save(variant);
+                    
+                    // Tự động kiểm tra và hủy các đơn hàng COD chờ xác nhận khác nếu hết hàng
+                    autoCancelOutOfStockCodOrders(variant.getId(), variant.getSoLuongTon());
+                }
+                // Nếu là COD: Không trừ tồn thực tế và không cộng tạm giữ (đơn hàng ở trạng thái 0)
             } else {
                 // Đơn hàng POS: sản phẩm đã được tạm giữ khi thêm vào giỏ hàng POS
                 // Thanh toán thành công -> trừ tồn thực tế và giải phóng lượng giữ tương ứng
@@ -193,7 +201,8 @@ public class OrderServiceImpl implements OrderService {
             voucherRepository.save(voucher);
         }
 
-        BigDecimal totalDiscount = tienGiamGiaVoucher.add(tienGiamGiaThanhVien);
+        BigDecimal manualDiscount = request.getManualDiscount() != null ? request.getManualDiscount() : BigDecimal.ZERO;
+        BigDecimal totalDiscount = tienGiamGiaVoucher.add(tienGiamGiaThanhVien).add(manualDiscount);
         if (totalDiscount.compareTo(totalAmount) > 0) {
             totalDiscount = totalAmount;
         }
@@ -309,59 +318,41 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private void updateInventoryOnStatusChange(HoaDon order, Integer oldStatus, Integer newStatus) {
-        // GROUP_RESERVED: 0 (Chờ xác nhận), 1 (Chờ giao)
-        // GROUP_DEDUCTED: 2 (Đang giao), 3 (Đã hoàn thành)
-        // GROUP_CANCELLED: 4 (Đã hủy)
+        boolean isPos = order.getNhanVien() != null;
         
-        boolean oldIsReserved = (oldStatus == 0 || oldStatus == 1);
-        boolean oldIsDeducted = (oldStatus == 2 || oldStatus == 3);
-        boolean oldIsCancelled = (oldStatus == 4);
+        // Xác định xem tồn kho đã được trừ ở trạng thái cũ chưa
+        boolean oldWasDeducted = false;
+        if (isPos) {
+            oldWasDeducted = (oldStatus != 4); // POS luôn luôn đã trừ trừ khi là đã hủy
+        } else {
+            // Đơn hàng Online (bao gồm COD và VNPAY): Chỉ được coi là đã trừ kho nếu ở trạng thái Chờ giao (1), Đang giao (2), hoặc Đã hoàn thành (3)
+            oldWasDeducted = (oldStatus == 1 || oldStatus == 2 || oldStatus == 3);
+        }
         
-        boolean newIsReserved = (newStatus == 0 || newStatus == 1);
-        boolean newIsDeducted = (newStatus == 2 || newStatus == 3);
-        boolean newIsCancelled = (newStatus == 4);
+        // Xác định xem tồn kho có nên ở trạng thái trừ kho ở trạng thái mới không
+        boolean newShouldBeDeducted = (newStatus == 1 || newStatus == 2 || newStatus == 3);
         
         for (HoaDonChiTiet detail : order.getChiTietHoaDons()) {
             SanPhamChiTiet variant = detail.getSanPhamChiTiet();
             int qty = detail.getSoLuong();
             
-            // 1. RESERVED -> DEDUCTED (Shipper đến lấy hàng hoặc đơn POS hoàn tất)
-            if (oldIsReserved && newIsDeducted) {
+            if (!oldWasDeducted && newShouldBeDeducted) {
+                // Thực hiện trừ kho thực tế
                 if (variant.getSoLuongTon() < qty) {
-                    throw new IllegalArgumentException("Không đủ hàng trong kho vật lý để xuất! Sản phẩm '" + 
+                    throw new IllegalArgumentException("Không đủ hàng trong kho vật lý để xác nhận! Sản phẩm '" + 
                             variant.getSanPham().getTenSanPham() + "' (SKU: " + variant.getMaSku() + ") chỉ còn " + variant.getSoLuongTon() + " đôi.");
                 }
                 variant.setSoLuongTon(variant.getSoLuongTon() - qty);
-                int newReserved = variant.getSoLuongTamGiu() - qty;
-                variant.setSoLuongTamGiu(Math.max(0, newReserved));
-            }
-            // 2. RESERVED -> CANCELLED (Hủy đơn online khi chưa giao)
-            else if (oldIsReserved && newIsCancelled) {
-                int newReserved = variant.getSoLuongTamGiu() - qty;
-                variant.setSoLuongTamGiu(Math.max(0, newReserved));
-            }
-            // 3. DEDUCTED -> CANCELLED (Khách bùng đơn khi đang giao / trả hàng)
-            else if (oldIsDeducted && newIsCancelled) {
+                sanPhamChiTietRepository.save(variant);
+                
+                // Khi trừ tồn kho do duyệt COD, tự động kiểm tra và hủy các đơn COD trùng lặp khác nếu hết hàng
+                autoCancelOutOfStockCodOrders(variant.getId(), variant.getSoLuongTon());
+            } 
+            else if (oldWasDeducted && !newShouldBeDeducted) {
+                // Hoàn trả lại tồn kho thực tế
                 variant.setSoLuongTon(variant.getSoLuongTon() + qty);
+                sanPhamChiTietRepository.save(variant);
             }
-            // 4. CANCELLED -> RESERVED (Mở lại đơn đã hủy để chuẩn bị)
-            else if (oldIsCancelled && newIsReserved) {
-                if (variant.getSoLuongKhaDung() < qty) {
-                    throw new IllegalArgumentException("Không thể mở lại đơn hàng! Sản phẩm '" + 
-                            variant.getSanPham().getTenSanPham() + "' (SKU: " + variant.getMaSku() + ") không đủ số lượng khả dụng (Chỉ còn " + variant.getSoLuongKhaDung() + " sản phẩm).");
-                }
-                variant.setSoLuongTamGiu(variant.getSoLuongTamGiu() + qty);
-            }
-            // 5. CANCELLED -> DEDUCTED (Mở lại đơn đã hủy và xuất trực tiếp)
-            else if (oldIsCancelled && newIsDeducted) {
-                if (variant.getSoLuongTon() < qty) {
-                    throw new IllegalArgumentException("Không thể mở lại đơn hàng! Sản phẩm '" + 
-                            variant.getSanPham().getTenSanPham() + "' (SKU: " + variant.getMaSku() + ") không đủ tồn thực tế (Chỉ còn " + variant.getSoLuongTon() + " sản phẩm).");
-                }
-                variant.setSoLuongTon(variant.getSoLuongTon() - qty);
-            }
-            
-            sanPhamChiTietRepository.save(variant);
         }
     }
 
@@ -439,10 +430,55 @@ public class OrderServiceImpl implements OrderService {
                 .customerUsername(h.getKhachHang() != null ? h.getKhachHang().getTenDangNhap() : "Khách lẻ")
                 .staffName(h.getNhanVien() != null ? h.getNhanVien().getHoTen() : "Hệ thống")
                 .voucherCode(h.getVoucher() != null ? h.getVoucher().getMaVoucher() : null)
+                .voucherGiaTriGiam(h.getVoucher() != null ? h.getVoucher().getGiaTriGiam() : null)
+                .voucherLoaiVoucher(h.getVoucher() != null ? h.getVoucher().getLoaiVoucher() : null)
                 .tienGiamGia(h.getTienGiamGia() != null ? h.getTienGiamGia() : BigDecimal.ZERO)
                 .hangThanhVien(hangThanhVien)
                 .tienGiamGiaThanhVien(tienGiamGiaThanhVien)
                 .orderDetails(details)
                 .build();
+    }
+
+    private void autoCancelOutOfStockCodOrders(Long variantId, int currentStock) {
+        // Tìm toàn bộ đơn hàng Chờ xác nhận (status = 0)
+        List<HoaDon> pendingOrders = hoaDonRepository.findByTrangThai(0);
+        if (pendingOrders == null || pendingOrders.isEmpty()) {
+            return;
+        }
+
+        for (HoaDon order : pendingOrders) {
+            // Chỉ kiểm tra đơn hàng online thanh toán COD (không bao gồm POS hoặc VNPAY)
+            boolean isCod = order.getPhuongThucThanhToan() != null && order.getPhuongThucThanhToan().toUpperCase().startsWith("COD");
+            boolean isOnline = order.getNhanVien() == null;
+            if (!isCod || !isOnline) {
+                continue;
+            }
+
+            boolean needsCancel = false;
+            for (HoaDonChiTiet detail : order.getChiTietHoaDons()) {
+                if (detail.getSanPhamChiTiet().getId().equals(variantId)) {
+                    if (detail.getSoLuong() > currentStock) {
+                        needsCancel = true;
+                        break;
+                    }
+                }
+            }
+
+            if (needsCancel) {
+                // Tự động hủy đơn hàng do tranh chấp tồn kho
+                order.setTrangThai(4); // Hủy
+                String oldNote = order.getGhiChu() != null ? order.getGhiChu() : "";
+                order.setGhiChu(oldNote + " [LÝ DO HỦY: HẾT HÀNG CONCURRENT]");
+                
+                // Trả lại số lượng mã giảm giá (voucher)
+                if (order.getVoucher() != null) {
+                    Voucher v = order.getVoucher();
+                    v.setSoLuong(v.getSoLuong() + 1);
+                    voucherRepository.save(v);
+                }
+                
+                hoaDonRepository.save(order);
+            }
+        }
     }
 }

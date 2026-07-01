@@ -573,7 +573,8 @@ async function fetchProductDetails() {
       giaNhap: v.giaNhap,
       giaNiemYet: v.giaNiemYet,
       giaBan: v.giaBan,
-      soLuongTon: v.soLuongTon,
+      // Sử dụng tồn kho thực tế khi chỉnh sửa
+      soLuongTon: v.soLuongTonThucTe !== undefined ? v.soLuongTonThucTe : v.soLuongTon,
       mucTonKhoToiThieu: v.mucTonKhoToiThieu
     }));
   } catch (error) {

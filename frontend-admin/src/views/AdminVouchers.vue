@@ -461,13 +461,26 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue';
+import { ref, onMounted, computed, watch, onUnmounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import AdminLayout from '../components/AdminLayout.vue';
 import * as voucherService from '../services/voucherService';
 
 const router = useRouter();
 const route = useRoute();
+
+// Setup BroadcastChannel for vouchers
+const voucherBcChannel = new BroadcastChannel('voucher_channel');
+
+function broadcastVoucherChange() {
+  voucherBcChannel.postMessage({ type: 'VOUCHER_CHANGED', timestamp: Date.now() });
+}
+
+onUnmounted(() => {
+  if (voucherBcChannel) {
+    voucherBcChannel.close();
+  }
+});
 
 // State variables
 const vouchers = ref([]);
@@ -669,6 +682,7 @@ async function toggleVoucherStatus(voucher) {
     
     voucher.trangThai = newStatus;
     await computeStatistics();
+    broadcastVoucherChange();
   } catch (error) {
     console.error('Lỗi chuyển đổi trạng thái voucher:', error);
     alert('Không thể cập nhật trạng thái voucher.');
@@ -787,6 +801,7 @@ async function submitForm() {
     
     closeModal();
     fetchVouchers();
+    broadcastVoucherChange();
   } catch (error) {
     console.error('Lỗi khi lưu voucher:', error);
     if (error.response && error.response.data && error.response.data.message) {
@@ -806,6 +821,7 @@ async function deleteVoucher(id) {
       await voucherService.deleteVoucher(id);
       fetchVouchers();
       alert('Đã xóa mã giảm giá thành công.');
+      broadcastVoucherChange();
     } catch (error) {
       console.error('Lỗi khi xóa voucher:', error);
       alert('Không thể xóa mã giảm giá này.');

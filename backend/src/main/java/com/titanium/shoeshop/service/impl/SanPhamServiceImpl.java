@@ -38,15 +38,17 @@ public class SanPhamServiceImpl implements SanPhamService {
     public Page<SanPhamResponse> getProducts(String keyword, Long brandId, Long categoryId, Byte status, Pageable pageable) {
         String trimmedKeyword = keyword != null ? keyword.trim() : null;
         Page<SanPham> productsPage = sanPhamRepository.searchProducts(trimmedKeyword, brandId, categoryId, status, pageable);
-        Map<Long, Integer> variantDiscountMap = getActivePromotionsMap();
-        return productsPage.map(sp -> this.mapToResponseSimple(sp, variantDiscountMap));
+        Map<Long, DotGiamGia> variantPromoMap = getActivePromotionsEntityMap();
+        java.util.Set<Long> allPromoVariantIds = getPromotionVariantIds();
+        return productsPage.map(sp -> this.mapToResponseSimple(sp, variantPromoMap, allPromoVariantIds));
     }
 
     public SanPhamResponse getProductById(Long id) {
         SanPham sanPham = sanPhamRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm với ID: " + id));
-        Map<Long, Integer> variantDiscountMap = getActivePromotionsMap();
-        return mapToResponseDetailed(sanPham, variantDiscountMap);
+        Map<Long, DotGiamGia> variantPromoMap = getActivePromotionsEntityMap();
+        java.util.Set<Long> allPromoVariantIds = getPromotionVariantIds();
+        return mapToResponseDetailed(sanPham, variantPromoMap, allPromoVariantIds);
     }
 
     @Transactional
@@ -139,8 +141,9 @@ public class SanPhamServiceImpl implements SanPhamService {
             }
         }
 
-        Map<Long, Integer> variantDiscountMap = getActivePromotionsMap();
-        return mapToResponseDetailed(sanPham, variantDiscountMap);
+        Map<Long, DotGiamGia> variantPromoMap = getActivePromotionsEntityMap();
+        java.util.Set<Long> allPromoVariantIds = getPromotionVariantIds();
+        return mapToResponseDetailed(sanPham, variantPromoMap, allPromoVariantIds);
     }
 
     @Transactional
@@ -271,8 +274,9 @@ public class SanPhamServiceImpl implements SanPhamService {
             }
         }
 
-        Map<Long, Integer> variantDiscountMap = getActivePromotionsMap();
-        return mapToResponseDetailed(sanPham, variantDiscountMap);
+        Map<Long, DotGiamGia> variantPromoMap = getActivePromotionsEntityMap();
+        java.util.Set<Long> allPromoVariantIds = getPromotionVariantIds();
+        return mapToResponseDetailed(sanPham, variantPromoMap, allPromoVariantIds);
     }
 
     @Transactional
@@ -297,7 +301,7 @@ public class SanPhamServiceImpl implements SanPhamService {
         hinhAnhSanPhamRepository.deleteAll(list);
     }
 
-    private SanPhamResponse mapToResponseSimple(SanPham sp, Map<Long, Integer> variantDiscountMap) {
+    private SanPhamResponse mapToResponseSimple(SanPham sp, Map<Long, DotGiamGia> variantPromoMap, java.util.Set<Long> allPromoVariantIds) {
         List<HinhAnhSanPham> images = hinhAnhSanPhamRepository.findBySanPhamId(sp.getId());
         List<SanPhamResponse.HinhAnhResponse> imgResponses = images.stream().map(img -> 
             SanPhamResponse.HinhAnhResponse.builder()
@@ -315,11 +319,14 @@ public class SanPhamServiceImpl implements SanPhamService {
             java.math.BigDecimal basePrice = v.getGiaBan() != null ? v.getGiaBan() : originalPrice;
             java.math.BigDecimal sellingPrice = basePrice;
             
-            Integer discountPercent = variantDiscountMap.get(v.getId());
+            DotGiamGia activePromo = variantPromoMap.get(v.getId());
+            Integer discountPercent = activePromo != null ? activePromo.getGiaTriGiam() : null;
             if (discountPercent != null && discountPercent > 0) {
                 java.math.BigDecimal promoPrice = originalPrice.multiply(java.math.BigDecimal.valueOf(100 - discountPercent))
                         .divide(java.math.BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
                 sellingPrice = basePrice.min(promoPrice);
+            } else if (allPromoVariantIds.contains(v.getId())) {
+                sellingPrice = originalPrice;
             }
 
             return SanPhamChiTietResponse.builder()
@@ -338,6 +345,9 @@ public class SanPhamServiceImpl implements SanPhamService {
                     .soLuongTamGiu(v.getSoLuongTamGiu())
                     .soLuongKhaDung(v.getSoLuongKhaDung())
                     .mucTonKhoToiThieu(v.getMucTonKhoToiThieu())
+                    .tenChienDich(activePromo != null ? activePromo.getTenChienDich() : null)
+                    .idChienDich(activePromo != null ? activePromo.getId() : null)
+                    .phanTramGiam(activePromo != null ? activePromo.getGiaTriGiam() : null)
                     .build();
         }).collect(Collectors.toList());
 
@@ -364,7 +374,7 @@ public class SanPhamServiceImpl implements SanPhamService {
                 .build();
     }
 
-    private SanPhamResponse mapToResponseDetailed(SanPham sp, Map<Long, Integer> variantDiscountMap) {
+    private SanPhamResponse mapToResponseDetailed(SanPham sp, Map<Long, DotGiamGia> variantPromoMap, java.util.Set<Long> allPromoVariantIds) {
         List<HinhAnhSanPham> images = hinhAnhSanPhamRepository.findBySanPhamId(sp.getId());
         List<SanPhamResponse.HinhAnhResponse> imgResponses = images.stream().map(img -> 
             SanPhamResponse.HinhAnhResponse.builder()
@@ -382,11 +392,14 @@ public class SanPhamServiceImpl implements SanPhamService {
             java.math.BigDecimal basePrice = v.getGiaBan() != null ? v.getGiaBan() : originalPrice;
             java.math.BigDecimal sellingPrice = basePrice;
             
-            Integer discountPercent = variantDiscountMap.get(v.getId());
+            DotGiamGia activePromo = variantPromoMap.get(v.getId());
+            Integer discountPercent = activePromo != null ? activePromo.getGiaTriGiam() : null;
             if (discountPercent != null && discountPercent > 0) {
                 java.math.BigDecimal promoPrice = originalPrice.multiply(java.math.BigDecimal.valueOf(100 - discountPercent))
                         .divide(java.math.BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
                 sellingPrice = basePrice.min(promoPrice);
+            } else if (allPromoVariantIds.contains(v.getId())) {
+                sellingPrice = originalPrice;
             }
 
             return SanPhamChiTietResponse.builder()
@@ -405,6 +418,9 @@ public class SanPhamServiceImpl implements SanPhamService {
                     .soLuongTamGiu(v.getSoLuongTamGiu())
                     .soLuongKhaDung(v.getSoLuongKhaDung())
                     .mucTonKhoToiThieu(v.getMucTonKhoToiThieu())
+                    .tenChienDich(activePromo != null ? activePromo.getTenChienDich() : null)
+                    .idChienDich(activePromo != null ? activePromo.getId() : null)
+                    .phanTramGiam(activePromo != null ? activePromo.getGiaTriGiam() : null)
                     .build();
         }).collect(Collectors.toList());
 
@@ -491,6 +507,27 @@ public class SanPhamServiceImpl implements SanPhamService {
         return variantDiscountMap;
     }
 
+    private java.util.Set<Long> getPromotionVariantIds() {
+        return new java.util.HashSet<>(dotGiamGiaRepository.findAllPromotionVariantIds());
+    }
+
+    public Map<Long, DotGiamGia> getActivePromotionsEntityMap() {
+        LocalDateTime now = LocalDateTime.now();
+        List<DotGiamGia> activePromotions = dotGiamGiaRepository.findActivePromotions(now);
+        Map<Long, DotGiamGia> variantPromoMap = new HashMap<>();
+        for (DotGiamGia promo : activePromotions) {
+            if (promo.getSanPhamChiTiets() != null) {
+                for (SanPhamChiTiet variant : promo.getSanPhamChiTiets()) {
+                    DotGiamGia currentBest = variantPromoMap.get(variant.getId());
+                    if (currentBest == null || (promo.getGiaTriGiam() != null && currentBest.getGiaTriGiam() != null && promo.getGiaTriGiam() > currentBest.getGiaTriGiam())) {
+                        variantPromoMap.put(variant.getId(), promo);
+                    }
+                }
+            }
+        }
+        return variantPromoMap;
+    }
+
     private void validateSanPhamRequest(SanPhamRequest request) {
         if (request.getTenSanPham() == null || request.getTenSanPham().trim().isEmpty()) {
             throw new IllegalArgumentException("Tên sản phẩm không được để trống!");
@@ -565,6 +602,24 @@ public class SanPhamServiceImpl implements SanPhamService {
             }
             if (v.getMucTonKhoToiThieu() == null || v.getMucTonKhoToiThieu() < 0) {
                 throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Hạn mức báo yếu phải lớn hơn hoặc bằng 0!");
+            }
+        }
+    }
+
+    @Override
+    @Transactional
+    public void syncPosReservations(Map<Long, Integer> activeReservations) {
+        // 1. Reset all reserved stock to 0
+        sanPhamChiTietRepository.resetAllReservedStock();
+        
+        // 2. Set reserved stock for active items
+        if (activeReservations != null) {
+            for (Map.Entry<Long, Integer> entry : activeReservations.entrySet()) {
+                Long variantId = entry.getKey();
+                Integer qty = entry.getValue();
+                if (qty != null && qty > 0) {
+                    sanPhamChiTietRepository.updateReservedStock(variantId, qty);
+                }
             }
         }
     }

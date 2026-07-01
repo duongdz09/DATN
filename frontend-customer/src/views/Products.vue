@@ -290,13 +290,22 @@
 
             <!-- Price and Add to Cart btn -->
             <div class="prod-footer-row">
-              <span class="stock-status-tag-mini">📦 Sẵn hàng</span>
+              <span :class="['stock-status-tag-mini', getProductStockStatus(product).class]">
+                {{ getProductStockStatus(product).text }}
+              </span>
               <button 
-                @click.stop="addToCartDirect(product)" 
+                @click.stop="viewDetails(product.id)" 
                 class="btn-add-cart-gofit"
-                title="Thêm nhanh vào giỏ"
+                title="Xem chi tiết & chọn kích cỡ"
               >
-                +
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display: block;">
+                  <path d="M6 2L3 6v14a2 2 0 0 0 2 2h10" />
+                  <path d="M16 10a4 4 0 0 1-8 0" />
+                  <line x1="3" y1="6" x2="21" y2="6" />
+                  <path d="M21 6v7" />
+                  <line x1="18" y1="18" x2="22" y2="18" stroke-width="3" />
+                  <line x1="20" y1="16" x2="20" y2="22" stroke-width="3" />
+                </svg>
               </button>
             </div>
           </div>
@@ -315,7 +324,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import * as promotionService from '../services/promotionService';
 import * as productService from '../services/productService';
@@ -496,6 +505,8 @@ function handleQueryParams() {
   }
 }
 
+let stockPollInterval = null;
+
 onMounted(async () => {
   await Promise.all([
     fetchAttributes(),
@@ -503,6 +514,23 @@ onMounted(async () => {
     fetchAnalytics()
   ]);
   handleQueryParams();
+
+  // Cập nhật tồn kho sản phẩm real-time định kỳ mỗi 5 giây
+  stockPollInterval = setInterval(async () => {
+    try {
+      const response = await productService.getProducts({ page: 0, size: 1000, status: 1 });
+      const content = response.value ? response.value.content : (response.data ? response.data.content : []);
+      if (content && content.length > 0) {
+        products.value = content;
+      }
+    } catch (e) {
+      console.warn('Lỗi khi cập nhật danh sách sản phẩm real-time:', e);
+    }
+  }, 5000);
+});
+
+onUnmounted(() => {
+  if (stockPollInterval) clearInterval(stockPollInterval);
 });
 
 // Watch for query parameters changes from navigation
@@ -510,11 +538,44 @@ watch(() => route.query, () => {
   handleQueryParams();
 }, { deep: true });
 
+// Watch for real-time stock reservations to adjust variant stock counts in catalog
+watch(
+  [() => cartStore.totalReservedMap, () => cartStore.items, () => products.value],
+  ([newMap, newItems, newProds]) => {
+    if (!products.value) return;
+    const map = newMap || {};
+    const itemsList = newItems || [];
+    products.value.forEach(product => {
+      if (!product.bienTheList) return;
+      product.bienTheList.forEach(v => {
+        if (v.baseStock === undefined) {
+          v.baseStock = v.soLuongTon;
+        }
+        const ownItem = Array.isArray(itemsList) ? itemsList.find(item => item && item.variantId == v.id) : null;
+        const ownQty = ownItem ? ownItem.quantity : 0;
+        const totalReserved = map[v.id] || 0;
+        const reservedByOthers = Math.max(0, totalReserved - ownQty);
+        v.soLuongTon = Math.max(0, v.baseStock - reservedByOthers);
+      });
+    });
+  },
+  { deep: true, immediate: true }
+);
+
 async function fetchProducts() {
   loading.value = true;
   try {
     const response = await productService.getProducts({ page: 0, size: 1000, status: 1 });
     const content = response.value ? response.value.content : (response.data ? response.data.content : []);
+    if (content) {
+      content.forEach(product => {
+        if (product.bienTheList) {
+          product.bienTheList.forEach(v => {
+            v.baseStock = v.soLuongTon;
+          });
+        }
+      });
+    }
     products.value = content;
   } catch (error) {
     console.error('Lỗi khi tải danh sách sản phẩm:', error);
@@ -746,14 +807,64 @@ function triggerToast(msg) {
   }, 3000);
 }
 
+function getVariantImage(product, variant) {
+  if (product && product.hinhAnhList && product.hinhAnhList.length > 0 && variant) {
+    const specificImg = product.hinhAnhList.find(img => typeof img === 'object' && img.idMauSac == variant.idMauSac);
+    if (specificImg) {
+      return resolveImageUrl(specificImg.duongDanAnh || specificImg.url);
+    }
+  }
+  return getProductImage(product);
+}
+
+function getProductStockStatus(product) {
+  if (!product.bienTheList || product.bienTheList.length === 0) {
+    return { text: '❌ Hết hàng', class: 'outofstock' };
+  }
+  const totalPhysicalStock = product.bienTheList.reduce((sum, v) => sum + (v.soLuongTon || 0), 0);
+  if (totalPhysicalStock <= 0) {
+    return { text: '❌ Hết hàng', class: 'outofstock' };
+  }
+  const cartQty = cartStore.items
+    .filter(item => item.id === product.id)
+    .reduce((sum, item) => sum + item.quantity, 0);
+  
+  const availableStock = totalPhysicalStock - cartQty;
+  if (availableStock <= 0) {
+    return { text: '🛒 Đã thêm hết', class: 'allincart' };
+  }
+  if (availableStock <= 5) {
+    return { text: `⚠️ Chỉ còn ${availableStock}`, class: 'lowstock' };
+  }
+  return { text: '📦 Sẵn hàng', class: 'instock' };
+}
+
 async function addToCartDirect(product) {
   let variant = null;
   if (product.bienTheList && product.bienTheList.length > 0) {
-    variant = product.bienTheList.find(v => v.soLuongTon > 0) || product.bienTheList[0];
+    // Tìm biến thể còn tồn kho khả dụng (tồn thực tế - giỏ hàng > 0)
+    variant = product.bienTheList.find(v => {
+      const existingInCart = cartStore.items.find(item => item.variantId === v.id);
+      const currentCartQty = existingInCart ? existingInCart.quantity : 0;
+      return (v.soLuongTon - currentCartQty) > 0;
+    });
+    
+    // Dự phòng nếu không tìm thấy biến thể nào còn tồn khả dụng
+    if (!variant) {
+      variant = product.bienTheList.find(v => v.soLuongTon > 0) || product.bienTheList[0];
+    }
   }
 
   if (!variant) {
     triggerToast('Sản phẩm hiện đang hết hàng!');
+    return;
+  }
+
+  // Kiểm tra số lượng đã thêm vào giỏ hàng
+  const existingInCart = cartStore.items.find(item => item.variantId === variant.id);
+  const currentCartQty = existingInCart ? existingInCart.quantity : 0;
+  if (currentCartQty >= variant.soLuongTon) {
+    triggerToast(`⚠️ Bạn đã thêm tối đa số lượng tồn kho của sản phẩm này vào giỏ hàng!`);
     return;
   }
 
@@ -763,7 +874,8 @@ async function addToCartDirect(product) {
     tenSanPham: `${product.tenSanPham} (Size: ${variant.giaTriKichCo} - Màu: ${variant.tenMauSac})`,
     giaBan: variant.giaBan,
     maSku: variant.maSku,
-    anhChinh: getProductImage(product)
+    anhChinh: getVariantImage(product, variant),
+    soLuongTon: variant.soLuongTon
   }, 1);
 
   triggerToast(`🛒 Đã thêm sản phẩm vào giỏ hàng thành công!`);
@@ -1318,10 +1430,22 @@ function clearSearch() {
 
 .stock-status-tag-mini {
   font-size: 0.75rem;
-  color: var(--color-success);
   font-weight: 700;
   display: flex;
   align-items: center;
+}
+
+.stock-status-tag-mini.instock {
+  color: var(--color-success, #10b981);
+}
+.stock-status-tag-mini.lowstock {
+  color: #f59e0b;
+}
+.stock-status-tag-mini.allincart {
+  color: #3b82f6;
+}
+.stock-status-tag-mini.outofstock {
+  color: #ef4444;
 }
 
 .btn-add-cart-gofit {

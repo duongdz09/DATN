@@ -24,4 +24,9 @@ public class SanPhamChiTietResponse {
     private Integer soLuongTamGiu;
     private Integer soLuongKhaDung;
     private Integer mucTonKhoToiThieu;
+
+    // Promotion Linkage Fields
+    private String tenChienDich;
+    private Long idChienDich;
+    private Integer phanTramGiam;
 }

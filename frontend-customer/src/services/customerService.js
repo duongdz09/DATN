@@ -32,3 +32,11 @@ export const updateCustomer = (id, data) => {
 export const deleteCustomer = (id) => {
   return api.delete(`/admin/customers/${id}`);
 };
+
+/**
+ * Lấy thông tin chi tiết một khách hàng theo ID
+ * @param {number|string} id ID khách hàng
+ */
+export const getCustomer = (id) => {
+  return api.get(`/admin/customers/${id}`);
+};

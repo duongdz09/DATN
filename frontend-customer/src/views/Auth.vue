@@ -331,9 +331,22 @@ async function handleLoginSubmit() {
   validateLoginPassword();
   if (!isLoginFormValid.value) return;
 
+  const username = loginForm.identifier.trim();
+  const password = loginForm.password;
+
   try {
-    const identifierLower = loginForm.identifier.trim().toLowerCase();
-    const password = loginForm.password;
+    // 1. Cố gắng đăng nhập thông qua API thực tế ở Backend
+    await authStore.login(username, password);
+    alert(`Đăng nhập thành công với quyền: ${authStore.user.vaiTro}!`);
+    router.push('/');
+    return;
+  } catch (apiError) {
+    console.warn('API login failed, falling back to mock login:', apiError);
+  }
+
+  // 2. Fallback sang logic Mock khi không kết nối được hoặc tài khoản chỉ có trên mock
+  try {
+    const identifierLower = username.toLowerCase();
     
     // Check if matches a registered user in localStorage
     const registered = JSON.parse(localStorage.getItem('registered_users') || '[]');
@@ -344,6 +357,7 @@ async function handleLoginSubmit() {
     let id = Math.floor(1000 + Math.random() * 9000);
     let email = 'customer@gofit.vn';
     let phone = '0901234567';
+    let finalUsername = username;
 
     if (matchedUser) {
       if (matchedUser.password !== password) {
@@ -357,54 +371,54 @@ async function handleLoginSubmit() {
         phone = matchedUser.identifier;
       }
     } else {
-      // Default mock user credentials matching
-      if (identifierLower === 'admin') {
+      // Khớp các tài khoản mặc định và chuẩn hóa tên đăng nhập (đối với Username/Email/SĐT)
+      if (identifierLower === 'admin' || identifierLower === 'admin@shoeshop.com' || identifierLower === '0999999999') {
         role = 'ADMIN';
         hoTen = 'Quản trị viên';
         id = 1;
         email = 'admin@shoeshop.com';
         phone = '0999999999';
-      } else if (identifierLower === 'staff1') {
+        finalUsername = 'admin';
+      } else if (identifierLower === 'staff1' || identifierLower === 'staff1@shoeshop.com' || identifierLower === '0988888888') {
         role = 'STAFF';
         hoTen = 'Nguyễn Văn Nhân';
         id = 2;
         email = 'staff1@shoeshop.com';
         phone = '0988888888';
-      } else if (identifierLower === 'staff2') {
+        finalUsername = 'staff1';
+      } else if (identifierLower === 'staff2' || identifierLower === 'staff2@shoeshop.com' || identifierLower === '0977777777') {
         role = 'STAFF';
         hoTen = 'Lê Thị Viên';
         id = 3;
         email = 'staff2@shoeshop.com';
         phone = '0977777777';
-      } else if (identifierLower.startsWith('staff')) {
-        role = 'STAFF';
-        hoTen = 'Nguyễn Văn Nhân';
-        id = 2;
-        email = 'staff1@shoeshop.com';
-        phone = '0988888888';
-      } else if (identifierLower === 'khiemnv') {
+        finalUsername = 'staff2';
+      } else if (identifierLower === 'khiemnv' || identifierLower === 'khiemnv@gmail.com' || identifierLower === '0912345678') {
         role = 'CUSTOMER';
         hoTen = 'Nguyễn Văn Khiêm';
         id = 4;
         email = 'khiemnv@gmail.com';
         phone = '0912345678';
-      } else if (identifierLower === 'hoangth') {
+        finalUsername = 'khiemnv';
+      } else if (identifierLower === 'hoangth' || identifierLower === 'hoangth@gmail.com' || identifierLower === '0987654321') {
         role = 'CUSTOMER';
         hoTen = 'Trần Huy Hoàng';
         id = 5;
         email = 'hoangth@gmail.com';
         phone = '0987654321';
-      } else if (identifierLower === 'phuongltt') {
+        finalUsername = 'hoangth';
+      } else if (identifierLower === 'phuongltt' || identifierLower === 'phuongltt@gmail.com' || identifierLower === '0934567890') {
         role = 'CUSTOMER';
         hoTen = 'Lê Thị Thanh Phương';
         id = 6;
         email = 'phuongltt@gmail.com';
         phone = '0934567890';
-      } else if (loginForm.identifier.includes('@')) {
-        hoTen = loginForm.identifier.split('@')[0];
-        email = loginForm.identifier;
+        finalUsername = 'phuongltt';
+      } else if (username.includes('@')) {
+        hoTen = username.split('@')[0];
+        email = username;
       } else {
-        hoTen = loginForm.identifier;
+        hoTen = username;
       }
     }
 
@@ -413,7 +427,7 @@ async function handleLoginSubmit() {
 
     authStore.user = {
       id: id,
-      tenDangNhap: loginForm.identifier,
+      tenDangNhap: finalUsername,
       hoTen: hoTen,
       vaiTro: role,
       email: email,

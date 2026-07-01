@@ -41,5 +41,8 @@ public interface DotGiamGiaRepository extends JpaRepository<DotGiamGia, Long> {
 
     @Query("SELECT DISTINCT d FROM DotGiamGia d LEFT JOIN FETCH d.sanPhamChiTiets v WHERE d.trangThai = 1 AND d.ngayBatDau <= :now AND d.ngayKetThuc >= :now")
     List<DotGiamGia> findActivePromotions(@Param("now") LocalDateTime now);
+
+    @Query("SELECT DISTINCT v.id FROM DotGiamGia d JOIN d.sanPhamChiTiets v")
+    List<Long> findAllPromotionVariantIds();
 }
 

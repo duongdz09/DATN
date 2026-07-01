@@ -76,14 +76,21 @@
                 type="radio" 
                 v-model="form.shippingCarrier" 
                 value="GHTK" 
-                @change="updateShippingFee(30000)" 
                 class="radio-input"
               />
               <div class="carrier-info">
                 <span class="carrier-name">Giao Hàng Tiết Kiệm (GHTK)</span>
                 <span class="carrier-time">Thời gian nhận hàng ước tính: 2 - 3 ngày làm việc</span>
               </div>
-              <span class="carrier-price">{{ formatPrice(30000) }}</span>
+              <span class="carrier-price">
+                <template v-if="cartStore.totalPrice > 500000">
+                  <span style="text-decoration: line-through; color: #94a3b8; font-size: 0.85rem; margin-right: 0.35rem;">{{ formatPrice(30000) }}</span>
+                  <span style="color: #10b981; font-weight: 700;">Miễn phí</span>
+                </template>
+                <template v-else>
+                  {{ formatPrice(30000) }}
+                </template>
+              </span>
             </label>
 
             <!-- GHN Carrier -->
@@ -92,14 +99,21 @@
                 type="radio" 
                 v-model="form.shippingCarrier" 
                 value="GHN" 
-                @change="updateShippingFee(45000)" 
                 class="radio-input"
               />
               <div class="carrier-info">
                 <span class="carrier-name">Giao Hàng Nhanh (GHN)</span>
                 <span class="carrier-time">Thời gian nhận hàng ước tính: 1 - 2 ngày làm việc</span>
               </div>
-              <span class="carrier-price">{{ formatPrice(45000) }}</span>
+              <span class="carrier-price">
+                <template v-if="cartStore.totalPrice > 500000">
+                  <span style="text-decoration: line-through; color: #94a3b8; font-size: 0.85rem; margin-right: 0.35rem;">{{ formatPrice(45000) }}</span>
+                  <span style="color: #10b981; font-weight: 700;">Miễn phí</span>
+                </template>
+                <template v-else>
+                  {{ formatPrice(45000) }}
+                </template>
+              </span>
             </label>
           </div>
 
@@ -142,7 +156,7 @@
             <!-- COD Details -->
             <div v-if="form.paymentMethod === 'COD'" class="sandbox-cod-box">
               <p>📦 <strong>Nhận hàng thanh toán trực tiếp (COD):</strong></p>
-              <p class="cod-note">Bạn sẽ thanh toán tổng cộng <strong class="text-blue">{{ formatPrice(cartStore.totalPrice + form.shippingFee - discountAmount) }}</strong> bằng tiền mặt cho nhân viên giao hàng khi nhận được giày.</p>
+              <p class="cod-note">Bạn sẽ thanh toán tổng cộng <strong class="text-blue">{{ formatPrice(cartStore.totalPrice + form.shippingFee - discountAmount - memberDiscountAmount) }}</strong> bằng tiền mặt cho nhân viên giao hàng khi nhận được giày.</p>
             </div>
 
             <!-- VNPAY Secure Payment Details -->
@@ -154,7 +168,7 @@
                   <span class="vnpay-badge">🔒 THANH TOÁN BẢO MẬT</span>
                 </div>
                 <div class="vnpay-order-total-bar">
-                  Số tiền thanh toán: <strong class="vnpay-amount">{{ formatPrice(cartStore.totalPrice + form.shippingFee - discountAmount) }}</strong>
+                  Số tiền thanh toán: <strong class="vnpay-amount">{{ formatPrice(cartStore.totalPrice + form.shippingFee - discountAmount - memberDiscountAmount) }}</strong>
                 </div>
                 <div class="qr-timer">Hiệu lực: <span class="timer-red">{{ formattedTime }}</span></div>
               </div>
@@ -262,7 +276,7 @@
             >
               <span v-if="submitting">Đang xử lý đơn hàng...</span>
               <span v-else-if="hasStockErrors">Vui lòng sửa lại số lượng</span>
-              <span v-else>XÁC NHẬN ĐẶT HÀNG & THANH TOÁN ({{ formatPrice(cartStore.totalPrice + form.shippingFee - discountAmount) }})</span>
+              <span v-else>XÁC NHẬN ĐẶT HÀNG & THANH TOÁN ({{ formatPrice(cartStore.totalPrice + form.shippingFee - discountAmount - memberDiscountAmount) }})</span>
             </button>
           </div>
         </div>
@@ -287,7 +301,7 @@
               </div>
               <div class="details-col">
                 <p>Địa chỉ giao hàng: <strong>{{ form.address }}</strong></p>
-                <p>Vận chuyển: <strong>{{ form.shippingCarrier === 'GHTK' ? 'Giao Hàng Tiết Kiệm' : 'Giao Hàng Nhanh' }}</strong></p>
+                <p>Vận chuyển: <strong>{{ orderShippingCarrier === 'GHTK' ? 'Giao Hàng Tiết Kiệm' : 'Giao Hàng Nhanh' }}</strong></p>
                 <p>Hình thức: <strong>{{ getPaymentMethodName(form.paymentMethod) }}</strong></p>
               </div>
             </div>
@@ -303,11 +317,12 @@
               </div>
               <div class="success-summary-row">
                 <span>Phí vận chuyển:</span>
-                <span>+ {{ formatPrice(form.shippingFee) }}</span>
+                <span v-if="orderShippingFee > 0">+ {{ formatPrice(orderShippingFee) }}</span>
+                <span v-else class="text-success" style="font-weight: 600;">Miễn phí</span>
               </div>
               <div class="success-summary-row total-row">
                 <span>Tổng số tiền thanh toán/COD:</span>
-                <strong class="total-pay-text">{{ formatPrice((createdOrder?.totalAmount || 0) + form.shippingFee) }}</strong>
+                <strong class="total-pay-text">{{ formatPrice((createdOrder?.totalAmount || 0) + orderShippingFee) }}</strong>
               </div>
             </div>
           </div>
@@ -319,7 +334,13 @@
             <!-- Cancelled Order Banner -->
             <div v-if="orderTrackingStatus === 4" class="order-cancelled-banner-checkout">
               <span class="cancelled-icon">⚠️</span>
-              <div class="cancelled-details">
+              <div class="cancelled-details" v-if="(createdOrder?.note || createdOrder?.ghiChu || '').includes('HẾT HÀNG CONCURRENT')">
+                <h4 style="color: #ef4444;">Đơn hàng đã bị hủy (Hết hàng)</h4>
+                <p style="color: #1e293b; font-weight: 500; line-height: 1.5; font-size: 0.95rem;">
+                  💌 <strong>Thông báo từ GOFIT:</strong> Rất tiếc, sản phẩm trong đơn hàng COD của bạn hiện đã hết hàng do có khách hàng khác hoàn tất thanh toán trực tuyến trước đó một vài giây. Chúng tôi xin lỗi chân thành vì sự bất tiện này. Nhân viên chăm sóc khách hàng sẽ liên hệ với bạn ngay lập tức qua số điện thoại để hỗ trợ đổi size, đổi mẫu khác hoặc gửi tặng ưu đãi đặc biệt.
+                </p>
+              </div>
+              <div class="cancelled-details" v-else>
                 <h4>Đơn hàng đã bị hủy</h4>
                 <p>Hệ thống ghi nhận trạng thái HỦY của đơn hàng này. Mọi biến thể sản phẩm liên quan đã được tự động hoàn trả tồn kho.</p>
               </div>
@@ -443,6 +464,7 @@
           <div class="summary-row">
             <span>Phí vận chuyển ({{ form.shippingCarrier }}):</span>
             <strong v-if="form.shippingFee > 0" class="text-blue">+ {{ formatPrice(form.shippingFee) }}</strong>
+            <strong v-else-if="form.shippingFee === 0" class="text-success">Miễn phí</strong>
             <span v-else class="text-muted">Chọn đơn vị vận chuyển</span>
           </div>
 
@@ -503,13 +525,18 @@
           </div>
 
           <div v-if="discountAmount > 0" class="summary-row voucher-discount-row">
-            <span>Giảm giá (Voucher: {{ appliedVoucher?.maVoucher }}):</span>
-            <strong class="discount-red-text">- {{ formatPrice(discountAmount) }}</strong>
+            <span>Giảm giá Voucher <span class="voucher-code-badge" style="background-color: #fee2e2; color: #ef4444; padding: 0.15rem 0.35rem; border-radius: 4px; font-weight: bold; font-size: 0.72rem; margin: 0 0.25rem; display: inline-block; line-height: 1;">{{ appliedVoucher?.maVoucher }}</span> <span style="font-size: 0.75rem; color: #b91c1c; font-weight: 500;">(-{{ appliedVoucher.loaiVoucher === 0 ? `${appliedVoucher.giaTriGiam}%` : formatPrice(appliedVoucher.giaTriGiam) }})</span>:</span>
+            <strong style="color: #b91c1c; font-weight: bold; white-space: nowrap;">-{{ formatPrice(discountAmount) }}</strong>
+          </div>
+
+          <div v-if="memberDiscountAmount > 0" class="summary-row member-discount-row">
+            <span>Ưu đãi hạng <span style="background-color: #e0f2fe; color: #0369a1; padding: 0.15rem 0.35rem; border-radius: 4px; font-weight: bold; font-size: 0.72rem; margin: 0 0.25rem; display: inline-block; line-height: 1;">{{ authStore.user?.hangThanhVien || 'DIAMOND' }}</span> <span style="font-size: 0.75rem; color: #0369a1; font-weight: 500;">(-{{ getCheckoutMemberRankPercent(authStore.user?.hangThanhVien) === 'Giảm 10%' ? '10%' : (getCheckoutMemberRankPercent(authStore.user?.hangThanhVien) === 'Giảm 5%' ? '5%' : '2%') }})</span>:</span>
+            <strong style="color: #0369a1; font-weight: bold; white-space: nowrap;">-{{ formatPrice(memberDiscountAmount) }}</strong>
           </div>
 
           <div class="summary-total-row">
             <span>TỔNG THANH TOÁN:</span>
-            <span class="total-val">{{ formatPrice(cartStore.totalPrice + form.shippingFee - discountAmount) }}</span>
+            <span class="total-val">{{ formatPrice(cartStore.totalPrice + form.shippingFee - discountAmount - memberDiscountAmount) }}</span>
           </div>
         </div>
       </div>
@@ -602,6 +629,7 @@ import { useAuthStore } from '../stores/auth';
 import * as productService from '../services/productService';
 import * as voucherService from '../services/voucherService';
 import * as orderService from '../services/orderService';
+import * as customerService from '../services/customerService';
 
 const router = useRouter();
 const cartStore = useCartStore();
@@ -610,6 +638,8 @@ const authStore = useAuthStore();
 const currentStep = ref(1);
 const tempOrderCode = ref(`GF-2026-${Math.floor(100000 + Math.random() * 900000)}`);
 const createdOrder = ref(null);
+const orderShippingFee = ref(0);
+const orderShippingCarrier = ref('GHTK');
 const submitting = ref(false);
 const submitError = ref('');
 
@@ -618,6 +648,34 @@ const appliedVoucher = ref(null);
 const voucherMessage = ref('');
 const voucherError = ref('');
 const discountAmount = ref(0);
+const memberDiscountAmount = computed(() => {
+  if (!authStore.user) return 0;
+  let rank = authStore.user.hangThanhVien;
+  // Fallback for demo user Phuongltt
+  if (!rank && (authStore.user.tenDangNhap === 'phuongltt' || authStore.user.soDienThoai === '0934567890')) {
+    rank = 'DIAMOND';
+  }
+  if (!rank) return 0;
+  
+  const r = rank.toUpperCase();
+  let rate = 0;
+  if (r === 'SILVER') rate = 0.02;
+  else if (r === 'GOLD') rate = 0.05;
+  else if (r === 'DIAMOND') rate = 0.10;
+  return Math.round(cartStore.totalPrice * rate);
+});
+function getCheckoutMemberRankPercent(rank) {
+  let r = rank;
+  if (!r && authStore.user && (authStore.user.tenDangNhap === 'phuongltt' || authStore.user.soDienThoai === '0934567890')) {
+    r = 'DIAMOND';
+  }
+  if (!r) return '';
+  const val = r.toUpperCase();
+  if (val === 'SILVER') return 'Giảm 2%';
+  if (val === 'GOLD') return 'Giảm 5%';
+  if (val === 'DIAMOND') return 'Giảm 10%';
+  return '';
+}
 const availableVouchers = ref([]);
 const showVoucherList = ref(false);
 const autoAppliedCode = ref('');
@@ -632,6 +690,28 @@ const form = ref({
   shippingFee: 30000,
   paymentMethod: 'COD'
 });
+
+// Automatically calculate shipping fee: free shipping for orders > 500,000 VND
+watch(
+  [() => form.value.shippingCarrier, () => cartStore.totalPrice],
+  ([carrier, total]) => {
+    if (total > 500000) {
+      form.value.shippingFee = 0;
+    } else {
+      form.value.shippingFee = carrier === 'GHN' ? 45000 : 30000;
+    }
+  },
+  { immediate: true }
+);
+
+// Automatically recalculate discount when cart total or applied voucher changes
+watch(
+  [() => cartStore.totalPrice, () => appliedVoucher.value],
+  () => {
+    calculateDiscount(appliedVoucher.value);
+  },
+  { immediate: true }
+);
 
 const showAddressModal = ref(false);
 const savedAddresses = ref([]);
@@ -742,7 +822,9 @@ function deleteSavedAddress(id) {
 async function validateStock() {
   const uniqueProductIds = [...new Set(cartStore.items.map(item => item.id))];
   const stocks = {};
+  const prices = {};
   const errors = {};
+  let priceChanged = false;
   
   try {
     await Promise.all(uniqueProductIds.map(async (productId) => {
@@ -751,11 +833,13 @@ async function validateStock() {
       if (productData && productData.bienTheList) {
         productData.bienTheList.forEach(variant => {
           stocks[variant.id] = variant.soLuongTon;
+          prices[variant.id] = variant.giaBan;
         });
       }
     }));
     
     cartStore.items.forEach(item => {
+      // Validate Stock
       const stock = stocks[item.variantId];
       if (stock !== undefined) {
         variantStocks.value[item.variantId] = stock;
@@ -763,11 +847,58 @@ async function validateStock() {
           errors[item.variantId] = `Vượt quá tồn kho! Trong kho chỉ còn ${stock} đôi.`;
         }
       }
+      
+      // Validate Price / Promotion
+      const dbPrice = prices[item.variantId];
+      if (dbPrice !== undefined && dbPrice !== item.giaBan) {
+        const oldPrice = item.giaBan;
+        item.giaBan = dbPrice; // Update frontend store in-memory price
+        priceChanged = true;
+        
+        // Notify the user
+        alert(`🔔 Thông báo: Giá bán của sản phẩm "${item.tenSanPham}" đã thay đổi từ ${formatPrice(oldPrice)} thành ${formatPrice(dbPrice)} do chương trình khuyến mãi của cửa hàng vừa thay đổi hoặc kết thúc.`);
+      }
     });
+    
+    if (priceChanged) {
+      // Save updated cart to localStorage
+      localStorage.setItem('cart_items', JSON.stringify(cartStore.items));
+      // Re-calculate voucher discount if applied
+      if (appliedVoucher.value) {
+        calculateDiscount(appliedVoucher.value);
+      }
+    }
     
     stockErrors.value = errors;
   } catch (error) {
-    console.error('Lỗi khi kiểm tra tồn kho:', error);
+    console.error('Lỗi khi kiểm tra tồn kho & giá bán:', error);
+  }
+}
+
+async function handleCartChanged() {
+  if (appliedVoucher.value) {
+    try {
+      const response = await voucherService.getAvailableVouchers({
+        orderAmount: cartStore.totalPrice
+      });
+      const list = response.data || response;
+      const available = Array.isArray(list) ? list : [];
+      
+      const stillAvailable = available.find(v => v.maVoucher === appliedVoucher.value.maVoucher);
+      if (!stillAvailable) {
+        alert(`Mã giảm giá ${appliedVoucher.value.maVoucher} đã bị hủy do đơn hàng không còn đủ điều kiện tối thiểu.`);
+        removeVoucher();
+      } else {
+        appliedVoucher.value = stillAvailable;
+        calculateDiscount(stillAvailable);
+      }
+      availableVouchers.value = available;
+    } catch (e) {
+      console.error('Lỗi kiểm tra tính hiệu lực của voucher:', e);
+      calculateDiscount(appliedVoucher.value);
+    }
+  } else {
+    await fetchAndAutoApplyBestVoucher();
   }
 }
 
@@ -779,6 +910,7 @@ function increaseQty(item) {
   }
   cartStore.updateQuantity(item.variantId || item.id, item.quantity + 1);
   validateStock();
+  handleCartChanged();
 }
 
 function decreaseQty(item) {
@@ -786,10 +918,12 @@ function decreaseQty(item) {
     if (confirm('Bạn có muốn xóa sản phẩm này khỏi giỏ hàng?')) {
       cartStore.removeFromCart(item.variantId || item.id);
       validateStock();
+      handleCartChanged();
     }
   } else {
     cartStore.updateQuantity(item.variantId || item.id, item.quantity - 1);
     validateStock();
+    handleCartChanged();
   }
 }
 
@@ -797,6 +931,7 @@ function removeItem(item) {
   if (confirm('Bạn có muốn xóa sản phẩm này khỏi giỏ hàng?')) {
     cartStore.removeFromCart(item.variantId || item.id);
     validateStock();
+    handleCartChanged();
   }
 }
 
@@ -814,11 +949,25 @@ let timerInterval = null;
 // Tracking simulation status
 const orderTrackingStatus = ref(0);
 let trackingInterval = null;
+let realTimeCheckInterval = null;
 
 onMounted(async () => {
   if (authStore.user) {
     form.value.name = authStore.user.hoTen || '';
     form.value.phone = authStore.user.soDienThoai || '';
+    
+    // Fetch latest customer detail from DB to sync membership rank
+    if (authStore.user.id) {
+      customerService.getCustomer(authStore.user.id).then(response => {
+        const customerData = response.value ? response.value : (response.data ? response.data : null);
+        if (customerData && customerData.hangThanhVien) {
+          authStore.user.hangThanhVien = customerData.hangThanhVien;
+          localStorage.setItem('user', JSON.stringify(authStore.user));
+        }
+      }).catch(err => {
+        console.error('Không thể lấy thông tin chi tiết hạng khách hàng:', err);
+      });
+    }
     
     // Multiple addresses book initialization
     const stored = localStorage.getItem(`addresses_${authStore.user.tenDangNhap || 'default'}`);
@@ -845,6 +994,13 @@ onMounted(async () => {
   
   // Validate stock of cart items
   await validateStock();
+
+  // Setup real-time periodic validation (every 5 seconds)
+  realTimeCheckInterval = setInterval(async () => {
+    if (currentStep.value < 3 && !submitting.value) {
+      await validateStock();
+    }
+  }, 5000);
 });
 
 async function fetchAndAutoApplyBestVoucher() {
@@ -1086,6 +1242,11 @@ async function submitOrder() {
     return;
   }
 
+  const finalTotal = cartStore.totalPrice + form.value.shippingFee - discountAmount.value - memberDiscountAmount.value;
+  if (!confirm(`Bạn có chắc chắn muốn xác nhận đặt hàng và thanh toán tổng số tiền ${formatPrice(finalTotal)}?`)) {
+    return;
+  }
+
   submitting.value = true;
   submitError.value = '';
 
@@ -1107,7 +1268,7 @@ async function submitOrder() {
       deliveryAddress: `${form.value.address} (Vận chuyển: ${form.value.shippingCarrier} - Phí: ${form.value.shippingFee}đ)`,
       paymentMethod: form.value.paymentMethod === 'VNPAY' ? `VNPAY (${vnpaySelectedBank.value})` : 'COD',
       note: form.value.note || 'Không có ghi chú',
-      status: 0, // Chờ xác nhận
+      status: form.value.paymentMethod === 'VNPAY' ? 1 : 0, // Chờ giao (VNPAY) hoặc Chờ xác nhận (COD)
       customerUserId: authStore.user?.id || null,
       voucherCode: appliedVoucher.value ? appliedVoucher.value.maVoucher : null,
       orderDetails: cartStore.items.map(item => ({
@@ -1119,6 +1280,8 @@ async function submitOrder() {
     const response = await orderService.createOrder(payload);
     const data = response.value ? response.value : (response.data ? response.data : null);
     
+    orderShippingFee.value = form.value.shippingFee;
+    orderShippingCarrier.value = form.value.shippingCarrier;
     createdOrder.value = data;
     cartStore.clearCart();
     
@@ -1146,7 +1309,7 @@ function getCreatedOrderSubtotal() {
 let pollingInterval = null;
 
 function startOrderPolling() {
-  orderTrackingStatus.value = 0;
+  orderTrackingStatus.value = createdOrder.value ? (createdOrder.value.status !== undefined ? createdOrder.value.status : createdOrder.value.trangThai) : 0;
   if (pollingInterval) clearInterval(pollingInterval);
   
   pollingInterval = setInterval(async () => {
@@ -1264,6 +1427,7 @@ function getOrderLogs(order) {
 onUnmounted(() => {
   stopTimer();
   if (pollingInterval) clearInterval(pollingInterval);
+  if (realTimeCheckInterval) clearInterval(realTimeCheckInterval);
 });
 
 function resolveImageUrl(url) {

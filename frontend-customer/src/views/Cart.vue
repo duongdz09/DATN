@@ -26,7 +26,15 @@
           <!-- Item info details -->
           <div class="item-details">
             <h3 class="item-name">{{ item.tenSanPham }}</h3>
-            <span class="item-sku">SKU: {{ item.maSku }}</span>
+            <div class="item-metadata-row">
+              <span class="item-sku">SKU: {{ item.maSku }}</span>
+              <span v-if="stockMap[item.variantId] !== undefined" class="item-stock-label" :class="{ 'out-of-stock': stockMap[item.variantId] <= 0 }">
+                Tồn kho: {{ stockMap[item.variantId] }}
+              </span>
+            </div>
+            <p v-if="stockErrors[item.variantId]" class="stock-error-msg">
+              ⚠️ {{ stockErrors[item.variantId] }}
+            </p>
           </div>
 
           <!-- Price -->
@@ -40,14 +48,15 @@
             <span class="price-label-xs">Số lượng:</span>
             <div class="item-quantity-control">
               <button 
-                @click="cartStore.updateQuantity(item.variantId || item.id, item.quantity - 1)" 
+                @click="handleQtyChange(item, item.quantity - 1)" 
                 class="q-btn"
                 :disabled="item.quantity <= 1"
               >-</button>
               <span class="q-val">{{ item.quantity }}</span>
               <button 
-                @click="cartStore.updateQuantity(item.variantId || item.id, item.quantity + 1)" 
+                @click="handleQtyChange(item, item.quantity + 1)" 
                 class="q-btn"
+                :disabled="stockMap[item.variantId] !== undefined && item.quantity >= stockMap[item.variantId]"
               >+</button>
             </div>
           </div>
@@ -109,7 +118,11 @@
           <span class="total-val">{{ formatPrice(totalPayment) }}</span>
         </div>
         
-        <button @click="proceedToCheckout" class="btn-checkout-action-gofit">
+        <button 
+          @click="proceedToCheckout" 
+          class="btn-checkout-action-gofit"
+          :disabled="isCheckoutDisabled"
+        >
           TIẾN HÀNH THANH TOÁN
         </button>
         
@@ -122,12 +135,17 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useCartStore } from '../stores/cart';
+import * as productService from '../services/productService';
 
 const router = useRouter();
 const cartStore = useCartStore();
+
+const stockMap = ref({});
+const stockErrors = ref({});
+const isLoadingStock = ref(false);
 
 const shippingFee = computed(() => {
   return cartStore.totalPrice >= 500000 ? 0 : 30000;
@@ -139,6 +157,112 @@ const totalPayment = computed(() => {
 
 const amountNeededForFreeShipping = computed(() => {
   return Math.max(0, 500000 - cartStore.totalPrice);
+});
+
+const isCheckoutDisabled = computed(() => {
+  if (!cartStore.items || cartStore.items.length === 0) return true;
+  if (cartStore.totalItemsCount <= 0) return true;
+  
+  // Vô hiệu hóa nút thanh toán nếu có sản phẩm hết hàng hoặc số lượng không hợp lệ
+  return cartStore.items.some(item => {
+    const stock = item.soLuongTon !== undefined ? item.soLuongTon : 0;
+    return stock <= 0 || item.quantity > stock || item.quantity <= 0;
+  });
+});
+
+async function validateStock() {
+  if (cartStore.items.length === 0) return;
+  isLoadingStock.value = true;
+  try {
+    const uniqueProductIds = [...new Set(cartStore.items.map(item => item.id))];
+    const tempStocks = {};
+    const tempPrices = {};
+    const tempErrors = {};
+    
+    await Promise.all(uniqueProductIds.map(async (productId) => {
+      try {
+        const response = await productService.getProduct(productId);
+        const productData = response.value ? response.value : (response.data ? response.data : null);
+        if (productData && productData.bienTheList) {
+          productData.bienTheList.forEach(variant => {
+            tempStocks[variant.id] = variant.soLuongTon;
+            tempPrices[variant.id] = variant.giaBan;
+          });
+        }
+      } catch (err) {
+        console.error(`Không thể lấy tồn kho sản phẩm ID ${productId}:`, err);
+      }
+    }));
+    
+    stockMap.value = tempStocks;
+    
+    let adjusted = false;
+    let priceChanged = false;
+    
+    cartStore.items.forEach(item => {
+      // Validate Stock
+      const stock = tempStocks[item.variantId];
+      if (stock !== undefined) {
+        cartStore.updateStock(item.variantId, stock);
+        if (item.quantity > stock) {
+          tempErrors[item.variantId] = `Vượt quá tồn kho khả dụng! Trong kho chỉ còn ${stock} sản phẩm.`;
+          adjusted = true;
+        }
+      }
+      
+      // Validate Price / Promotion
+      const dbPrice = tempPrices[item.variantId];
+      if (dbPrice !== undefined && dbPrice !== item.giaBan) {
+        const oldPrice = item.giaBan;
+        item.giaBan = dbPrice; // Update frontend store in-memory price
+        priceChanged = true;
+        
+        // Notify the user
+        alert(`🔔 Thông báo: Giá bán của sản phẩm "${item.tenSanPham}" đã thay đổi từ ${formatPrice(oldPrice)} thành ${formatPrice(dbPrice)} do chương trình khuyến mãi của cửa hàng vừa thay đổi hoặc kết thúc.`);
+      }
+    });
+    
+    stockErrors.value = tempErrors;
+    
+    if (priceChanged) {
+      // Save updated cart to localStorage
+      localStorage.setItem('cart_items', JSON.stringify(cartStore.items));
+    }
+    
+    if (adjusted) {
+      alert('Một số sản phẩm trong giỏ hàng đã được tự động điều chỉnh số lượng về giới hạn tồn kho hiện tại.');
+    }
+  } catch (error) {
+    console.error('Lỗi khi kiểm tra tồn kho & giá bán:', error);
+  } finally {
+    isLoadingStock.value = false;
+  }
+}
+
+async function handleQtyChange(item, newQty) {
+  const stock = stockMap.value[item.variantId];
+  if (stock !== undefined && newQty > stock) {
+    alert(`Xin lỗi, sản phẩm này chỉ còn tối đa ${stock} sản phẩm trong kho.`);
+    return;
+  }
+  
+  cartStore.updateQuantity(item.variantId || item.id, newQty);
+  await validateStock();
+}
+
+let realTimeCheckInterval = null;
+
+onMounted(() => {
+  validateStock();
+  
+  // Setup real-time periodic validation (every 5 seconds)
+  realTimeCheckInterval = setInterval(async () => {
+    await validateStock();
+  }, 5000);
+});
+
+onUnmounted(() => {
+  if (realTimeCheckInterval) clearInterval(realTimeCheckInterval);
 });
 
 function formatPrice(value) {
@@ -176,6 +300,28 @@ function handleImageError(e) {
 }
 
 function proceedToCheckout() {
+  if (isCheckoutDisabled.value) {
+    alert("Không thể tiến hành thanh toán do giỏ hàng trống hoặc có sản phẩm đã hết hàng / vượt quá giới hạn tồn kho!");
+    return;
+  }
+  let hasError = false;
+  let firstErrorMessage = '';
+  
+  cartStore.items.forEach(item => {
+    const stock = stockMap.value[item.variantId];
+    if (stock !== undefined && item.quantity > stock) {
+      hasError = true;
+      if (!firstErrorMessage) {
+        firstErrorMessage = `Sản phẩm "${item.tenSanPham}" vượt quá tồn kho khả dụng (${stock} sản phẩm).`;
+      }
+    }
+  });
+  
+  if (hasError) {
+    alert(`Không thể thanh toán!\n${firstErrorMessage}\nVui lòng điều chỉnh số lượng hoặc xóa sản phẩm khỏi giỏ hàng.`);
+    return;
+  }
+  
   router.push('/checkout');
 }
 </script>
@@ -535,6 +681,14 @@ function proceedToCheckout() {
   transform: translateY(-1px);
 }
 
+.btn-checkout-action-gofit:disabled {
+  background-color: #cbd5e1;
+  color: #64748b;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
 .btn-back-shopping-link {
   text-align: center;
   font-size: 0.85rem;
@@ -584,5 +738,38 @@ function proceedToCheckout() {
     top: 10px;
     right: 10px;
   }
+}
+
+.item-metadata-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.35rem;
+}
+
+.item-stock-label {
+  font-size: 0.75rem;
+  color: #059669;
+  background-color: #ecfdf5;
+  padding: 0.15rem 0.45rem;
+  border-radius: 3px;
+  font-weight: 600;
+}
+
+.item-stock-label.out-of-stock {
+  color: #dc2626;
+  background-color: #fef2f2;
+}
+
+.stock-error-msg {
+  font-size: 0.8rem;
+  color: #dc2626;
+  font-weight: 700;
+  margin-top: 0.45rem;
+  background-color: #fef2f2;
+  padding: 0.35rem 0.65rem;
+  border-radius: 4px;
+  border: 1px solid #fca5a5;
+  width: fit-content;
 }
 </style>

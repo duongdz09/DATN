@@ -51,6 +51,10 @@ export const adjustStock = (variantId, quantity) => {
   return api.post(`/admin/products/variants/${variantId}/adjust-stock`, { quantity });
 };
 
+export const syncPosReservations = (activeReservations) => {
+  return api.post('/admin/products/variants/sync-pos-reservations', activeReservations);
+};
+
 /**
  * Tải ảnh sản phẩm lên server
  * @param {FormData} formData Đối tượng FormData chứa danh sách tệp hình ảnh

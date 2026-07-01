@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: 'http://localhost:8080/api',
+  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api',
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json',
@@ -3713,6 +3713,9 @@ function createMockProduct(data) {
         giaBan: v.giaBan || 800000,
         giaNhap: v.giaNhap || Math.round((v.giaBan || 800000) * 0.6),
         soLuongTon: v.soLuongTon || 10,
+        soLuongTonThucTe: v.soLuongTon || 10,
+        soLuongKhaDung: v.soLuongTon || 10,
+        soLuongTamGiu: 0,
         mucTonKhoToiThieu: v.mucTonKhoToiThieu || 5
       };
     })
@@ -3769,7 +3772,10 @@ function updateMockProduct(id, data) {
         giaNiemYet: v.giaNiemYet,
         giaBan: v.giaBan,
         giaNhap: v.giaNhap || Math.round((v.giaBan || 800000) * 0.6),
-        soLuongTon: v.soLuongTon,
+        soLuongTon: v.soLuongTon - (list[index]?.bienTheList?.find(x => x.id === v.id)?.soLuongTamGiu || 0),
+        soLuongTonThucTe: v.soLuongTon,
+        soLuongKhaDung: v.soLuongTon - (list[index]?.bienTheList?.find(x => x.id === v.id)?.soLuongTamGiu || 0),
+        soLuongTamGiu: list[index]?.bienTheList?.find(x => x.id === v.id)?.soLuongTamGiu || 0,
         mucTonKhoToiThieu: v.mucTonKhoToiThieu
       };
     })

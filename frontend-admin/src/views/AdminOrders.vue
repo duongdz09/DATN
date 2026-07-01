@@ -212,9 +212,32 @@
                       <td colspan="3" class="text-right font-bold">Tạm tính:</td>
                       <td class="text-right font-bold text-indigo">{{ formatPrice(getOrderSubtotal(selectedOrder)) }}</td>
                     </tr>
-                    <tr v-if="selectedOrder.tienGiamGia > 0">
-                      <td colspan="3" class="text-right font-bold text-red">Giảm giá (Voucher <span class="voucher-code-badge clickable-badge" v-if="selectedOrder.voucherCode" @click="viewVoucherDetails(selectedOrder.voucherCode)">{{ selectedOrder.voucherCode }}</span>):</td>
-                      <td class="text-right font-bold text-red">- {{ formatPrice(selectedOrder.tienGiamGia) }}</td>
+                    <!-- Voucher discount row -->
+                    <tr v-if="selectedOrder.tienGiamGia - (selectedOrder.tienGiamGiaThanhVien || 0) > 0">
+                      <td colspan="3" class="text-right font-bold text-red">
+                        Giảm giá Voucher 
+                        <span class="voucher-code-badge clickable-badge" v-if="selectedOrder.voucherCode" @click="viewVoucherDetails(selectedOrder.voucherCode)">
+                          {{ selectedOrder.voucherCode }}
+                        </span>
+                        <span v-if="selectedOrder.voucherGiaTriGiam" class="text-sm font-normal">
+                          ({{ selectedOrder.voucherLoaiVoucher == 0 ? `Giảm ${selectedOrder.voucherGiaTriGiam}%` : `Giảm ${formatPrice(selectedOrder.voucherGiaTriGiam)}` }})
+                        </span>:
+                      </td>
+                      <td class="text-right font-bold text-red">- {{ formatPrice(selectedOrder.tienGiamGia - (selectedOrder.tienGiamGiaThanhVien || 0)) }}</td>
+                    </tr>
+
+                    <!-- Member Rank discount row -->
+                    <tr v-if="(selectedOrder.tienGiamGiaThanhVien || 0) > 0">
+                      <td colspan="3" class="text-right font-bold text-red">
+                        Ưu đãi hạng 
+                        <span class="px-2 py-0.5 rounded text-xs font-bold" style="background-color: #e0f2fe; color: #0369a1; margin-left: 0.25rem;">
+                          {{ selectedOrder.hangThanhVien }}
+                        </span>
+                        <span class="text-sm font-normal" style="margin-left: 0.25rem;">
+                          ({{ getMemberRankPercent(selectedOrder.hangThanhVien) }})
+                        </span>:
+                      </td>
+                      <td class="text-right font-bold text-red">- {{ formatPrice(selectedOrder.tienGiamGiaThanhVien) }}</td>
                     </tr>
                     <tr v-if="extractShippingFee(selectedOrder.deliveryAddress) > 0">
                       <td colspan="3" class="text-right font-bold text-blue">Phí giao hàng:</td>
@@ -388,9 +411,28 @@
                       <span>Tổng tiền hàng:</span>
                       <span>{{ formatPrice(getOrderSubtotal(selectedOrder)) }}</span>
                     </div>
-                    <div v-if="selectedOrder.tienGiamGia > 0" class="receipt-sum-row text-red">
-                      <span>Giảm giá (Voucher):</span>
-                      <span>- {{ formatPrice(selectedOrder.tienGiamGia) }}</span>
+                    <!-- Voucher discount row (invoice) -->
+                    <div v-if="selectedOrder.tienGiamGia - (selectedOrder.tienGiamGiaThanhVien || 0) > 0" class="receipt-sum-row text-red">
+                      <span>
+                        Giảm giá Voucher 
+                        <strong v-if="selectedOrder.voucherCode">[{{ selectedOrder.voucherCode }}]</strong>
+                        <span v-if="selectedOrder.voucherGiaTriGiam" class="text-xs">
+                          ({{ selectedOrder.voucherLoaiVoucher == 0 ? `Giảm ${selectedOrder.voucherGiaTriGiam}%` : `Giảm ${formatPrice(selectedOrder.voucherGiaTriGiam)}` }})
+                        </span>:
+                      </span>
+                      <span>- {{ formatPrice(selectedOrder.tienGiamGia - (selectedOrder.tienGiamGiaThanhVien || 0)) }}</span>
+                    </div>
+
+                    <!-- Member Rank discount row (invoice) -->
+                    <div v-if="(selectedOrder.tienGiamGiaThanhVien || 0) > 0" class="receipt-sum-row text-red">
+                      <span>
+                        Ưu đãi hạng 
+                        <strong>[{{ selectedOrder.hangThanhVien }}]</strong>
+                        <span class="text-xs">
+                          ({{ getMemberRankPercent(selectedOrder.hangThanhVien) }})
+                        </span>:
+                      </span>
+                      <span>- {{ formatPrice(selectedOrder.tienGiamGiaThanhVien) }}</span>
                     </div>
                     <div v-if="extractShippingFee(selectedOrder.deliveryAddress) > 0" class="receipt-sum-row text-blue">
                       <span>Phí vận chuyển:</span>
@@ -748,6 +790,15 @@ function getOrderSubtotal(order) {
     return order.orderDetails.reduce((sum, item) => sum + (item.subTotal || (item.unitPrice * item.quantity)), 0);
   }
   return (order.totalAmount || 0) + (order.tienGiamGia || 0);
+}
+
+function getMemberRankPercent(rank) {
+  if (!rank) return '';
+  const r = rank.toUpperCase();
+  if (r === 'SILVER') return 'Giảm 2%';
+  if (r === 'GOLD') return 'Giảm 5%';
+  if (r === 'DIAMOND') return 'Giảm 10%';
+  return '';
 }
 
 function extractShippingFee(deliveryAddress) {

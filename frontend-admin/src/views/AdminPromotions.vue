@@ -166,7 +166,16 @@
                           <div class="grouped-product-header">
                             <span class="g-prod-icon">👟</span>
                             <div class="g-prod-info">
-                              <span class="g-prod-name font-bold text-dark">{{ gp.tenSanPham }}</span>
+                              <router-link 
+                                :to="`/admin/products?keyword=${encodeURIComponent(gp.tenSanPham)}`" 
+                                class="g-prod-name font-bold text-dark gp-link-back" 
+                                title="Nhấn để xem chi tiết sản phẩm này trong danh sách sản phẩm"
+                                style="color: var(--accent-color); text-decoration: none;"
+                                onmouseover="this.style.textDecoration='underline'"
+                                onmouseout="this.style.textDecoration='none'"
+                              >
+                                {{ gp.tenSanPham }}
+                              </router-link>
                               <span class="g-prod-brand badge-brand-mini">{{ gp.tenThuongHieu || 'Không có thương hiệu' }}</span>
                               <span class="g-prod-cat text-muted text-xs">{{ gp.tenDanhMuc || 'Giày thể thao' }}</span>
                             </div>
@@ -620,6 +629,16 @@ function goToPage(pIdx) {
   fetchPromotions();
 }
 
+function broadcastPromotionChange() {
+  try {
+    const bc = new BroadcastChannel('promotion_channel');
+    bc.postMessage({ type: 'PROMOTION_CHANGED' });
+    bc.close();
+  } catch (err) {
+    console.error('Failed to broadcast promotion change:', err);
+  }
+}
+
 // Toggle promotion status quickly via slider
 async function togglePromotionStatus(promo) {
   try {
@@ -638,6 +657,9 @@ async function togglePromotionStatus(promo) {
     
     promo.trangThai = newStatus;
     await computeStatistics();
+    
+    // Broadcast status change to POS in real-time
+    broadcastPromotionChange();
   } catch (error) {
     console.error('Lỗi chuyển đổi trạng thái giảm giá:', error);
     alert('Không thể cập nhật trạng thái đợt giảm giá.');
@@ -743,6 +765,9 @@ async function submitForm() {
     
     closeModal();
     fetchPromotions();
+    
+    // Broadcast promotion update to POS in real-time
+    broadcastPromotionChange();
   } catch (error) {
     console.error('Lỗi khi lưu đợt giảm giá:', error);
     if (error.response && error.response.data && error.response.data.message) {
@@ -762,6 +787,9 @@ async function deletePromotion(id) {
       await promotionService.deletePromotion(id);
       fetchPromotions();
       alert('Đã xóa đợt giảm giá thành công.');
+      
+      // Broadcast promotion deletion to POS in real-time
+      broadcastPromotionChange();
     } catch (error) {
       console.error('Lỗi khi xóa đợt giảm giá:', error);
       alert('Không thể xóa đợt giảm giá này. Có thể chiến dịch đã được liên kết với hóa đơn lịch sử.');

@@ -222,9 +222,32 @@
                   <span>Tổng tiền hàng:</span>
                   <span>{{ formatPrice(getInvoiceSubtotal(selectedInvoice)) }}</span>
                 </div>
-                <div v-if="selectedInvoice.tienGiamGia > 0" class="receipt-sum-row text-red">
-                  <span>Giảm giá (Voucher <span class="voucher-code-badge clickable-badge" v-if="selectedInvoice.voucherCode" @click="viewVoucherDetails(selectedInvoice.voucherCode)">{{ selectedInvoice.voucherCode }}</span>):</span>
-                  <span>- {{ formatPrice(selectedInvoice.tienGiamGia) }}</span>
+                <!-- Voucher discount row -->
+                <div v-if="selectedInvoice.tienGiamGia - (selectedInvoice.tienGiamGiaThanhVien || 0) > 0" class="receipt-sum-row text-red">
+                  <span>
+                    Giảm giá Voucher 
+                    <span class="voucher-code-badge clickable-badge" v-if="selectedInvoice.voucherCode" @click="viewVoucherDetails(selectedInvoice.voucherCode)">
+                      {{ selectedInvoice.voucherCode }}
+                    </span>
+                    <span v-if="selectedInvoice.voucherGiaTriGiam" class="text-xs">
+                      ({{ selectedInvoice.voucherLoaiVoucher == 0 ? `Giảm ${selectedInvoice.voucherGiaTriGiam}%` : `Giảm ${formatPrice(selectedInvoice.voucherGiaTriGiam)}` }})
+                    </span>:
+                  </span>
+                  <span>- {{ formatPrice(selectedInvoice.tienGiamGia - (selectedInvoice.tienGiamGiaThanhVien || 0)) }}</span>
+                </div>
+
+                <!-- Member Rank discount row -->
+                <div v-if="(selectedInvoice.tienGiamGiaThanhVien || 0) > 0" class="receipt-sum-row text-red">
+                  <span>
+                    Ưu đãi hạng 
+                    <strong class="text-xs font-bold" style="background-color: #e0f2fe; color: #0369a1; padding: 0.1rem 0.3rem; border-radius: 3px; margin-left: 0.25rem;">
+                      {{ selectedInvoice.hangThanhVien }}
+                    </strong>
+                    <span class="text-xs" style="margin-left: 0.25rem;">
+                      ({{ getMemberRankPercent(selectedInvoice.hangThanhVien) }})
+                    </span>:
+                  </span>
+                  <span>- {{ formatPrice(selectedInvoice.tienGiamGiaThanhVien) }}</span>
                 </div>
                 <div class="receipt-sum-row highlight">
                   <span>Khách phải trả:</span>
@@ -543,6 +566,15 @@ function getInvoiceSubtotal(inv) {
     return inv.orderDetails.reduce((sum, item) => sum + (item.subTotal || (item.unitPrice * item.quantity)), 0);
   }
   return (inv.totalAmount || 0) + (inv.tienGiamGia || 0);
+}
+
+function getMemberRankPercent(rank) {
+  if (!rank) return '';
+  const r = rank.toUpperCase();
+  if (r === 'SILVER') return 'Giảm 2%';
+  if (r === 'GOLD') return 'Giảm 5%';
+  if (r === 'DIAMOND') return 'Giảm 10%';
+  return '';
 }
 </script>
 

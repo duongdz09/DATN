@@ -30,4 +30,5 @@ public interface SanPhamService {
 
     public Map<Long, Integer> getActivePromotionsMap();
 
+    public void syncPosReservations(Map<Long, Integer> activeReservations);
 }

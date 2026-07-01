@@ -78,4 +78,11 @@ public class SanPhamController {
         sanPhamService.adjustVariantStock(id, quantity);
         return ResponseEntity.ok().build();
     }
+
+    @PostMapping("/variants/sync-pos-reservations")
+    public ResponseEntity<Void> syncPosReservations(
+            @RequestBody java.util.Map<Long, Integer> activeReservations) {
+        sanPhamService.syncPosReservations(activeReservations);
+        return ResponseEntity.ok().build();
+    }
 }

@@ -75,6 +75,9 @@
             </div>
           </div>
           <h1 class="product-title">{{ product.tenSanPham }}</h1>
+          <div class="product-code-header" style="margin-top: 0.35rem; margin-bottom: 0.65rem; font-size: 0.88rem; color: #64748b;">
+            Mã SP: <strong style="color: #0f172a; font-family: monospace; background-color: #f1f5f9; padding: 0.2rem 0.45rem; border-radius: 4px; font-size: 0.82rem; font-weight: 600; border: 1px solid #e2e8f0;">{{ activeVariant?.maSku || 'N/A' }}</strong>
+          </div>
           <p class="product-sub-desc">{{ product.tenDanhMuc || 'Giày Chạy Bộ Đường Trường Carbon' }}</p>
           
           <!-- Star Ratings row -->
@@ -109,13 +112,13 @@
               <button 
                 v-for="color in uniqueColors" 
                 :key="color.name" 
-                :class="['color-circle-btn', { active: selectedColor === color.name, disabled: isColorDisabled(color.name) }]"
+                :class="['color-circle-btn', { active: selectedColor == color.name, disabled: isColorDisabled(color.name) }]"
                 :style="{ backgroundColor: color.hex }"
                 @click="selectColor(color.name)"
                 :title="color.name"
                 :disabled="isColorDisabled(color.name)"
               >
-                <span class="active-dot" v-if="selectedColor === color.name"></span>
+                <span class="active-dot" v-if="selectedColor == color.name"></span>
               </button>
             </div>
           </div>
@@ -130,7 +133,7 @@
               <button 
                 v-for="size in uniqueSizes" 
                 :key="size" 
-                :class="['size-box-btn', getSizeStockClass(size), { active: selectedSize === size }]"
+                :class="['size-box-btn', getSizeStockClass(size), { active: selectedSize == size }]"
                 @click="selectSize(size)"
                 :disabled="isSizeDisabledAllColors(size)"
               >
@@ -154,8 +157,11 @@
 
           <!-- Stock Status Info -->
           <div class="stock-status-row" v-if="activeVariant">
-            <span v-if="activeVariant.soLuongTon > 0" class="instock-status-badge">
-              Còn hàng (Sẵn sàng giao nhận trong kho: {{ activeVariant.soLuongTon }} sản phẩm)
+            <span v-if="maxSelectableQty > 0" class="instock-status-badge">
+              Còn hàng (Sẵn sàng giao nhận trong kho: {{ maxSelectableQty }} sản phẩm)
+            </span>
+            <span v-else-if="activeVariant.soLuongTon > 0 && maxSelectableQty === 0" class="instock-status-badge" style="background-color: #f59e0b; color: white;">
+              ⚠️ Bạn đã thêm toàn bộ tồn kho ({{ activeVariant.soLuongTon }} sản phẩm) vào giỏ hàng
             </span>
             <span v-else class="outofstock-status-badge">
               Hết hàng tại cửa hàng trực tuyến
@@ -165,10 +171,13 @@
           <!-- Quantity selector row -->
           <div class="quantity-selector-section" v-if="activeVariant && activeVariant.soLuongTon > 0">
             <span class="quantity-label">Số lượng:</span>
-            <div class="qty-control-wrapper">
+            <div class="qty-control-wrapper" v-if="maxSelectableQty > 0">
               <button @click="decreaseQty" class="qty-adjust-btn" :disabled="quantity <= 1">-</button>
-              <input type="number" v-model.number="quantity" class="qty-input-field" min="1" :max="activeVariant.soLuongTon" readonly />
-              <button @click="increaseQty" class="qty-adjust-btn" :disabled="quantity >= activeVariant.soLuongTon">+</button>
+              <input type="number" v-model.number="quantity" class="qty-input-field" min="1" :max="maxSelectableQty" readonly />
+              <button @click="increaseQty" class="qty-adjust-btn" :disabled="quantity >= maxSelectableQty">+</button>
+            </div>
+            <div v-else class="max-qty-reached-notice" style="color: #ef4444; font-size: 0.85rem; font-weight: 600; margin-top: 0.25rem;">
+              ⚠️ Bạn đã thêm tối đa số lượng tồn kho ({{ activeVariant.soLuongTon }} đôi) của sản phẩm này vào giỏ hàng!
             </div>
           </div>
 
@@ -177,7 +186,7 @@
             <button 
               @click="addToCart" 
               class="btn-action-add-to-cart"
-              :disabled="selectedSize && activeVariant && activeVariant.soLuongTon <= 0"
+              :disabled="(selectedSize && activeVariant && activeVariant.soLuongTon <= 0) || (activeVariant && maxSelectableQty === 0)"
             >
               🛒 THÊM VÀO GIỎ HÀNG
             </button>
@@ -185,7 +194,7 @@
             <button 
               @click="buyNow" 
               class="btn-action-buy-now"
-              :disabled="selectedSize && activeVariant && activeVariant.soLuongTon <= 0"
+              :disabled="(selectedSize && activeVariant && activeVariant.soLuongTon <= 0) || (activeVariant && maxSelectableQty === 0)"
             >
               MUA NGAY (COD / VNPAY)
             </button>
@@ -209,8 +218,6 @@
           </p>
 
           <div class="product-metadata-footer">
-            <span class="meta-item">Mã SP: <strong class="meta-val-code">{{ activeVariant?.maSku || 'N/A' }}</strong></span>
-            <span class="meta-dot">·</span>
             <span class="meta-item">Danh mục: <router-link :to="{ path: '/products', query: { category: product.idDanhMuc } }" class="meta-link-cat">{{ product.tenDanhMuc || 'N/A' }}</router-link></span>
           </div>
         </div>
@@ -260,6 +267,7 @@
                   <button 
                     @click="cartStore.updateQuantity(item.variantId || item.id, item.quantity + 1)" 
                     class="mini-qty-btn"
+                    :disabled="item.quantity >= (item.soLuongTon || 9999)"
                   >
                     +
                   </button>
@@ -373,7 +381,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, watch, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import * as productService from '../services/productService';
 import { useCartStore } from '../stores/cart';
@@ -429,9 +437,16 @@ const uniqueColors = computed(() => {
 const activeVariant = computed(() => {
   if (!product.value || !product.value.bienTheList) return null;
   return product.value.bienTheList.find(v => 
-    v.giaTriKichCo === selectedSize.value && 
-    v.tenMauSac === selectedColor.value
+    v.giaTriKichCo == selectedSize.value && 
+    v.tenMauSac == selectedColor.value
   ) || null;
+});
+
+const maxSelectableQty = computed(() => {
+  if (!activeVariant.value) return 0;
+  const existingInCart = cartStore.items.find(item => item.variantId === activeVariant.value.id);
+  const currentCartQty = existingInCart ? existingInCart.quantity : 0;
+  return Math.max(0, activeVariant.value.soLuongTon - currentCartQty);
 });
 
 const priceInfo = computed(() => {
@@ -480,21 +495,21 @@ const productRating = computed(() => {
   return { value: parseFloat(ratingValue), count, stars };
 });
 
-// Watch for size changes to ensure quantity remains valid and reset if variant changes
+// Watch for variant changes to ensure quantity remains valid and does not exceed available stock limits
 watch(activeVariant, (newVal) => {
   if (newVal) {
-    if (quantity.value > newVal.soLuongTon) {
-      quantity.value = newVal.soLuongTon;
-    }
-    if (quantity.value < 1) {
-      quantity.value = 1;
+    const maxVal = maxSelectableQty.value;
+    if (quantity.value > maxVal) {
+      quantity.value = Math.max(1, maxVal);
+    } else {
+      quantity.value = 1; // default to 1 on variant change
     }
   }
 });
 
 function getSizeStockClass(size) {
   if (!product.value || !product.value.bienTheList) return 'outofstock';
-  const match = product.value.bienTheList.find(v => v.giaTriKichCo === size && (!selectedColor.value || v.tenMauSac === selectedColor.value));
+  const match = product.value.bienTheList.find(v => v.giaTriKichCo == size && (!selectedColor.value || v.tenMauSac == selectedColor.value));
   if (!match || match.soLuongTon === 0) return 'outofstock';
   if (match.soLuongTon <= 3) return 'lowstock';
   return 'instock';
@@ -502,13 +517,13 @@ function getSizeStockClass(size) {
 
 function getSizeStockCount(size) {
   if (!product.value || !product.value.bienTheList) return 0;
-  const match = product.value.bienTheList.find(v => v.giaTriKichCo === size && (!selectedColor.value || v.tenMauSac === selectedColor.value));
+  const match = product.value.bienTheList.find(v => v.giaTriKichCo == size && (!selectedColor.value || v.tenMauSac == selectedColor.value));
   return match ? match.soLuongTon : 0;
 }
 
 function isSizeDisabledAllColors(size) {
   if (!product.value || !product.value.bienTheList) return true;
-  return !product.value.bienTheList.some(v => v.giaTriKichCo === size && v.soLuongTon > 0);
+  return !product.value.bienTheList.some(v => v.giaTriKichCo == size && v.soLuongTon > 0);
 }
 
 function isColorDisabled(colorName) {
@@ -520,15 +535,15 @@ function selectColor(colorName) {
   selectedColor.value = colorName;
   activeImageIndex.value = 0;
   if (selectedSize.value) {
-    const match = product.value.bienTheList.find(v => v.giaTriKichCo === selectedSize.value && v.tenMauSac === colorName && v.soLuongTon > 0);
+    const match = product.value.bienTheList.find(v => v.giaTriKichCo == selectedSize.value && v.tenMauSac == colorName && v.soLuongTon > 0);
     if (!match) {
-      const firstAvailableSize = product.value.bienTheList.find(v => v.tenMauSac === colorName && v.soLuongTon > 0);
+      const firstAvailableSize = product.value.bienTheList.find(v => v.tenMauSac == colorName && v.soLuongTon > 0);
       if (firstAvailableSize) {
         selectedSize.value = firstAvailableSize.giaTriKichCo;
       }
     }
   } else {
-    const firstAvailableSize = product.value.bienTheList.find(v => v.tenMauSac === colorName && v.soLuongTon > 0);
+    const firstAvailableSize = product.value.bienTheList.find(v => v.tenMauSac == colorName && v.soLuongTon > 0);
     if (firstAvailableSize) {
       selectedSize.value = firstAvailableSize.giaTriKichCo;
     }
@@ -539,26 +554,100 @@ function selectSize(size) {
   selectedSize.value = size;
   sizeValidationError.value = false;
   if (selectedColor.value) {
-    const match = product.value.bienTheList.find(v => v.giaTriKichCo === size && v.tenMauSac === selectedColor.value && v.soLuongTon > 0);
+    const match = product.value.bienTheList.find(v => v.giaTriKichCo == size && v.tenMauSac == selectedColor.value && v.soLuongTon > 0);
     if (!match) {
-      const firstAvailableColor = product.value.bienTheList.find(v => v.giaTriKichCo === size && v.soLuongTon > 0);
+      const firstAvailableColor = product.value.bienTheList.find(v => v.giaTriKichCo == size && v.soLuongTon > 0);
       if (firstAvailableColor) {
         selectedColor.value = firstAvailableColor.tenMauSac;
       }
     }
   } else {
-    const firstAvailableColor = product.value.bienTheList.find(v => v.giaTriKichCo === size && v.soLuongTon > 0);
+    const firstAvailableColor = product.value.bienTheList.find(v => v.giaTriKichCo == size && v.soLuongTon > 0);
     if (firstAvailableColor) {
       selectedColor.value = firstAvailableColor.tenMauSac;
     }
   }
 }
 
+let realTimePriceCheckInterval = null;
+
 onMounted(async () => {
   await fetchProductDetail();
+  
+  // Setup real-time periodic validation (every 5 seconds)
+  realTimePriceCheckInterval = setInterval(async () => {
+    await checkPriceUpdates();
+  }, 5000);
 });
 
+onUnmounted(() => {
+  if (realTimePriceCheckInterval) clearInterval(realTimePriceCheckInterval);
+});
+
+async function checkPriceUpdates() {
+  if (!product.value || !product.value.id) return;
+  try {
+    const response = await productService.getProduct(product.value.id);
+    const data = response.value ? response.value : (response.data ? response.data : null);
+    if (data && data.bienTheList) {
+      let changed = false;
+      
+      // So sánh giá bán và tồn kho khả dụng của các biến thể
+      data.bienTheList.forEach(newVar => {
+        const oldVar = product.value.bienTheList.find(v => v.id === newVar.id);
+        if (oldVar) {
+          if (oldVar.giaBan !== newVar.giaBan) {
+            changed = true;
+          }
+          if (oldVar.soLuongTon !== newVar.soLuongTon) {
+            changed = true;
+          }
+        }
+      });
+      
+      if (changed) {
+        let priceChanged = false;
+        data.bienTheList.forEach(newVar => {
+          const oldVar = product.value.bienTheList.find(v => v.id === newVar.id);
+          if (oldVar && oldVar.giaBan !== newVar.giaBan) {
+            priceChanged = true;
+          }
+        });
+
+        product.value = data; // Cập nhật để cập nhật lại UI về giá và tồn kho khả dụng mới
+        
+        if (priceChanged) {
+          alert(`🔔 Thông báo: Chương trình khuyến mại hoặc giá bán của sản phẩm này vừa có sự thay đổi từ cửa hàng. Thông tin giá bán mới đã được cập nhật.`);
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Lỗi khi kiểm tra cập nhật giá/tồn kho sản phẩm real-time:', err);
+  }
+}
+
 // Listen to route changes (if viewing a related product)
+// Watch for real-time stock reservations to adjust variant stock counts dynamically
+watch(
+  [() => cartStore.totalReservedMap, () => cartStore.items, () => product.value],
+  ([newMap, newItems, newProd]) => {
+    if (!product.value || !product.value.bienTheList) return;
+    const map = newMap || {};
+    const itemsList = newItems || [];
+    product.value.bienTheList.forEach(v => {
+      if (v.baseStock === undefined) {
+        v.baseStock = v.soLuongTon;
+      }
+      const ownItem = Array.isArray(itemsList) ? itemsList.find(item => item && item.variantId == v.id) : null;
+      const ownQty = ownItem ? ownItem.quantity : 0;
+      const totalReserved = map[v.id] || 0;
+      const reservedByOthers = Math.max(0, totalReserved - ownQty);
+      v.soLuongTon = Math.max(0, v.baseStock - reservedByOthers);
+    });
+  },
+  { deep: true, immediate: true }
+);
+
 watch(() => route.params.id, async () => {
   await fetchProductDetail();
 });
@@ -569,6 +658,11 @@ async function fetchProductDetail() {
     const id = route.params.id;
     const response = await productService.getProduct(id);
     const data = response.value ? response.value : (response.data ? response.data : null);
+    if (data && data.bienTheList) {
+      data.bienTheList.forEach(v => {
+        v.baseStock = v.soLuongTon;
+      });
+    }
     product.value = data;
     
     // Auto select first variant with stock > 0
@@ -630,7 +724,7 @@ const activeImageIndex = ref(0);
 
 const selectedColorId = computed(() => {
   if (!product.value || !selectedColor.value) return null;
-  const variant = product.value.bienTheList.find(v => v.tenMauSac === selectedColor.value);
+  const variant = product.value.bienTheList.find(v => v.tenMauSac == selectedColor.value);
   return variant ? variant.idMauSac : null;
 });
 
@@ -674,7 +768,7 @@ function selectImage(idx) {
 }
 
 function increaseQty() {
-  if (activeVariant.value && quantity.value < activeVariant.value.soLuongTon) {
+  if (activeVariant.value && quantity.value < maxSelectableQty.value) {
     quantity.value++;
   }
 }
@@ -692,8 +786,14 @@ function addToCart() {
   }
   if (!product.value || !activeVariant.value) return;
   
-  if (quantity.value > activeVariant.value.soLuongTon) {
-    alert(`Rất tiếc! Số lượng hàng trong kho không đủ (Chỉ còn ${activeVariant.value.soLuongTon} sản phẩm).`);
+  const maxVal = maxSelectableQty.value;
+  if (maxVal <= 0) {
+    alert(`Không thể thêm! Bạn đã có tối đa số lượng tồn kho (${activeVariant.value.soLuongTon} sản phẩm) của sản phẩm này trong giỏ hàng.`);
+    return;
+  }
+  
+  if (quantity.value > maxVal) {
+    alert(`Rất tiếc! Số lượng hàng khả dụng không đủ. Bạn chỉ có thể mua thêm tối đa ${maxVal} sản phẩm.`);
     return;
   }
 
@@ -703,7 +803,8 @@ function addToCart() {
     tenSanPham: `${product.value.tenSanPham} (Size: ${selectedSize.value} - Màu: ${selectedColor.value})`,
     giaBan: activeVariant.value.giaBan,
     maSku: activeVariant.value.maSku,
-    anhChinh: getProductImage(product.value)
+    anhChinh: (galleryImages.value && galleryImages.value.length > 0) ? galleryImages.value[0] : getProductImage(product.value),
+    soLuongTon: activeVariant.value.soLuongTon
   }, quantity.value);
   
   // Show the slide-out Mini-Cart drawer instead of basic alert!
@@ -717,8 +818,14 @@ function buyNow() {
   }
   if (!product.value || !activeVariant.value) return;
   
-  if (quantity.value > activeVariant.value.soLuongTon) {
-    alert(`Rất tiếc! Số lượng hàng trong kho không đủ (Chỉ còn ${activeVariant.value.soLuongTon} sản phẩm).`);
+  const maxVal = maxSelectableQty.value;
+  if (maxVal <= 0) {
+    alert(`Không thể mua thêm! Bạn đã có tối đa số lượng tồn kho (${activeVariant.value.soLuongTon} sản phẩm) của sản phẩm này trong giỏ hàng.`);
+    return;
+  }
+  
+  if (quantity.value > maxVal) {
+    alert(`Rất tiếc! Số lượng hàng khả dụng không đủ. Bạn chỉ có thể mua thêm tối đa ${maxVal} sản phẩm.`);
     return;
   }
 
@@ -728,7 +835,8 @@ function buyNow() {
     tenSanPham: `${product.value.tenSanPham} (Size: ${selectedSize.value} - Màu: ${selectedColor.value})`,
     giaBan: activeVariant.value.giaBan,
     maSku: activeVariant.value.maSku,
-    anhChinh: getProductImage(product.value)
+    anhChinh: (galleryImages.value && galleryImages.value.length > 0) ? galleryImages.value[0] : getProductImage(product.value),
+    soLuongTon: activeVariant.value.soLuongTon
   }, quantity.value);
 
   router.push('/checkout');

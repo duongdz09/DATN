@@ -24,6 +24,8 @@ public class OrderResponse {
     private String customerUsername;
     private String staffName;
     private String voucherCode;
+    private BigDecimal voucherGiaTriGiam;
+    private Integer voucherLoaiVoucher;
     private BigDecimal tienGiamGia;
     private String hangThanhVien;
     private BigDecimal tienGiamGiaThanhVien;

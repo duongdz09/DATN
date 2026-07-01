@@ -21,4 +21,12 @@ public interface SanPhamChiTietRepository extends JpaRepository<SanPhamChiTiet, 
 
     @Query("SELECT s FROM SanPhamChiTiet s WHERE s.soLuongTon <= s.mucTonKhoToiThieu")
     List<SanPhamChiTiet> findLowStockVariants();
+
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query("UPDATE SanPhamChiTiet s SET s.soLuongTamGiu = 0")
+    void resetAllReservedStock();
+
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query("UPDATE SanPhamChiTiet s SET s.soLuongTamGiu = :qty WHERE s.id = :id")
+    void updateReservedStock(@org.springframework.data.repository.query.Param("id") Long id, @org.springframework.data.repository.query.Param("qty") Integer qty);
 }

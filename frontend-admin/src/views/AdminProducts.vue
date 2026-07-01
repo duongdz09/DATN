@@ -134,6 +134,19 @@
                     <span class="product-sku-count" v-if="product.bienTheList">
                       ({{ product.bienTheList.length }} biến thể)
                     </span>
+                    <!-- Display overall active promotions on this product -->
+                    <div class="product-active-promos" v-if="getProductActivePromotions(product).length > 0" style="margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px;">
+                      <router-link 
+                        v-for="promoName in getProductActivePromotions(product)" 
+                        :key="promoName"
+                        :to="`/admin/promotions?keyword=${encodeURIComponent(promoName)}`" 
+                        class="promo-badge-tag-link"
+                        style="font-size: 10px; color: #d97706; background: #fef3c7; border: 1px solid #fde68a; padding: 1px 6px; border-radius: 3px; text-decoration: none; font-weight: bold; display: inline-flex; align-items: center;"
+                        title="Nhấn để xem đợt giảm giá này"
+                      >
+                        🔥 {{ promoName }}
+                      </router-link>
+                    </div>
                   </td>
                   <td>
                     <span class="badge-tag brand">{{ product.tenThuongHieu }}</span>
@@ -148,7 +161,7 @@
                   </td>
                   <td>
                     <span :class="['stock-count-badge', getStockStatusClass(product)]">
-                      {{ getSumStock(product) }} đôi
+                      {{ getSumAvailableStock(product) }} đôi
                     </span>
                   </td>
                   <td>
@@ -185,9 +198,7 @@
                             <th v-if="authStore.isAdmin">GIÁ NHẬP</th>
                             <th>GIÁ NIÊM YẾT</th>
                             <th>GIÁ BÁN THỰC TẾ</th>
-                            <th>TỒN THỰC TẾ</th>
-                            <th>TẠM GIỮ</th>
-                            <th>KHẢ DỤNG BÁN</th>
+                            <th>TỒN KHO</th>
                             <th>TRẠNG THÁI</th>
                             <th>LIÊN KẾT LUỒNG</th>
                           </tr>
@@ -209,10 +220,21 @@
                               <span class="sale-badge-mini" v-if="v.giaBan < v.giaNiemYet">
                                 -{{ Math.round((1 - v.giaBan / v.giaNiemYet) * 100) }}%
                               </span>
+                              <!-- Display active promotion campaign name link -->
+                              <div v-if="v.tenChienDich" class="active-promo-link-wrapper" style="margin-top: 4px;">
+                                <router-link 
+                                  :to="`/admin/promotions?keyword=${encodeURIComponent(v.tenChienDich)}`" 
+                                  class="active-promo-badge-link"
+                                  title="Nhấn để xem chi tiết đợt giảm giá này"
+                                  style="font-size: 11px; color: #ef4444; background: #fee2e2; padding: 2px 6px; border-radius: 4px; display: inline-flex; align-items: center; text-decoration: none; border: 1px solid #fecaca; font-weight: bold;"
+                                >
+                                  ⚡ {{ v.tenChienDich }}
+                                </router-link>
+                              </div>
                             </td>
-                            <td><strong>{{ v.soLuongTonThucTe }} đôi</strong></td>
-                            <td class="text-warning font-semibold">{{ v.soLuongTamGiu }} đôi</td>
-                            <td class="text-success font-bold">{{ v.soLuongKhaDung }} đôi</td>
+                            <td class="text-success font-bold">
+                               <strong>{{ v.soLuongKhaDung }} đôi</strong>
+                            </td>
                             <td>
                               <span 
                                 :class="[
@@ -472,7 +494,26 @@ function formatPrice(val) {
 
 function getSumStock(product) {
   if (!product.bienTheList) return 0;
-  return product.bienTheList.reduce((sum, v) => sum + (v.soLuongTon || 0), 0);
+  return product.bienTheList.reduce((sum, v) => {
+    const actual = v.soLuongTonThucTe !== undefined ? v.soLuongTonThucTe : (v.soLuongTon || 0);
+    return sum + actual;
+  }, 0);
+}
+
+function getSumAvailableStock(product) {
+  if (!product.bienTheList) return 0;
+  return product.bienTheList.reduce((sum, v) => {
+    const avail = v.soLuongKhaDung !== undefined ? v.soLuongKhaDung : (v.soLuongTon || 0);
+    return sum + avail;
+  }, 0);
+}
+
+function getProductActivePromotions(product) {
+  if (!product.bienTheList) return [];
+  const promos = product.bienTheList
+    .map(v => v.tenChienDich)
+    .filter((value, index, self) => value && self.indexOf(value) === index);
+  return promos;
 }
 
 function getPriceRange(product) {
@@ -486,11 +527,14 @@ function getPriceRange(product) {
 }
 
 function getStockStatusClass(product) {
-  const sum = getSumStock(product);
+  const sum = getSumAvailableStock(product);
   if (sum === 0) return 'stock-out';
   
-  // check if any variant is low stock
-  const hasLow = product.bienTheList && product.bienTheList.some(v => v.soLuongTon <= v.mucTonKhoToiThieu);
+  // check if any variant is low stock based on available stock
+  const hasLow = product.bienTheList && product.bienTheList.some(v => {
+    const avail = v.soLuongKhaDung !== undefined ? v.soLuongKhaDung : (v.soLuongTon || 0);
+    return avail <= (v.mucTonKhoToiThieu || 5);
+  });
   if (hasLow) return 'stock-warn';
   return 'stock-ok';
 }
