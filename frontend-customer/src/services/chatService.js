@@ -54,3 +54,11 @@ export const releaseChannel = (data) => {
 export const sendAdminMessage = (data) => {
   return api.post('/chat/admin/send', data);
 };
+
+/**
+ * Đánh giá phong cách phối đồ thời trang từ AI Stylist
+ * @param {Object} data Chứa shoeName, color, gender, outfitType
+ */
+export const evaluateStylist = (data) => {
+  return api.post('/chat/stylist-evaluate', data);
+};

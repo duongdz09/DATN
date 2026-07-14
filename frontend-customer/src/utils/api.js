@@ -718,10 +718,11 @@ api.interceptors.response.use(
           
           const keyword = config.params?.keyword || '';
           const status = config.params?.status !== undefined ? (config.params.status !== null ? parseInt(config.params.status) : null) : null;
+          const requestType = config.params?.requestType !== undefined ? (config.params.requestType !== null ? parseInt(config.params.requestType) : null) : null;
           const page = config.params?.page || 0;
           const size = config.params?.size || 10;
           
-          const result = getMockReturnsList(keyword, status, page, size);
+          const result = getMockReturnsList(keyword, status, requestType, page, size);
           return {
             data: result,
             status: 200,
@@ -4564,6 +4565,7 @@ function createMockOrder(data) {
         color: foundVariant.tenMauSac || 'Màu',
         quantity: item.quantity,
         unitPrice: foundVariant.giaBan,
+        giaNiemYet: foundVariant.giaNiemYet || foundVariant.giaBan,
         subTotal
       });
     }
@@ -4574,22 +4576,44 @@ function createMockOrder(data) {
     localStorage.setItem('mock_products_db', JSON.stringify(products));
   }
   
+  // Find customer username and rank
+  let customerUsername = 'Khách lẻ';
+  let hangThanhVien = null;
+  let tienGiamGiaThanhVien = 0;
+  if (data.customerUserId) {
+    const cust = customers.find(c => c.id === data.customerUserId);
+    if (cust) {
+      customerUsername = cust.tenDangNhap;
+      hangThanhVien = cust.hangThanhVien || null;
+      
+      // Calculate member discount amount
+      if (hangThanhVien) {
+        const r = hangThanhVien.toUpperCase();
+        let rate = 0;
+        if (r === 'SILVER') rate = 0.02;
+        else if (r === 'GOLD') rate = 0.05;
+        else if (r === 'DIAMOND') rate = 0.10;
+        tienGiamGiaThanhVien = Math.round(totalAmount * rate);
+      }
+    }
+  }
+
   // Voucher application
-  let tienGiamGia = 0;
+  let tienGiamGiaVoucher = 0;
   let voucherCode = null;
   if (data.voucherCode) {
     try {
       const voucher = applyMockVoucher(data.voucherCode, totalAmount);
       if (voucher.loaiVoucher === 1) { // Tiền mặt
-        tienGiamGia = voucher.giaTriGiam;
+        tienGiamGiaVoucher = voucher.giaTriGiam;
       } else { // Phần trăm
-        tienGiamGia = totalAmount * (voucher.giaTriGiam / 100);
-        if (voucher.giaTriGiamToiDa && tienGiamGia > voucher.giaTriGiamToiDa) {
-          tienGiamGia = voucher.giaTriGiamToiDa;
+        tienGiamGiaVoucher = totalAmount * (voucher.giaTriGiam / 100);
+        if (voucher.giaTriGiamToiDa && tienGiamGiaVoucher > voucher.giaTriGiamToiDa) {
+          tienGiamGiaVoucher = voucher.giaTriGiamToiDa;
         }
       }
-      if (tienGiamGia > totalAmount) {
-        tienGiamGia = totalAmount;
+      if (tienGiamGiaVoucher > totalAmount) {
+        tienGiamGiaVoucher = totalAmount;
       }
       voucherCode = voucher.maVoucher;
 
@@ -4605,15 +4629,9 @@ function createMockOrder(data) {
     }
   }
 
-  const finalAmount = totalAmount - tienGiamGia;
+  const totalDiscount = tienGiamGiaVoucher + tienGiamGiaThanhVien;
+  const finalAmount = totalAmount - totalDiscount;
 
-  // Find customer username
-  let customerUsername = 'Khách lẻ';
-  if (data.customerUserId) {
-    const cust = customers.find(c => c.id === data.customerUserId);
-    if (cust) customerUsername = cust.tenDangNhap;
-  }
-  
   // Find staff name
   let staffName = 'Hệ thống';
   if (data.staffUserId) {
@@ -4631,7 +4649,9 @@ function createMockOrder(data) {
     deliveryAddress: data.deliveryAddress || 'Mua tại quầy',
     createdDate: new Date().toISOString(),
     totalAmount: finalAmount,
-    tienGiamGia,
+    tienGiamGia: totalDiscount,
+    tienGiamGiaThanhVien,
+    hangThanhVien,
     voucherCode,
     paymentMethod: data.paymentMethod || 'Tiền mặt',
     status,
@@ -5034,8 +5054,11 @@ function initializeMockReturns() {
   return defaultReturns;
 }
 
-function getMockReturnsList(keyword, status, page, size) {
+function getMockReturnsList(keyword, status, requestType, page, size) {
   let list = initializeMockReturns();
+  if (requestType !== null && requestType !== undefined) {
+    list = list.filter(r => r.requestType === requestType);
+  }
   if (keyword) {
     const kw = keyword.toLowerCase();
     list = list.filter(r => 

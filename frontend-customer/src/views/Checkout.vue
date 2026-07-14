@@ -59,8 +59,42 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label">Địa chỉ nhận hàng chi tiết *</label>
-            <input type="text" v-model="form.address" required class="form-input" placeholder="Số nhà, Tên đường, Phường/Xã, Quận/Huyện, Tỉnh/Thành phố">
+            <label class="form-label">Email nhận thông báo hành trình đơn hàng *</label>
+            <input type="email" v-model="form.email" required class="form-input" placeholder="tenemailcuaban@gmail.com">
+          </div>
+
+          <div class="form-row-three" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1rem;">
+            <div class="form-group">
+              <label class="form-label">Tỉnh / Thành phố *</label>
+              <select v-model="selectedProvince" @change="handleProvinceChange" required class="form-select" style="width: 100%; height: 42px; padding: 8px; border-radius: 6px; border: 1px solid #ddd; background: #fff;">
+                <option :value="null">-- Chọn Tỉnh/Thành phố --</option>
+                <option v-for="p in provinces" :key="p.code" :value="p">{{ p.name }}</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Quận / Huyện *</label>
+              <select v-model="selectedDistrict" @change="handleDistrictChange" required :disabled="!selectedProvince" class="form-select" style="width: 100%; height: 42px; padding: 8px; border-radius: 6px; border: 1px solid #ddd; background: #fff;">
+                <option :value="null">-- Chọn Quận/Huyện --</option>
+                <option v-for="d in districts" :key="d.code" :value="d">{{ d.name }}</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Xã / Phường *</label>
+              <select v-model="selectedWard" @change="handleWardChange" required :disabled="!selectedDistrict" class="form-select" style="width: 100%; height: 42px; padding: 8px; border-radius: 6px; border: 1px solid #ddd; background: #fff;">
+                <option :value="null">-- Chọn Xã/Phường --</option>
+                <option v-for="w in wards" :key="w.code" :value="w">{{ w.name }}</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Số nhà, tên đường *</label>
+            <input type="text" v-model="streetAddress" required class="form-input" placeholder="Ví dụ: Số 123, đường Cầu Giấy">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Địa chỉ đầy đủ (Tự động tổng hợp)</label>
+            <input type="text" :value="form.address" readonly class="form-input" style="background-color: #f3f4f6; color: #4b5563; cursor: not-allowed;" placeholder="Hệ thống tự tổng hợp địa chỉ">
           </div>
 
           <div class="form-group">
@@ -308,18 +342,36 @@
             
             <div class="order-summary-success-details">
               <div class="success-summary-row">
-                <span>Tạm tính (tiền sản phẩm):</span>
-                <span>{{ formatPrice(getCreatedOrderSubtotal()) }}</span>
+                <span>Tạm tính (Giá niêm yết):</span>
+                <span>{{ formatPrice(successOriginalTotal) }}</span>
               </div>
-              <div v-if="createdOrder?.tienGiamGia > 0" class="success-summary-row text-red">
-                <span>Giảm giá (Voucher <span class="voucher-code-badge" v-if="createdOrder?.voucherCode">{{ createdOrder.voucherCode }}</span>):</span>
-                <span>- {{ formatPrice(createdOrder.tienGiamGia) }}</span>
+              
+              <div v-if="successProductCampaignDiscount > 0" class="success-summary-row text-green" style="color: #10b981;">
+                <span>🎁 Giảm trực tiếp sản phẩm:</span>
+                <span>- {{ formatPrice(successProductCampaignDiscount) }}</span>
               </div>
+
+              <div class="success-summary-row">
+                <span>Tạm tính (sau giảm SP):</span>
+                <span>{{ formatPrice(successOriginalTotal - successProductCampaignDiscount) }}</span>
+              </div>
+
+              <div v-if="successVoucherDiscountAmount > 0" class="success-summary-row text-red">
+                <span>Giảm giá Voucher <span class="voucher-code-badge" v-if="createdOrder?.voucherCode" style="background-color: #fee2e2; color: #ef4444; padding: 0.15rem 0.35rem; border-radius: 4px; font-weight: bold; font-size: 0.72rem; margin: 0 0.25rem; display: inline-block; line-height: 1;">{{ createdOrder.voucherCode }}</span>:</span>
+                <span>- {{ formatPrice(successVoucherDiscountAmount) }}</span>
+              </div>
+
+              <div v-if="successMemberDiscountAmount > 0" class="success-summary-row text-blue" style="color: #0369a1;">
+                <span>Ưu đãi hạng <span style="background-color: #e0f2fe; color: #0369a1; padding: 0.15rem 0.35rem; border-radius: 4px; font-weight: bold; font-size: 0.72rem; margin: 0 0.25rem; display: inline-block; line-height: 1;">{{ createdOrder.hangThanhVien || 'DIAMOND' }}</span>:</span>
+                <span>- {{ formatPrice(successMemberDiscountAmount) }}</span>
+              </div>
+
               <div class="success-summary-row">
                 <span>Phí vận chuyển:</span>
                 <span v-if="orderShippingFee > 0">+ {{ formatPrice(orderShippingFee) }}</span>
                 <span v-else class="text-success" style="font-weight: 600;">Miễn phí</span>
               </div>
+              
               <div class="success-summary-row total-row">
                 <span>Tổng số tiền thanh toán/COD:</span>
                 <strong class="total-pay-text">{{ formatPrice((createdOrder?.totalAmount || 0) + orderShippingFee) }}</strong>
@@ -457,7 +509,17 @@
         
         <div class="summary-details-rows">
           <div class="summary-row">
-            <span>Tạm tính tiền hàng:</span>
+            <span>Tạm tính (Giá niêm yết):</span>
+            <strong>{{ formatPrice(cartOriginalTotal) }}</strong>
+          </div>
+
+          <div v-if="productCampaignDiscount > 0" class="summary-row discount-row" style="color: #10b981;">
+            <span>🎁 Giảm trực tiếp sản phẩm:</span>
+            <strong style="color: #10b981;">-{{ formatPrice(productCampaignDiscount) }}</strong>
+          </div>
+
+          <div class="summary-row">
+            <span>Tạm tính (sau giảm SP):</span>
             <strong>{{ formatPrice(cartStore.totalPrice) }}</strong>
           </div>
           
@@ -522,6 +584,11 @@
             </div>
             <p v-if="voucherError" class="voucher-error-msg">{{ voucherError }}</p>
             <p v-if="voucherMessage" class="voucher-success-msg">{{ voucherMessage }}</p>
+            
+            <!-- Upsell Voucher Suggestion -->
+            <div v-if="upsellVoucherSuggestion" class="voucher-upsell-box" style="margin-top: 10px; padding: 10px; background-color: #fffbeb; border: 1px solid #fef3c7; border-radius: 6px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: #b45309; line-height: 1.4;">
+              <span>💡 Mua thêm <strong>{{ formatPrice(upsellVoucherSuggestion.diff) }}</strong> để được áp dụng voucher <strong>{{ upsellVoucherSuggestion.voucher.maVoucher }}</strong> (Giảm thêm {{ upsellVoucherSuggestion.voucher.loaiVoucher === 0 ? `${upsellVoucherSuggestion.voucher.giaTriGiam}%` : formatPrice(upsellVoucherSuggestion.voucher.giaTriGiam) }})!</span>
+            </div>
           </div>
 
           <div v-if="discountAmount > 0" class="summary-row voucher-discount-row">
@@ -648,6 +715,53 @@ const appliedVoucher = ref(null);
 const voucherMessage = ref('');
 const voucherError = ref('');
 const discountAmount = ref(0);
+let voucherSseSource = null;
+
+// Pricing summaries captured before cart is cleared
+const summaryOriginalTotal = ref(0);
+const summaryProductCampaignDiscount = ref(0);
+const summaryMemberDiscountAmount = ref(0);
+const summaryVoucherDiscountAmount = ref(0);
+
+const successOriginalTotal = computed(() => {
+  if (summaryOriginalTotal.value > 0) return summaryOriginalTotal.value;
+  if (!createdOrder.value) return 0;
+  return (createdOrder.value.totalAmount || 0) + (createdOrder.value.tienGiamGia || 0);
+});
+
+const successProductCampaignDiscount = computed(() => {
+  return summaryProductCampaignDiscount.value;
+});
+
+const successMemberDiscountAmount = computed(() => {
+  if (summaryMemberDiscountAmount.value > 0) return summaryMemberDiscountAmount.value;
+  if (createdOrder.value && createdOrder.value.tienGiamGiaThanhVien) {
+    return createdOrder.value.tienGiamGiaThanhVien;
+  }
+  return 0;
+});
+
+const successVoucherDiscountAmount = computed(() => {
+  if (summaryVoucherDiscountAmount.value > 0) return summaryVoucherDiscountAmount.value;
+  if (createdOrder.value) {
+    const totalDisc = createdOrder.value.tienGiamGia || 0;
+    const membDisc = createdOrder.value.tienGiamGiaThanhVien || 0;
+    return Math.max(0, totalDisc - membDisc);
+  }
+  return 0;
+});
+
+const cartOriginalTotal = computed(() => {
+  return cartStore.items.reduce((sum, item) => {
+    const originalPrice = item.giaNiemYet && item.giaNiemYet > item.giaBan ? item.giaNiemYet : item.giaBan;
+    return sum + originalPrice * item.quantity;
+  }, 0);
+});
+
+const productCampaignDiscount = computed(() => {
+  return Math.max(cartOriginalTotal.value - cartStore.totalPrice, 0);
+});
+
 const memberDiscountAmount = computed(() => {
   if (!authStore.user) return 0;
   let rank = authStore.user.hangThanhVien;
@@ -684,6 +798,7 @@ const loadingVouchers = ref(false);
 const form = ref({
   name: '',
   phone: '',
+  email: '',
   address: '',
   note: '',
   shippingCarrier: 'GHTK',
@@ -691,18 +806,113 @@ const form = ref({
   paymentMethod: 'COD'
 });
 
-// Automatically calculate shipping fee: free shipping for orders > 500,000 VND
+const provinces = ref([]);
+const districts = ref([]);
+const wards = ref([]);
+
+const selectedProvince = ref(null);
+const selectedDistrict = ref(null);
+const selectedWard = ref(null);
+const streetAddress = ref('');
+
+async function fetchProvinces() {
+  try {
+    const res = await fetch('https://provinces.open-api.vn/api/p/');
+    provinces.value = await res.json();
+  } catch (err) {
+    console.error('Lỗi tải danh mục Tỉnh/Thành phố:', err);
+    provinces.value = [
+      { code: 1, name: 'Thành phố Hà Nội' },
+      { code: 79, name: 'Thành phố Hồ Chí Minh' },
+      { code: 48, name: 'Thành phố Đà Nẵng' }
+    ];
+  }
+}
+
+async function handleProvinceChange() {
+  districts.value = [];
+  wards.value = [];
+  selectedDistrict.value = null;
+  selectedWard.value = null;
+  updateFullAddress();
+  recalculateShipping();
+
+  if (!selectedProvince.value) return;
+
+  try {
+    const res = await fetch(`https://provinces.open-api.vn/api/p/${selectedProvince.value.code}?depth=2`);
+    const data = await res.json();
+    districts.value = data.districts || [];
+  } catch (err) {
+    console.error('Lỗi tải danh mục Quận/Huyện:', err);
+  }
+}
+
+async function handleDistrictChange() {
+  wards.value = [];
+  selectedWard.value = null;
+  updateFullAddress();
+
+  if (!selectedDistrict.value) return;
+
+  try {
+    const res = await fetch(`https://provinces.open-api.vn/api/d/${selectedDistrict.value.code}?depth=2`);
+    const data = await res.json();
+    wards.value = data.wards || [];
+  } catch (err) {
+    console.error('Lỗi tải danh mục Xã/Phường:', err);
+  }
+}
+
+function handleWardChange() {
+  updateFullAddress();
+}
+
+function updateFullAddress() {
+  const parts = [];
+  if (streetAddress.value.trim()) parts.push(streetAddress.value.trim());
+  if (selectedWard.value) parts.push(selectedWard.value.name);
+  if (selectedDistrict.value) parts.push(selectedDistrict.value.name);
+  if (selectedProvince.value) parts.push(selectedProvince.value.name);
+  form.value.address = parts.join(', ');
+}
+
+function recalculateShipping() {
+  if (cartStore.totalPrice > 500000) {
+    form.value.shippingFee = 0;
+    return;
+  }
+
+  if (!selectedProvince.value) {
+    form.value.shippingFee = form.value.shippingCarrier === 'GHN' ? 40000 : 35000;
+    return;
+  }
+
+  const pName = selectedProvince.value.name;
+  const isUrban = pName.includes('Hà Nội') || pName.includes('Hồ Chí Minh');
+  const remoteProvinces = ['Lai Châu', 'Điện Biên', 'Sơn La', 'Cao Bằng', 'Hà Giang', 'Lạng Sơn', 'Cà Mau', 'Kiên Giang', 'Yên Bái', 'Tuyên Quang', 'Bắc Kạn'];
+  const isRemote = remoteProvinces.some(prov => pName.includes(prov));
+
+  if (isUrban) {
+    form.value.shippingFee = form.value.shippingCarrier === 'GHN' ? 28000 : 22000;
+  } else if (isRemote) {
+    form.value.shippingFee = form.value.shippingCarrier === 'GHN' ? 50000 : 45000;
+  } else {
+    form.value.shippingFee = form.value.shippingCarrier === 'GHN' ? 40000 : 35000;
+  }
+}
+
 watch(
-  [() => form.value.shippingCarrier, () => cartStore.totalPrice],
-  ([carrier, total]) => {
-    if (total > 500000) {
-      form.value.shippingFee = 0;
-    } else {
-      form.value.shippingFee = carrier === 'GHN' ? 45000 : 30000;
-    }
+  [() => form.value.shippingCarrier, () => cartStore.totalPrice, selectedProvince],
+  () => {
+    recalculateShipping();
   },
   { immediate: true }
 );
+
+watch(streetAddress, () => {
+  updateFullAddress();
+});
 
 // Automatically recalculate discount when cart total or applied voucher changes
 watch(
@@ -823,6 +1033,7 @@ async function validateStock() {
   const uniqueProductIds = [...new Set(cartStore.items.map(item => item.id))];
   const stocks = {};
   const prices = {};
+  const originalPrices = {};
   const errors = {};
   let priceChanged = false;
   
@@ -834,6 +1045,7 @@ async function validateStock() {
         productData.bienTheList.forEach(variant => {
           stocks[variant.id] = variant.soLuongTon;
           prices[variant.id] = variant.giaBan;
+          originalPrices[variant.id] = variant.giaNiemYet;
         });
       }
     }));
@@ -858,6 +1070,12 @@ async function validateStock() {
         // Notify the user
         alert(`🔔 Thông báo: Giá bán của sản phẩm "${item.tenSanPham}" đã thay đổi từ ${formatPrice(oldPrice)} thành ${formatPrice(dbPrice)} do chương trình khuyến mãi của cửa hàng vừa thay đổi hoặc kết thúc.`);
       }
+      
+      const dbOriginalPrice = originalPrices[item.variantId];
+      if (dbOriginalPrice !== undefined && dbOriginalPrice !== item.giaNiemYet) {
+        item.giaNiemYet = dbOriginalPrice;
+        priceChanged = true;
+      }
     });
     
     if (priceChanged) {
@@ -879,10 +1097,12 @@ async function handleCartChanged() {
   if (appliedVoucher.value) {
     try {
       const response = await voucherService.getAvailableVouchers({
-        orderAmount: cartStore.totalPrice
+        orderAmount: 100000000
       });
       const list = response.data || response;
-      const available = Array.isArray(list) ? list : [];
+      allVouchersList.value = Array.isArray(list) ? list : [];
+      
+      const available = allVouchersList.value.filter(v => cartStore.totalPrice >= v.donToiThieu);
       
       const stillAvailable = available.find(v => v.maVoucher === appliedVoucher.value.maVoucher);
       if (!stillAvailable) {
@@ -952,9 +1172,11 @@ let trackingInterval = null;
 let realTimeCheckInterval = null;
 
 onMounted(async () => {
+  fetchProvinces();
   if (authStore.user) {
     form.value.name = authStore.user.hoTen || '';
     form.value.phone = authStore.user.soDienThoai || '';
+    form.value.email = authStore.user.email || '';
     
     // Fetch latest customer detail from DB to sync membership rank
     if (authStore.user.id) {
@@ -1001,17 +1223,94 @@ onMounted(async () => {
       await validateStock();
     }
   }, 5000);
+
+  // Connect to backend SSE stream for voucher updates
+  try {
+    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
+    voucherSseSource = new EventSource(`${apiBaseUrl}/vouchers/stream`);
+    
+    voucherSseSource.addEventListener('voucher-update', async (event) => {
+      console.log('[Checkout] Voucher changed SSE received. Updating...');
+      
+      // 1. Alert/notify user
+      alert('📢 THÔNG BÁO: Chương trình mã giảm giá (voucher) vừa được cập nhật thay đổi. Hệ thống sẽ tự động cập nhật lại danh sách và các điều kiện áp dụng voucher!');
+      
+      // 2. Fetch updated available vouchers from database
+      const response = await voucherService.getAvailableVouchers({
+        orderAmount: cartStore.totalPrice
+      });
+      const list = response.data || response;
+      availableVouchers.value = Array.isArray(list) ? list : [];
+
+      // 3. Scan and check if the applied voucher is still valid
+      if (appliedVoucher.value) {
+        const currentVoucher = appliedVoucher.value;
+        const found = availableVouchers.value.find(v => v.id === currentVoucher.id || v.maVoucher.toUpperCase() === currentVoucher.maVoucher.toUpperCase());
+        
+        if (!found) {
+          // Voucher was deleted, deactivated, or is no longer eligible (e.g. quantity is 0 or expired)
+          removeVoucher();
+          alert(`🎟️ Voucher "${currentVoucher.maVoucher}" không còn khả dụng hoặc đã bị thay đổi trạng thái và đã được tự động gỡ bỏ khỏi đơn hàng.`);
+        } else {
+          // Update voucher properties (in case price discount or donToiThieu changed) and recalculate discount
+          appliedVoucher.value = found;
+          voucherCodeInput.value = found.maVoucher;
+          calculateDiscount(found);
+        }
+      } else {
+        // Auto apply the best eligible voucher if none was manually applied
+        await fetchAndAutoApplyBestVoucher();
+      }
+    });
+
+    voucherSseSource.onerror = (err) => {
+      console.error('[Checkout] Voucher SSE connection error:', err);
+    };
+  } catch (e) {
+    console.error('[Checkout] Failed to initialize Voucher SSE connection:', e);
+  }
+});
+
+const allVouchersList = ref([]);
+
+const upsellVoucherSuggestion = computed(() => {
+  if (cartStore.items.length === 0) return null;
+  const currentTotal = cartStore.totalPrice;
+  
+  const locked = allVouchersList.value.filter(v => v.donToiThieu > currentTotal);
+  if (locked.length === 0) return null;
+  
+  const closeLocked = locked.map(v => {
+    const diff = v.donToiThieu - currentTotal;
+    let potentialDiscount = 0;
+    if (v.loaiVoucher === 1) {
+      potentialDiscount = v.giaTriGiam;
+    } else if (v.loaiVoucher === 0) {
+      potentialDiscount = v.donToiThieu * (v.giaTriGiam / 100);
+      if (v.giaTriGiamToiDa && potentialDiscount > v.giaTriGiamToiDa) {
+        potentialDiscount = v.giaTriGiamToiDa;
+      }
+    }
+    return { voucher: v, diff, potentialDiscount };
+  })
+  .filter(item => item.diff <= 200000)
+  .sort((a, b) => a.diff - b.diff);
+  
+  if (closeLocked.length === 0) return null;
+  return closeLocked[0];
 });
 
 async function fetchAndAutoApplyBestVoucher() {
   if (cartStore.items.length === 0) return;
   loadingVouchers.value = true;
   try {
-    const response = await voucherService.getAvailableVouchers({
-      orderAmount: cartStore.totalPrice
+    const allResp = await voucherService.getAvailableVouchers({
+      orderAmount: 100000000
     });
-    const list = response.data || response;
-    availableVouchers.value = Array.isArray(list) ? list : [];
+    const allList = allResp.data || allResp;
+    allVouchersList.value = Array.isArray(allList) ? allList : [];
+    
+    availableVouchers.value = allVouchersList.value.filter(v => cartStore.totalPrice >= v.donToiThieu);
     
     if (availableVouchers.value.length > 0 && !appliedVoucher.value) {
       // Find the voucher that gives the best discount
@@ -1075,9 +1374,7 @@ function getVoucherDiscount(voucher) {
   return disc;
 }
 
-function formatPrice(value) {
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
-}
+import { formatPrice, formatDateTime } from '../utils/format';
 
 function updateShippingFee(fee) {
   form.value.shippingFee = fee;
@@ -1092,10 +1389,21 @@ function goToPaymentStep() {
   
   const name = form.value.name.trim();
   const phone = form.value.phone.trim();
+  const email = form.value.email.trim();
   const address = form.value.address.trim();
 
   if (!name || name.length < 2) {
     alert('Họ tên người nhận không hợp lệ (tối thiểu 2 ký tự).');
+    return;
+  }
+
+  if (!email) {
+    alert('Vui lòng nhập Email để nhận thông tin hành trình đơn hàng.');
+    return;
+  }
+  const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+  if (!emailRegex.test(email)) {
+    alert('Email không đúng định dạng. Vui lòng kiểm tra lại.');
     return;
   }
 
@@ -1251,6 +1559,11 @@ async function submitOrder() {
   submitError.value = '';
 
   try {
+    // Capture pricing details before cart is cleared
+    summaryOriginalTotal.value = cartOriginalTotal.value;
+    summaryProductCampaignDiscount.value = productCampaignDiscount.value;
+    summaryMemberDiscountAmount.value = memberDiscountAmount.value;
+    summaryVoucherDiscountAmount.value = discountAmount.value;
     const isVnpay = form.value.paymentMethod === 'VNPAY';
     let vnpayInfo = '';
     if (isVnpay) {
@@ -1265,6 +1578,7 @@ async function submitOrder() {
     const payload = {
       customerName: form.value.name,
       customerPhone: form.value.phone,
+      email: form.value.email,
       deliveryAddress: `${form.value.address} (Vận chuyển: ${form.value.shippingCarrier} - Phí: ${form.value.shippingFee}đ)`,
       paymentMethod: form.value.paymentMethod === 'VNPAY' ? `VNPAY (${vnpaySelectedBank.value})` : 'COD',
       note: form.value.note || 'Không có ghi chú',
@@ -1348,17 +1662,7 @@ async function advanceTrackingStatus() {
     }
   }
 }
-
-function formatDateTime(date) {
-  if (!date) return '';
-  return date.toLocaleString('vi-VN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
+// formatDateTime is imported globally
 
 function getOrderLogs(order) {
   if (!order) return [];
@@ -1428,6 +1732,9 @@ onUnmounted(() => {
   stopTimer();
   if (pollingInterval) clearInterval(pollingInterval);
   if (realTimeCheckInterval) clearInterval(realTimeCheckInterval);
+  if (voucherSseSource) {
+    voucherSseSource.close();
+  }
 });
 
 function resolveImageUrl(url) {

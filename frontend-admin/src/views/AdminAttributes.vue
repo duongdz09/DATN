@@ -48,8 +48,8 @@
                 <td><span class="badge-origin">{{ item.xuatXu || 'Chưa rõ' }}</span></td>
                 <td class="text-muted text-truncate">{{ item.moTa || 'Không có mô tả' }}</td>
                 <td class="col-actions-cell">
-                  <button @click="openEditModal(item)" class="btn-action edit">Sửa</button>
-                  <button @click="deleteItem(item.id)" class="btn-action delete">Xóa</button>
+                  <button @click="openEditModal(item)" class="btn-action edit" title="Sửa">✏️</button>
+                  <button @click="deleteItem(item.id)" class="btn-action delete" title="Xóa">🗑️</button>
                 </td>
               </tr>
               <tr v-if="items.length === 0">
@@ -74,8 +74,8 @@
                 <td class="font-bold text-dark">{{ item.tenDanhMuc }}</td>
                 <td class="text-slug">/{{ item.duongDanTinh }}</td>
                 <td class="col-actions-cell">
-                  <button @click="openEditModal(item)" class="btn-action edit">Sửa</button>
-                  <button @click="deleteItem(item.id)" class="btn-action delete">Xóa</button>
+                  <button @click="openEditModal(item)" class="btn-action edit" title="Sửa">✏️</button>
+                  <button @click="deleteItem(item.id)" class="btn-action delete" title="Xóa">🗑️</button>
                 </td>
               </tr>
               <tr v-if="items.length === 0">
@@ -98,8 +98,8 @@
                 <td>#{{ item.id }}</td>
                 <td class="font-bold text-dark">{{ item.tenDeGiay }}</td>
                 <td class="col-actions-cell">
-                  <button @click="openEditModal(item)" class="btn-action edit">Sửa</button>
-                  <button @click="deleteItem(item.id)" class="btn-action delete">Xóa</button>
+                  <button @click="openEditModal(item)" class="btn-action edit" title="Sửa">✏️</button>
+                  <button @click="deleteItem(item.id)" class="btn-action delete" title="Xóa">🗑️</button>
                 </td>
               </tr>
               <tr v-if="items.length === 0">
@@ -122,8 +122,8 @@
                 <td>#{{ item.id }}</td>
                 <td class="font-bold text-dark">{{ item.tenChatLieu }}</td>
                 <td class="col-actions-cell">
-                  <button @click="openEditModal(item)" class="btn-action edit">Sửa</button>
-                  <button @click="deleteItem(item.id)" class="btn-action delete">Xóa</button>
+                  <button @click="openEditModal(item)" class="btn-action edit" title="Sửa">✏️</button>
+                  <button @click="deleteItem(item.id)" class="btn-action delete" title="Xóa">🗑️</button>
                 </td>
               </tr>
               <tr v-if="items.length === 0">
@@ -146,8 +146,8 @@
                 <td>#{{ item.id }}</td>
                 <td class="font-bold text-dark">{{ item.tenCoGiay }}</td>
                 <td class="col-actions-cell">
-                  <button @click="openEditModal(item)" class="btn-action edit">Sửa</button>
-                  <button @click="deleteItem(item.id)" class="btn-action delete">Xóa</button>
+                  <button @click="openEditModal(item)" class="btn-action edit" title="Sửa">✏️</button>
+                  <button @click="deleteItem(item.id)" class="btn-action delete" title="Xóa">🗑️</button>
                 </td>
               </tr>
               <tr v-if="items.length === 0">
@@ -170,8 +170,8 @@
                 <td>#{{ item.id }}</td>
                 <td class="font-bold text-dark">Size {{ item.giaTri }}</td>
                 <td class="col-actions-cell">
-                  <button @click="openEditModal(item)" class="btn-action edit">Sửa</button>
-                  <button @click="deleteItem(item.id)" class="btn-action delete">Xóa</button>
+                  <button @click="openEditModal(item)" class="btn-action edit" title="Sửa">✏️</button>
+                  <button @click="deleteItem(item.id)" class="btn-action delete" title="Xóa">🗑️</button>
                 </td>
               </tr>
               <tr v-if="items.length === 0">
@@ -200,8 +200,8 @@
                   <span class="color-preview-circle" :style="{ backgroundColor: item.maHex }"></span>
                 </td>
                 <td class="col-actions-cell">
-                  <button @click="openEditModal(item)" class="btn-action edit">Sửa</button>
-                  <button @click="deleteItem(item.id)" class="btn-action delete">Xóa</button>
+                  <button @click="openEditModal(item)" class="btn-action edit" title="Sửa">✏️</button>
+                  <button @click="deleteItem(item.id)" class="btn-action delete" title="Xóa">🗑️</button>
                 </td>
               </tr>
               <tr v-if="items.length === 0">
@@ -419,8 +419,10 @@ async function submitForm() {
   try {
     if (isEdit.value) {
       await attributeService.updateAttributeItem(activeTab.value, selectedItemId.value, form.value);
+      alert('Cập nhật thuộc tính thành công!');
     } else {
       await attributeService.createAttributeItem(activeTab.value, form.value);
+      alert('Thêm mới thuộc tính thành công!');
     }
     
     closeModal();

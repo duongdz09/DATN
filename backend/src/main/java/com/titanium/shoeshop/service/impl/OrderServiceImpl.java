@@ -1,14 +1,16 @@
 package com.titanium.shoeshop.service.impl;
 
 import com.titanium.shoeshop.service.VoucherService;
-
 import com.titanium.shoeshop.service.OrderService;
+import com.titanium.shoeshop.service.VoucherStreamService;
+import com.titanium.shoeshop.service.EmailService;
 
 import com.titanium.shoeshop.dto.*;
 import com.titanium.shoeshop.entity.*;
 import com.titanium.shoeshop.exception.ResourceNotFoundException;
 import com.titanium.shoeshop.repository.*;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -24,6 +26,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 @Transactional
+@Slf4j
 public class OrderServiceImpl implements OrderService {
 
     private final HoaDonRepository hoaDonRepository;
@@ -34,6 +37,8 @@ public class OrderServiceImpl implements OrderService {
     private final VoucherService voucherService;
     private final DotGiamGiaRepository dotGiamGiaRepository;
     private final HinhAnhSanPhamRepository hinhAnhSanPhamRepository;
+    private final VoucherStreamService voucherStreamService;
+    private final EmailService emailService;
 
     @Transactional(readOnly = true)
     public Page<OrderResponse> getOrders(String keyword, Integer status, String paymentMethod, String orderType, Pageable pageable) {
@@ -93,6 +98,7 @@ public class OrderServiceImpl implements OrderService {
                 .hoTenNguoiNhan(request.getCustomerName())
                 .soDienThoaiNhan(request.getCustomerPhone())
                 .diaChiGiao(request.getDeliveryAddress())
+                .email(request.getEmail())
                 .ngayTao(LocalDateTime.now())
                 .phuongThucThanhToan(request.getPaymentMethod())
                 .trangThai(status)
@@ -199,6 +205,7 @@ public class OrderServiceImpl implements OrderService {
             // Deduct voucher quantity
             voucher.setSoLuong(voucher.getSoLuong() - 1);
             voucherRepository.save(voucher);
+            voucherStreamService.broadcastChange();
         }
 
         BigDecimal manualDiscount = request.getManualDiscount() != null ? request.getManualDiscount() : BigDecimal.ZERO;
@@ -242,6 +249,12 @@ public class OrderServiceImpl implements OrderService {
                 ordCustomer.setHangThanhVien(calculateMembershipRank(nextPoints));
                 nguoiDungRepository.save(ordCustomer);
             }
+        }
+
+        try {
+            emailService.sendOrderConfirmationEmail(savedOrder);
+        } catch (Exception e) {
+            log.error("Lỗi khi gửi email xác nhận:", e);
         }
 
         return mapToResponse(savedOrder);
@@ -291,6 +304,7 @@ public class OrderServiceImpl implements OrderService {
                 Voucher v = order.getVoucher();
                 v.setSoLuong(v.getSoLuong() + 1);
                 voucherRepository.save(v);
+                voucherStreamService.broadcastChange();
             }
         }
         // Re-deduct Voucher if order is restored from Cancelled
@@ -302,11 +316,17 @@ public class OrderServiceImpl implements OrderService {
                 }
                 v.setSoLuong(v.getSoLuong() - 1);
                 voucherRepository.save(v);
+                voucherStreamService.broadcastChange();
             }
         }
 
         order.setTrangThai(newStatus);
         HoaDon saved = hoaDonRepository.save(order);
+        try {
+            emailService.sendOrderStatusUpdateEmail(saved, oldStatus, newStatus);
+        } catch (Exception e) {
+            log.error("Lỗi khi gửi email cập nhật trạng thái đơn hàng:", e);
+        }
         return mapToResponse(saved);
     }
 
@@ -394,6 +414,7 @@ public class OrderServiceImpl implements OrderService {
                     .quantity(d.getSoLuong())
                     .unitPrice(d.getDonGia())
                     .subTotal(subTotal)
+                    .giaNiemYet(v.getGiaNiemYet() != null ? v.getGiaNiemYet() : v.getGiaBan())
                     .imageUrl(imgUrl)
                     .build();
         }).collect(Collectors.toList());
@@ -422,6 +443,7 @@ public class OrderServiceImpl implements OrderService {
                 .customerName(h.getHoTenNguoiNhan())
                 .customerPhone(h.getSoDienThoaiNhan())
                 .deliveryAddress(h.getDiaChiGiao())
+                .email(h.getEmail())
                 .createdDate(h.getNgayTao())
                 .totalAmount(h.getTongTien())
                 .paymentMethod(h.getPhuongThucThanhToan())
@@ -475,6 +497,7 @@ public class OrderServiceImpl implements OrderService {
                     Voucher v = order.getVoucher();
                     v.setSoLuong(v.getSoLuong() + 1);
                     voucherRepository.save(v);
+                    voucherStreamService.broadcastChange();
                 }
                 
                 hoaDonRepository.save(order);

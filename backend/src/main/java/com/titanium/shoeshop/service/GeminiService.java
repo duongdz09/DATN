@@ -16,5 +16,5 @@ import java.util.*;
 
 public interface GeminiService {
     public String getAiResponse(String customerName, List<TinNhanChat> history);
-
+    public String evaluateFashionStyle(String shoeName, String color, String gender, String outfitType);
 }

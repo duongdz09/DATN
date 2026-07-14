@@ -1,0 +1,1 @@
+ALTER TABLE hoa_don ADD email NVARCHAR(100) NULL;

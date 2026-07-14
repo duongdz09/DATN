@@ -73,7 +73,18 @@
                 </div>
 
                 <div class="order-meta-item">
-                  <span class="muted-label">Tạm tính tiền hàng</span>
+                  <span class="muted-label">Tạm tính (Giá niêm yết)</span>
+                  <span class="meta-val">{{ formatPrice(getOrderOriginalSubtotal(selectedOrder)) }}</span>
+                </div>
+
+                <!-- Direct Product discount row -->
+                <div v-if="getOrderProductCampaignDiscount(selectedOrder) > 0" class="order-meta-item" style="color: #10b981;">
+                  <span class="muted-label" style="color: #10b981;">Giảm trực tiếp sản phẩm</span>
+                  <span class="meta-val" style="color: #10b981; font-weight: bold;">- {{ formatPrice(getOrderProductCampaignDiscount(selectedOrder)) }}</span>
+                </div>
+
+                <div class="order-meta-item">
+                  <span class="muted-label">Tạm tính (sau giảm SP)</span>
                   <span class="meta-val">{{ formatPrice(getOrderSubtotal(selectedOrder)) }}</span>
                 </div>
 
@@ -113,7 +124,7 @@
 
                 <div class="order-meta-item total">
                   <span class="muted-label">Tổng số tiền</span>
-                  <span class="meta-val price-highlight">{{ formatPrice(selectedOrder.totalAmount || selectedOrder.tongTien || 0) }}</span>
+                  <span class="meta-val price-highlight">{{ formatPrice((selectedOrder.totalAmount || selectedOrder.tongTien || 0) + extractShippingFee(selectedOrder.deliveryAddress)) }}</span>
                 </div>
               </div>
 
@@ -191,9 +202,19 @@
                       <h5 class="item-name">{{ detail.productName }}</h5>
                       <span class="item-variant">Kích cỡ: {{ detail.size || 'F' }} | Màu sắc: {{ detail.color || 'Đen' }} | SKU: {{ detail.sku }}</span>
                     </div>
-                    <div class="item-pricing">
-                      <span class="item-qty">x{{ detail.quantity }}</span>
-                      <span class="item-subprice">{{ formatPrice(detail.unitPrice * detail.quantity) }}</span>
+                    <div class="item-pricing" style="display: flex; flex-direction: column; align-items: flex-end; justify-content: center;">
+                      <span class="item-qty" style="color: #64748b; font-size: 0.85rem; margin-bottom: 2px;">x{{ detail.quantity }}</span>
+                      <div style="display: flex; align-items: center; gap: 6px;">
+                        <span v-if="detail.giaNiemYet && detail.giaNiemYet > detail.unitPrice" class="preview-original-price" style="text-decoration: line-through; color: #94a3b8; font-size: 0.82rem;">
+                          {{ formatPrice(detail.giaNiemYet * detail.quantity) }}
+                        </span>
+                        <span class="item-subprice" style="font-weight: 700; color: #0f172a; font-size: 0.95rem;">
+                          {{ formatPrice(detail.unitPrice * detail.quantity) }}
+                        </span>
+                      </div>
+                      <span v-if="detail.giaNiemYet && detail.giaNiemYet > detail.unitPrice" class="preview-discount-badge" style="background-color: #ecfdf5; color: #10b981; font-size: 0.72rem; padding: 1px 6px; border-radius: 4px; font-weight: 600; margin-top: 3px;">
+                        Giảm trực tiếp {{ formatPrice((detail.giaNiemYet - detail.unitPrice) * detail.quantity) }}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -205,6 +226,16 @@
                 <div v-if="selectedOrder.deliveryAddress" class="order-preview-note-box shipping-address-box">
                   <div style="margin-bottom: 6px;"><strong>Đơn vị vận chuyển:</strong> {{ extractCarrierName(selectedOrder.deliveryAddress) }}</div>
                   <div><strong>Địa chỉ nhận hàng:</strong> {{ getCleanAddress(selectedOrder.deliveryAddress) }}</div>
+                </div>
+
+                <!-- Yêu cầu Đổi/Trả hàng buttons for completed orders -->
+                <div v-if="selectedOrder.status === 3 || selectedOrder.trangThai === 3" class="order-action-buttons mt-4" style="display: flex; gap: 12px; margin-top: 20px;">
+                  <button class="btn-action-exchange" @click="openExchangeModal(selectedOrder)" style="flex: 1; padding: 10px 16px; border: 1.5px solid #0284c7; background-color: #f0f9ff; color: #0284c7; font-weight: 600; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: all 0.2s;">
+                    🔄 Yêu cầu đổi sản phẩm
+                  </button>
+                  <button class="btn-action-return" @click="openReturnModal(selectedOrder)" style="flex: 1; padding: 10px 16px; border: 1.5px solid #dc2626; background-color: #fef2f2; color: #dc2626; font-weight: 600; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: all 0.2s;">
+                    💵 Yêu cầu trả hàng hoàn tiền
+                  </button>
                 </div>
               </div>
             </div>
@@ -399,16 +430,205 @@
             <button type="submit" class="btn-mock-update">CẬP NHẬT MẬT KHẨU</button>
           </form>
         </div>
+
+        <!-- 5. MY RETURNS/EXCHANGES TAB -->
+        <div v-else-if="activeTab === 'returns'" class="tab-panel animate-fade-in">
+          <h2 class="tab-title">🔄 Yêu cầu Đổi / Trả hàng của tôi</h2>
+          
+          <div v-if="loadingCustomerReturns" class="orders-loading-spinner">
+            <div class="spinner"></div>
+            <p>Đang tải danh sách yêu cầu...</p>
+          </div>
+
+          <div v-else-if="customerReturnsList.length === 0" class="empty-orders-state" style="text-align: center; padding: 40px 20px;">
+            <div class="empty-icon" style="font-size: 3rem; margin-bottom: 12px;">📄</div>
+            <h3 style="font-size: 1.15rem; font-weight: 600; color: #1e293b;">Bạn chưa có yêu cầu đổi trả nào</h3>
+            <p style="color: #64748b; margin-top: 6px; font-size: 0.9rem;">Các yêu cầu đổi size, đổi màu hoặc trả hàng hoàn tiền sẽ xuất hiện ở đây sau khi bạn gửi.</p>
+          </div>
+
+          <div v-else class="returns-list-container" style="display: flex; flex-direction: column; gap: 16px;">
+            <div v-for="item in customerReturnsList" :key="item.id" class="return-request-card" style="border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; background-color: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+              <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #e2e8f0; padding-bottom: 10px; margin-bottom: 12px;">
+                <div>
+                  <strong style="font-size: 1rem; color: #1e293b;">Yêu cầu: #{{ item.maYeuCau }}</strong>
+                  <span style="font-size: 0.85rem; color: #64748b; margin-left: 10px;">Ngày tạo: {{ formatDateTimeStr(item.createdDate) }}</span>
+                </div>
+                <span :class="['status-badge', item.requestType === 1 ? 'status-processing' : 'status-pending']" style="font-size: 0.8rem; padding: 4px 8px; border-radius: 6px; font-weight: 600;">
+                  {{ item.requestType === 1 ? '🔄 Đổi hàng' : '💵 Trả hàng' }}
+                </span>
+              </div>
+              
+              <div class="card-body" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;">
+                <div class="return-item-info" style="flex: 1; min-width: 250px;">
+                  <div style="font-size: 0.95rem; font-weight: 600; color: #1e293b; margin-bottom: 4px;">
+                    {{ item.productName }}
+                  </div>
+                  <div style="font-size: 0.85rem; color: #64748b;">
+                    Size: <span style="font-weight: 600; color: #334155;">{{ item.size }}</span> | 
+                    Màu: <span style="font-weight: 600; color: #334155;">{{ item.color }}</span> | 
+                    Số lượng: <span style="font-weight: 600; color: #334155;">{{ item.quantity }} đôi</span>
+                  </div>
+                  <div style="font-size: 0.85rem; color: #64748b; margin-top: 6px;">
+                    <strong>Lý do:</strong> "{{ item.reason }}"
+                  </div>
+                  <div v-if="item.requestType === 1 && item.newSku" style="margin-top: 10px; padding: 10px; background-color: #f0f9ff; border-radius: 8px; border: 1.5px solid #bae6fd; font-size: 0.85rem; color: #0369a1;">
+                    👉 <strong>Đổi sang:</strong> {{ item.newProductName }} (Size: {{ item.newSize }} | Màu: {{ item.newColor }} | SKU: {{ item.newSku }})
+                  </div>
+                </div>
+                
+                <div class="return-pricing-status" style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px; min-width: 140px;">
+                  <span :class="['status-badge', getReturnStatusClass(item.status)]">
+                    {{ getReturnStatusText(item.status) }}
+                  </span>
+                  
+                  <div style="text-align: right; margin-top: 4px;">
+                    <div style="font-size: 0.8rem; color: #64748b;">Số tiền hoàn/thu:</div>
+                    <strong :style="{ fontSize: '1.05rem', color: item.tienHoanTra >= 0 ? '#10b981' : '#ef4444' }">
+                      {{ formatPrice(item.tienHoanTra) }}
+                    </strong>
+                    <div v-if="item.phiDoiTra > 0" style="font-size: 0.75rem; color: #94a3b8;">
+                      (Phí dịch vụ: {{ formatPrice(item.phiDoiTra) }})
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              <div v-if="item.note" class="card-footer" style="margin-top: 12px; padding: 8px 12px; border-top: 1px solid #f1f5f9; font-size: 0.85rem; color: #475569; background-color: #f8fafc; border-radius: 6px;">
+                💡 <strong>Phản hồi từ shop:</strong> "{{ item.note }}"
+              </div>
+            </div>
+          </div>
+        </div>
       </main>
+    </div>
+
+    <!-- RETURN REQUEST MODAL -->
+    <div v-if="showReturnModal" class="modal-overlay" @click.self="showReturnModal = false">
+      <div class="modal-content-container">
+        <div class="modal-header">
+          <h3 class="modal-title">💵 Yêu cầu Trả hàng / Hoàn tiền</h3>
+          <button class="btn-close-modal" @click="showReturnModal = false">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group-modal">
+            <label class="form-label-modal">Chọn sản phẩm muốn trả <span class="text-danger">*</span></label>
+            <select v-model="returnForm.orderDetailId" class="form-control-modal" @change="recalculateReturnRefund" style="height: 42px;">
+              <option v-for="d in selectedOrder?.orderDetails" :key="d.id" :value="d.id">
+                {{ d.productName }} (Size: {{ d.size }} | Màu: {{ d.color }} | Đơn giá: {{ formatPrice(d.unitPrice) }})
+              </option>
+            </select>
+          </div>
+          
+          <div class="form-group-modal">
+            <label class="form-label-modal">Số lượng trả <span class="text-danger">*</span></label>
+            <select v-model="returnForm.quantity" class="form-control-modal" @change="recalculateReturnRefund" style="height: 42px;">
+              <option v-for="n in returnMaxQty" :key="n" :value="n">{{ n }} đôi</option>
+            </select>
+          </div>
+          
+          <div class="form-group-modal">
+            <label class="form-label-modal">Lý do trả hàng <span class="text-danger">*</span></label>
+            <textarea v-model="returnForm.reason" class="form-control-modal" rows="3" placeholder="Ví dụ: Giày bị lỗi bong keo, không giống hình ảnh mô tả..." style="resize: vertical;"></textarea>
+          </div>
+
+          <div style="margin-top: 20px; padding: 12px; background-color: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 0.9rem; color: #475569; font-weight: 500;">Số tiền hoàn trả dự kiến:</span>
+            <strong style="font-size: 1.15rem; color: #10b981;">{{ formatPrice(returnForm.tienHoanTra) }}</strong>
+          </div>
+          <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 4px; padding-left: 4px;">
+            * Lưu ý: Số tiền hoàn lại đã khấu trừ theo tỉ lệ mã giảm giá voucher được sử dụng cho đơn hàng gốc (nếu có).
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-secondary" @click="showReturnModal = false" style="padding: 8px 16px; border: 1px solid #cbd5e1; border-radius: 8px; background: #ffffff; cursor: pointer;">Hủy bỏ</button>
+          <button class="btn-primary" @click="submitReturnRequest" :disabled="returnForm.submitting" style="padding: 8px 16px; border: none; border-radius: 8px; background: #dc2626; color: #ffffff; cursor: pointer; font-weight: 600;">
+            {{ returnForm.submitting ? 'Đang gửi...' : 'Gửi yêu cầu trả hàng' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXCHANGE REQUEST MODAL -->
+    <div v-if="showExchangeModal" class="modal-overlay" @click.self="showExchangeModal = false">
+      <div class="modal-content-container">
+        <div class="modal-header">
+          <h3 class="modal-title">🔄 Yêu cầu Đổi size / màu sắc giày</h3>
+          <button class="btn-close-modal" @click="showExchangeModal = false">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group-modal">
+            <label class="form-label-modal">Chọn sản phẩm muốn đổi <span class="text-danger">*</span></label>
+            <select v-model="exchangeForm.orderDetailId" class="form-control-modal" @change="loadCustomerExchangeVariants" style="height: 42px;">
+              <option v-for="d in selectedOrder?.orderDetails" :key="d.id" :value="d.id">
+                {{ d.productName }} (Size: {{ d.size }} | Màu: {{ d.color }})
+              </option>
+            </select>
+          </div>
+          
+          <div class="form-group-modal">
+            <label class="form-label-modal">Số lượng đổi <span class="text-danger">*</span></label>
+            <select v-model="exchangeForm.quantity" class="form-control-modal" @change="recalculateExchangeDifference" style="height: 42px;">
+              <option v-for="n in exchangeMaxQty" :key="n" :value="n">{{ n }} đôi</option>
+            </select>
+          </div>
+
+          <!-- Select new size/color grid -->
+          <div class="form-group-modal">
+            <label class="form-label-modal">Chọn Size / Màu sắc muốn đổi sang <span class="text-danger">*</span></label>
+            
+            <div v-if="loadingVariants" style="text-align: center; padding: 12px; color: #64748b; font-size: 0.9rem;">
+              ⏳ Đang tải danh sách kích cỡ có sẵn...
+            </div>
+            <div v-else-if="exchangeVariants.length === 0" style="padding: 12px; background-color: #fef2f2; border: 1px solid #fee2e2; border-radius: 8px; color: #ef4444; font-size: 0.9rem;">
+              ⚠️ Không tìm thấy biến thể size/màu khác còn tồn kho cho sản phẩm này.
+            </div>
+            <div v-else class="variants-grid-modal">
+              <div 
+                v-for="v in exchangeVariants" 
+                :key="v.id"
+                :class="['variant-card-modal', { active: exchangeForm.newProductVariantId === v.id, disabled: v.soLuongTon === 0 }]"
+                @click="selectCustomerNewVariant(v)"
+              >
+                <div style="font-weight: 600; font-size: 0.85rem; color: #1e293b;">Size {{ v.giaTriKichCo }} | {{ v.tenMauSac }}</div>
+                <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">Còn: {{ v.soLuongTon }} đôi</div>
+                <div style="font-size: 0.8rem; font-weight: 700; color: #0284c7; margin-top: 4px;">{{ formatPrice(v.giaBan) }}</div>
+              </div>
+            </div>
+          </div>
+          
+          <div class="form-group-modal">
+            <label class="form-label-modal">Lý do đổi hàng <span class="text-danger">*</span></label>
+            <textarea v-model="exchangeForm.reason" class="form-control-modal" rows="3" placeholder="Ví dụ: Giày bị chật quá, muốn đổi tăng lên 1 size..." style="resize: vertical;"></textarea>
+          </div>
+
+          <div style="margin-top: 20px; padding: 12px; background-color: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 6px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem;">
+              <span style="color: #475569;">Phí chênh lệch giá giày (đổi sang):</span>
+              <strong :style="{ color: exchangeForm.tienHoanTra >= 0 ? '#10b981' : '#ef4444' }">
+                {{ exchangeForm.tienHoanTra >= 0 ? 'Được hoàn trả: ' : 'Phải thanh toán thêm: ' }}
+                {{ formatPrice(Math.abs(exchangeForm.tienHoanTra)) }}
+              </strong>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-secondary" @click="showExchangeModal = false" style="padding: 8px 16px; border: 1px solid #cbd5e1; border-radius: 8px; background: #ffffff; cursor: pointer;">Hủy bỏ</button>
+          <button class="btn-primary" @click="submitExchangeRequest" :disabled="exchangeForm.submitting" style="padding: 8px 16px; border: none; border-radius: 8px; background: #0284c7; color: #ffffff; cursor: pointer; font-weight: 600;">
+            {{ exchangeForm.submitting ? 'Đang gửi...' : 'Gửi yêu cầu đổi hàng' }}
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch, reactive } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import * as orderService from '../services/orderService';
+import * as productService from '../services/productService';
+import * as returnService from '../services/returnService';
 
 const route = useRoute();
 const authStore = useAuthStore();
@@ -422,6 +642,7 @@ const showAllDemoOrders = ref(false);
 
 const tabs = [
   { id: 'orders', name: 'Đơn hàng của tôi', icon: '📦' },
+  { id: 'returns', name: 'Yêu cầu đổi/trả', icon: '🔄' },
   { id: 'notifications', name: 'Thông báo nhận', icon: '🔔' },
   { id: 'profile', name: 'Hồ sơ tài khoản', icon: '👤' },
   { id: 'security', name: 'Bảo mật & mật khẩu', icon: '🔒' }
@@ -456,6 +677,272 @@ const localNotifications = ref([
   { id: 3, title: 'Khởi tạo đơn hàng', desc: 'Hệ thống GOFIT đã tiếp nhận thông tin đơn hàng mới của bạn.', time: '10 phút trước', icon: '📝', unread: false }
 ]);
 
+// Return/Exchange states
+const customerReturnsList = ref([]);
+const loadingCustomerReturns = ref(false);
+
+const showReturnModal = ref(false);
+const returnForm = reactive({
+  orderDetailId: null,
+  quantity: 1,
+  reason: '',
+  tienHoanTra: 0,
+  submitting: false
+});
+
+const returnMaxQty = computed(() => {
+  if (!selectedOrder.value || !returnForm.orderDetailId) return 1;
+  const detail = selectedOrder.value.orderDetails.find(d => d.id === returnForm.orderDetailId);
+  return detail ? detail.quantity : 1;
+});
+
+const showExchangeModal = ref(false);
+const exchangeForm = reactive({
+  orderDetailId: null,
+  quantity: 1,
+  newProductVariantId: null,
+  reason: '',
+  phiDoiTra: 0,
+  tienHoanTra: 0,
+  submitting: false
+});
+
+const exchangeMaxQty = computed(() => {
+  if (!selectedOrder.value || !exchangeForm.orderDetailId) return 1;
+  const detail = selectedOrder.value.orderDetails.find(d => d.id === exchangeForm.orderDetailId);
+  return detail ? detail.quantity : 1;
+});
+
+const loadingVariants = ref(false);
+const exchangeVariants = ref([]);
+const selectedNewVariantObj = ref(null);
+
+async function fetchCustomerReturns() {
+  loadingCustomerReturns.value = true;
+  try {
+    const params = {
+      page: 0,
+      size: 1000
+    };
+    const response = await returnService.getReturns(params);
+    const allList = response.data.content || response.data || [];
+    customerReturnsList.value = allList.filter(r => 
+      (authStore.user?.soDienThoai && r.customerPhone === authStore.user.soDienThoai) || 
+      (authStore.user?.hoTen && r.customerName === authStore.user.hoTen)
+    );
+  } catch (err) {
+    console.error('Lỗi tải đổi trả:', err);
+  } finally {
+    loadingCustomerReturns.value = false;
+  }
+}
+
+watch(activeTab, (newTab) => {
+  if (newTab === 'returns') {
+    fetchCustomerReturns();
+  }
+});
+
+function recalculateReturnRefund() {
+  if (!selectedOrder.value || !returnForm.orderDetailId) return;
+  const detail = selectedOrder.value.orderDetails.find(d => d.id === returnForm.orderDetailId);
+  if (!detail) return;
+  
+  const originalAmount = detail.unitPrice * returnForm.quantity;
+  const orderSubtotal = selectedOrder.value.orderDetails.reduce((sum, item) => sum + (item.subTotal || (item.unitPrice * item.quantity)), 0);
+  
+  let voucherDiscountProportion = 0;
+  const totalDiscount = selectedOrder.value.tienGiamGia || 0;
+  const memberDiscount = selectedOrder.value.tienGiamGiaThanhVien || 0;
+  const voucherDiscount = Math.max(0, totalDiscount - memberDiscount);
+  
+  if (orderSubtotal > 0 && voucherDiscount > 0) {
+    voucherDiscountProportion = (voucherDiscount * originalAmount) / orderSubtotal;
+  }
+  
+  returnForm.tienHoanTra = Math.max(0, Math.round(originalAmount - voucherDiscountProportion));
+}
+
+function recalculateExchangeDifference() {
+  if (!selectedOrder.value || !exchangeForm.orderDetailId) return;
+  const detail = selectedOrder.value.orderDetails.find(d => d.id === exchangeForm.orderDetailId);
+  if (!detail) return;
+  
+  const originalAmount = detail.unitPrice * exchangeForm.quantity;
+  let newAmount = originalAmount;
+  
+  if (selectedNewVariantObj.value) {
+    newAmount = selectedNewVariantObj.value.giaBan * exchangeForm.quantity;
+  }
+  
+  exchangeForm.tienHoanTra = Math.round(originalAmount - newAmount - exchangeForm.phiDoiTra);
+}
+
+function openReturnModal(order) {
+  selectedOrder.value = order;
+  if (order.orderDetails && order.orderDetails.length > 0) {
+    returnForm.orderDetailId = order.orderDetails[0].id;
+    returnForm.quantity = 1;
+    returnForm.reason = '';
+    returnForm.tienHoanTra = 0;
+    recalculateReturnRefund();
+    showReturnModal.value = true;
+  } else {
+    alert('Không tìm thấy sản phẩm trong đơn hàng.');
+  }
+}
+
+function openExchangeModal(order) {
+  selectedOrder.value = order;
+  if (order.orderDetails && order.orderDetails.length > 0) {
+    exchangeForm.orderDetailId = order.orderDetails[0].id;
+    exchangeForm.quantity = 1;
+    exchangeForm.newProductVariantId = null;
+    exchangeForm.reason = '';
+    exchangeForm.phiDoiTra = 0;
+    exchangeForm.tienHoanTra = 0;
+    selectedNewVariantObj.value = null;
+    exchangeVariants.value = [];
+    showExchangeModal.value = true;
+    loadCustomerExchangeVariants();
+  } else {
+    alert('Không tìm thấy sản phẩm trong đơn hàng.');
+  }
+}
+
+async function loadCustomerExchangeVariants() {
+  if (!selectedOrder.value || !exchangeForm.orderDetailId) return;
+  const detail = selectedOrder.value.orderDetails.find(d => d.id === exchangeForm.orderDetailId);
+  if (!detail) return;
+  
+  loadingVariants.value = true;
+  exchangeVariants.value = [];
+  exchangeForm.newProductVariantId = null;
+  selectedNewVariantObj.value = null;
+  
+  try {
+    const resProducts = await productService.getProducts({ page: 0, size: 1000 });
+    const products = resProducts.data.content || resProducts.data || [];
+    
+    let currentProduct = null;
+    for (const p of products) {
+      const vList = p.bienTheList || [];
+      if (vList.some(v => v.maSku === detail.sku)) {
+        currentProduct = p;
+        break;
+      }
+    }
+    
+    if (currentProduct) {
+      exchangeVariants.value = (currentProduct.bienTheList || []).filter(v => v.maSku !== detail.sku);
+    }
+  } catch (err) {
+    console.error('Lỗi khi tải biến thể đổi hàng:', err);
+  } finally {
+    loadingVariants.value = false;
+    recalculateExchangeDifference();
+  }
+}
+
+function selectCustomerNewVariant(v) {
+  if (v.soLuongTon === 0) return;
+  exchangeForm.newProductVariantId = v.id;
+  selectedNewVariantObj.value = v;
+  recalculateExchangeDifference();
+}
+
+async function submitReturnRequest() {
+  if (!returnForm.reason.trim()) {
+    alert('Vui lòng nhập lý do trả hàng.');
+    return;
+  }
+  
+  returnForm.submitting = true;
+  try {
+    const payload = {
+      orderId: selectedOrder.value.id || selectedOrder.value.maHoaDon,
+      orderDetailId: returnForm.orderDetailId,
+      quantity: returnForm.quantity,
+      requestType: 0,
+      reason: returnForm.reason,
+      newProductVariantId: null,
+      phiDoiTra: 0,
+      tienHoanTra: returnForm.tienHoanTra,
+      note: 'Yêu cầu từ Khách hàng Online',
+      staffUserId: null
+    };
+    
+    await returnService.createReturn(payload);
+    alert('Gửi yêu cầu trả hàng thành công! Cửa hàng sẽ xét duyệt sớm nhất.');
+    showReturnModal.value = false;
+    activeTab.value = 'returns';
+    fetchCustomerReturns();
+  } catch (err) {
+    console.error('Lỗi gửi yêu cầu trả hàng:', err);
+    alert(err.response?.data?.message || 'Không thể gửi yêu cầu trả hàng. Vui lòng thử lại.');
+  } finally {
+    returnForm.submitting = false;
+  }
+}
+
+async function submitExchangeRequest() {
+  if (!exchangeForm.newProductVariantId) {
+    alert('Vui lòng chọn size/màu sắc muốn đổi sang.');
+    return;
+  }
+  if (!exchangeForm.reason.trim()) {
+    alert('Vui lòng nhập lý do đổi hàng.');
+    return;
+  }
+  
+  exchangeForm.submitting = true;
+  try {
+    const payload = {
+      orderId: selectedOrder.value.id || selectedOrder.value.maHoaDon,
+      orderDetailId: exchangeForm.orderDetailId,
+      quantity: exchangeForm.quantity,
+      requestType: 1,
+      reason: exchangeForm.reason,
+      newProductVariantId: exchangeForm.newProductVariantId,
+      phiDoiTra: exchangeForm.phiDoiTra,
+      tienHoanTra: exchangeForm.tienHoanTra,
+      note: 'Yêu cầu từ Khách hàng Online',
+      staffUserId: null
+    };
+    
+    await returnService.createReturn(payload);
+    alert('Gửi yêu cầu đổi hàng thành công! Cửa hàng sẽ xét duyệt sớm nhất.');
+    showExchangeModal.value = false;
+    activeTab.value = 'returns';
+    fetchCustomerReturns();
+  } catch (err) {
+    console.error('Lỗi gửi yêu cầu đổi hàng:', err);
+    alert(err.response?.data?.message || 'Không thể gửi yêu cầu đổi hàng. Vui lòng thử lại.');
+  } finally {
+    exchangeForm.submitting = false;
+  }
+}
+
+function getReturnStatusText(status) {
+  switch (status) {
+    case 0: return 'Chờ xử lý';
+    case 1: return 'Đang xử lý';
+    case 2: return 'Đã hoàn thành';
+    case 3: return 'Đã từ chối';
+    default: return 'Không rõ';
+  }
+}
+
+function getReturnStatusClass(status) {
+  switch (status) {
+    case 0: return 'status-pending';
+    case 1: return 'status-processing';
+    case 2: return 'status-completed';
+    case 3: return 'status-cancelled';
+    default: return '';
+  }
+}
+
 onMounted(async () => {
   // Sync profileForm with authStore user if exists
   if (authStore.user) {
@@ -465,6 +952,7 @@ onMounted(async () => {
     profileForm.value.diaChi = authStore.user.diaChi || 'Số 12, Đường Lê Lợi, Quận 1, TP. Hồ Chí Minh';
   }
   await loadOrders();
+  await fetchCustomerReturns();
 });
 
 // Sync profileForm and reload orders when authStore user changes
@@ -634,10 +1122,7 @@ function getInitials(name) {
   }
   return name.substring(0, 2).toUpperCase();
 }
-
-function formatPrice(value) {
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
-}
+import { formatPrice, formatDateTime } from '../utils/format';
 
 function clearAllNotifs() {
   localNotifications.value.forEach(n => n.unread = false);
@@ -764,6 +1249,24 @@ function getOrderSubtotal(order) {
   return (order.totalAmount || order.tongTien || 0) + (order.tienGiamGia || 0);
 }
 
+function getOrderOriginalSubtotal(order) {
+  if (!order) return 0;
+  if (order.orderDetails && order.orderDetails.length > 0) {
+    return order.orderDetails.reduce((sum, item) => {
+      const originalPrice = item.giaNiemYet && item.giaNiemYet > item.unitPrice ? item.giaNiemYet : item.unitPrice;
+      return sum + (originalPrice * item.quantity);
+    }, 0);
+  }
+  return (order.totalAmount || order.tongTien || 0) + (order.tienGiamGia || 0);
+}
+
+function getOrderProductCampaignDiscount(order) {
+  if (!order) return 0;
+  const original = getOrderOriginalSubtotal(order);
+  const selling = getOrderSubtotal(order);
+  return Math.max(original - selling, 0);
+}
+
 function getMemberRankPercent(rank) {
   if (!rank) return '';
   const r = rank.toUpperCase();
@@ -825,17 +1328,7 @@ watch(() => selectedOrder.value?.id, (newId) => {
 onUnmounted(() => {
   stopTrackingPolling();
 });
-
-function formatDateTime(date) {
-  if (!date) return '';
-  return date.toLocaleString('vi-VN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
+// formatDateTime is imported globally
 
 function getOrderLogs(order) {
   if (!order) return [];
@@ -1846,5 +2339,143 @@ function getOrderLogs(order) {
   text-transform: uppercase;
   display: inline-block;
   line-height: 1.2;
+}
+
+/* Return & Exchange Modal styles */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  animation: fadeIn 0.2s ease-out;
+}
+
+.modal-content-container {
+  background-color: #ffffff;
+  border-radius: 16px;
+  width: 95%;
+  max-width: 600px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  text-align: left;
+}
+
+.modal-header {
+  padding: 16px 24px;
+  border-bottom: 1px solid #f1f5f9;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.btn-close-modal {
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  color: #64748b;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.modal-body {
+  padding: 24px;
+}
+
+.modal-footer {
+  padding: 16px 24px;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.form-group-modal {
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+.form-label-modal {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 6px;
+}
+
+.form-control-modal {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.15s;
+  box-sizing: border-box;
+}
+
+.form-control-modal:focus {
+  border-color: #0284c7;
+}
+
+.variants-grid-modal {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+  max-height: 200px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.variant-card-modal {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background-color: #f8fafc;
+}
+
+.variant-card-modal:hover:not(.disabled) {
+  border-color: #38bdf8;
+  background-color: #f0f9ff;
+}
+
+.variant-card-modal.active {
+  border-color: #0284c7;
+  background-color: #e0f2fe;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.2);
+}
+
+.variant-card-modal.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-color: #f1f5f9;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
 </style>

@@ -32,6 +32,9 @@ public class HoaDon {
     @Column(name = "dia_chi_giao", length = 500)
     private String diaChiGiao;
 
+    @Column(name = "email", length = 100)
+    private String email;
+
     @Column(name = "ngay_tao", nullable = false)
     private LocalDateTime ngayTao;
 

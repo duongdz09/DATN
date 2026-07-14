@@ -4,45 +4,14 @@
       <!-- Page Header -->
       <div class="page-header">
         <div class="header-info">
-          <h1 class="page-title">Đổi / Trả hàng</h1>
-          <p class="page-subtitle">Quản lý các yêu cầu đổi trả sản phẩm do sai lệch size hoặc lỗi sản xuất</p>
+          <h1 class="page-title">Trả hàng / Hoàn tiền</h1>
+          <p class="page-subtitle">Quản lý các yêu cầu trả lại sản phẩm và hoàn tiền cho khách hàng</p>
         </div>
         <button class="btn-primary-admin" @click="openCreateModal">
-          <span class="btn-icon">➕</span> Tạo yêu cầu đổi trả
+          <span class="btn-icon">➕</span> Tạo yêu cầu trả hàng
         </button>
       </div>
 
-      <!-- Stats Grid -->
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-icon-wrapper return-all">🔄</div>
-          <div class="stat-info">
-            <span class="stat-label">Tổng yêu cầu</span>
-            <span class="stat-value">{{ stats.total }}</span>
-          </div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon-wrapper return-pending">⏳</div>
-          <div class="stat-info">
-            <span class="stat-label">Chờ xử lý</span>
-            <span class="stat-value">{{ stats.pending }}</span>
-          </div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon-wrapper return-completed">✅</div>
-          <div class="stat-info">
-            <span class="stat-label">Đã hoàn thành</span>
-            <span class="stat-value">{{ stats.completed }}</span>
-          </div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon-wrapper return-rejected">❌</div>
-          <div class="stat-info">
-            <span class="stat-label">Từ chối</span>
-            <span class="stat-value">{{ stats.rejected }}</span>
-          </div>
-        </div>
-      </div>
 
       <!-- Filter Card -->
       <div class="filter-card">
@@ -257,15 +226,8 @@
                 <div class="form-grid">
                   <div class="form-group">
                     <label class="field-label">Kiểu đổi trả <span class="text-danger">*</span></label>
-                    <div class="radio-group-modern">
-                      <label :class="['radio-label', createForm.requestType === 0 ? 'active' : '']">
-                        <input type="radio" :value="0" v-model="createForm.requestType" @change="recalculateRefund" />
-                        💵 Trả hàng hoàn tiền
-                      </label>
-                      <label :class="['radio-label', createForm.requestType === 1 ? 'active' : '']">
-                        <input type="radio" :value="1" v-model="createForm.requestType" @change="loadExchangeVariants" />
-                        🔄 Đổi sản phẩm khác
-                      </label>
+                    <div style="padding: 0.6rem 0.8rem; background-color: #f1f5f9; border-radius: 6px; font-weight: 600; color: #475569; display: inline-block;">
+                      💵 Trả hàng hoàn tiền
                     </div>
                   </div>
 
@@ -277,27 +239,7 @@
                   </div>
                 </div>
 
-                <!-- Nếu kiểu yêu cầu là ĐỔI HÀNG (1) -> hiển thị chọn sản phẩm mới -->
-                <div v-if="createForm.requestType === 1" class="exchange-variant-select-box mt-3 animate-fade-in">
-                  <label class="field-label">Chọn kích cỡ/màu sắc muốn đổi sang <span class="text-danger">*</span></label>
-                  
-                  <div class="loading-text" v-if="loadingVariants">Đang tải các size sẵn có...</div>
-                  <div class="error-text" v-else-if="exchangeVariants.length === 0">
-                    Không có biến thể khác cùng sản phẩm còn hàng trong kho.
-                  </div>
-                  <div class="variants-size-grid" v-else>
-                    <div 
-                      v-for="v in exchangeVariants" 
-                      :key="v.id"
-                      :class="['variant-option-card', createForm.newProductVariantId === v.id ? 'active' : '', v.soLuongTon === 0 ? 'disabled' : '']"
-                      @click="selectNewVariant(v)"
-                    >
-                      <div class="opt-main">Size: {{ v.giaTriKichCo }} | Màu: {{ v.tenMauSac }}</div>
-                      <div class="opt-stock">Còn: {{ v.soLuongTon }} đôi</div>
-                      <div class="opt-price">{{ formatPrice(v.giaBan) }}</div>
-                    </div>
-                  </div>
-                </div>
+                <!-- Exchange Variant Selector removed for Return-only view -->
 
                 <div class="form-grid mt-3">
                   <div class="form-group">
@@ -557,7 +499,7 @@ const isFormValid = computed(() => {
 // Hooks
 onMounted(async () => {
   await fetchReturns();
-  await fetchStats();
+
 
   if (route.query.action === 'new') {
     showCreateModal.value = true;
@@ -577,7 +519,8 @@ async function fetchReturns() {
       page: currentPage.value,
       size: pageSize.value,
       keyword: filters.keyword || undefined,
-      status: filters.status !== null ? filters.status : undefined
+      status: filters.status !== null ? filters.status : undefined,
+      requestType: 0
     };
     const response = await returnService.getReturns(params);
     returns.value = response.data.content || [];
@@ -590,18 +533,6 @@ async function fetchReturns() {
   }
 }
 
-async function fetchStats() {
-  try {
-    const resTotal = await returnService.getReturns({ page: 0, size: 1000 });
-    const list = resTotal.data.content || [];
-    stats.total = list.length;
-    stats.pending = list.filter(item => item.status === 0).length;
-    stats.completed = list.filter(item => item.status === 2).length;
-    stats.rejected = list.filter(item => item.status === 3).length;
-  } catch (err) {
-    console.error(err);
-  }
-}
 
 function handleSearch() {
   currentPage.value = 0;
@@ -766,7 +697,6 @@ async function submitCreateRequest() {
     alert('Tạo yêu cầu đổi trả thành công!');
     closeCreateModal();
     fetchReturns();
-    fetchStats();
   } catch (error) {
     console.error(error);
     const msg = error.response?.data?.message || 'Có lỗi xảy ra khi tạo yêu cầu đổi trả.';
@@ -783,7 +713,6 @@ async function handleDelete(id) {
     await returnService.deleteReturn(id);
     alert('Đã xóa yêu cầu thành công!');
     fetchReturns();
-    fetchStats();
   } catch (error) {
     console.error(error);
     alert(error.response?.data?.message || 'Không thể xóa yêu cầu.');
@@ -806,7 +735,6 @@ async function handleApprove(id, newStatus) {
     alert(`Đã ${actionText.toLowerCase()} yêu cầu thành công!`);
     closeDetailModal();
     fetchReturns();
-    fetchStats();
   } catch (error) {
     console.error(error);
     alert(error.response?.data?.message || 'Có lỗi xảy ra khi xử lý trạng thái.');
@@ -843,23 +771,7 @@ function closeDetailModal() {
   showDetailModal.value = false;
 }
 
-// Utility formatting methods
-function formatPrice(value) {
-  if (value === null || value === undefined) return '0đ';
-  return value.toLocaleString('vi-VN') + 'đ';
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return '-';
-  const d = new Date(dateStr);
-  return d.toLocaleString('vi-VN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
+import { formatPrice, formatDateTime as formatDate } from '../utils/format';
 
 function getStatusText(status) {
   switch (status) {

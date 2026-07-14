@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60" width="200" height="60" class="gofit-logo-svg">
+  <defs>
+    <!-- Cyan to Blue gradient for the shoe -->
+    <linearGradient id="shoe-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00d2ff" />
+      <stop offset="100%" stop-color="#0066ff" />
+    </linearGradient>
+    <!-- Subtle drop shadow to match the premium 3D look in the image -->
+    <filter id="logo-shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="1" dy="2" stdDeviation="2" flood-color="#0072ff" flood-opacity="0.15" />
+    </filter>
+  </defs>
+  
+  <!-- G (Slanted, bold, navy blue) -->
+  <text x="15" y="42" 
+        font-family="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif" 
+        font-weight="900" 
+        font-style="oblique" 
+        font-size="34" 
+        fill="#0b1329" 
+        letter-spacing="-1" 
+        filter="url(#logo-shadow)">G</text>
+  
+  <!-- Stylized Sneaker (The 'O') -->
+  <g transform="translate(54, 4)" filter="url(#logo-shadow)">
+    <!-- Speed/Flame lines underneath the shoe -->
+    <path d="M 5,34 C 15,31 22,34 30,35 C 22,38 12,38 5,34 Z" fill="url(#shoe-gradient)" opacity="0.8" />
+    <path d="M 0,40 C 12,37 25,41 38,43 C 25,46 12,45 0,40 Z" fill="url(#shoe-gradient)" />
+    <path d="M 10,47 C 18,46 28,49 35,50 C 26,52 16,51 10,47 Z" fill="url(#shoe-gradient)" opacity="0.6" />
+    
+    <!-- Shoe silhouette body -->
+    <path d="M 20,28 
+             C 12,18 16,10 25,7 
+             C 28,14 34,18 42,16
+             C 45,15 47,11 50,15 
+             C 52,19 54,23 57,28
+             C 61,34 68,36 72,39
+             C 76,42 74,45 68,46
+             C 60,47 48,42 40,32
+             C 34,25 28,34 20,28 Z" 
+          fill="url(#shoe-gradient)" />
+          
+    <!-- Shoe details / stripes (white lines representing sole structure & aesthetics) -->
+    <path d="M 23,26 C 28,20 36,26 44,33 C 48,37 53,39 57,41" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" fill="none" opacity="0.9" />
+    <path d="M 21,18 C 26,16 30,22 36,29 C 40,34 44,36 49,38" stroke="#ffffff" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.9" />
+    
+    <!-- Laces / Stripes on instep -->
+    <line x1="47" y1="21" x2="52" y2="20" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.9" />
+    <line x1="48" y1="26" x2="53" y2="25" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.9" />
+    <line x1="49" y1="31" x2="54" y2="30" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.9" />
+  </g>
+  
+  <!-- FIT (Slanted, bold, navy blue) -->
+  <text x="132" y="42" 
+        font-family="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif" 
+        font-weight="900" 
+        font-style="oblique" 
+        font-size="34" 
+        fill="#0b1329" 
+        letter-spacing="-1" 
+        filter="url(#logo-shadow)">FIT</text>
+</svg>

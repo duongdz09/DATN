@@ -99,11 +99,11 @@
                   </span>
                 </td>
                 <td class="col-actions-cell">
-                  <router-link :to="`/admin/imports?action=new&supplierId=${s.id}`" class="btn-action edit" style="text-decoration: none; display: inline-block; background-color: rgba(99, 102, 241, 0.08); color: #6366f1; margin-right: 4px;" title="Nhập hàng từ nhà cung cấp">
-                    📦 Nhập hàng
+                  <router-link :to="`/admin/imports?action=new&supplierId=${s.id}`" class="btn-action restore" title="Nhập hàng từ nhà cung cấp">
+                    📦
                   </router-link>
-                  <button @click="openEditModal(s)" class="btn-action edit">Sửa</button>
-                  <button @click="deleteSupplier(s.id)" class="btn-action delete">Xóa</button>
+                  <button @click="openEditModal(s)" class="btn-action edit" title="Sửa thông tin">✏️</button>
+                  <button @click="deleteSupplier(s.id)" class="btn-action delete" title="Xóa nhà cung cấp">🗑️</button>
                 </td>
               </tr>
               <tr v-if="suppliers.length === 0">
@@ -388,8 +388,10 @@ async function submitForm() {
   try {
     if (isEdit.value) {
       await supplierService.updateSupplier(selectedSupplierId.value, form.value);
+      alert('Cập nhật nhà cung cấp thành công!');
     } else {
       await supplierService.createSupplier(form.value);
+      alert('Thêm mới nhà cung cấp thành công!');
     }
     
     closeModal();

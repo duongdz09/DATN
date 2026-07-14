@@ -19,8 +19,10 @@ public interface DoiTraHangRepository extends JpaRepository<DoiTraHang, Long> {
            "(:keyword IS NULL OR LOWER(d.maYeuCau) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
            "OR LOWER(d.hoaDon.maHoaDon) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
            "OR LOWER(d.hoaDon.hoTenNguoiNhan) LIKE LOWER(CONCAT('%', :keyword, '%'))) AND " +
-           "(:status IS NULL OR d.trangThai = :status)")
+           "(:status IS NULL OR d.trangThai = :status) AND " +
+           "(:requestType IS NULL OR d.kieuYeuCau = :requestType)")
     Page<DoiTraHang> searchDoiTra(@Param("keyword") String keyword, 
                                  @Param("status") Integer status, 
+                                 @Param("requestType") Integer requestType,
                                  Pageable pageable);
 }

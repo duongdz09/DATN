@@ -5,7 +5,7 @@ spring:
     password: 123
   jpa:
     hibernate:
-      ddl-auto: update # Tự động cập nhật schema trong môi trường dev
+      ddl-auto: validate # Kiểm tra schema trong môi trường dev
     show-sql: true
     properties:
       hibernate:

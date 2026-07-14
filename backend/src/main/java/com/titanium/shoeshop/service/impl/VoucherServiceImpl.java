@@ -8,9 +8,11 @@ import com.titanium.shoeshop.entity.Voucher;
 import com.titanium.shoeshop.exception.BadRequestException;
 import com.titanium.shoeshop.exception.ResourceNotFoundException;
 import com.titanium.shoeshop.repository.VoucherRepository;
+import com.titanium.shoeshop.service.VoucherStreamService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +27,7 @@ import java.util.stream.Collectors;
 public class VoucherServiceImpl implements VoucherService {
 
     private final VoucherRepository voucherRepository;
+    private final VoucherStreamService voucherStreamService;
 
     @Transactional(readOnly = true)
     public List<VoucherResponse> getAvailableVouchers(BigDecimal orderAmount) {
@@ -80,7 +83,9 @@ public class VoucherServiceImpl implements VoucherService {
                 .build();
 
         Voucher saved = voucherRepository.save(voucher);
-        return mapToResponse(saved);
+        VoucherResponse response = mapToResponse(saved);
+        voucherStreamService.broadcastChange();
+        return response;
     }
 
     @Transactional
@@ -117,7 +122,9 @@ public class VoucherServiceImpl implements VoucherService {
         }
 
         Voucher saved = voucherRepository.save(voucher);
-        return mapToResponse(saved);
+        VoucherResponse response = mapToResponse(saved);
+        voucherStreamService.broadcastChange();
+        return response;
     }
 
     @Transactional
@@ -125,6 +132,7 @@ public class VoucherServiceImpl implements VoucherService {
         Voucher voucher = voucherRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy voucher với ID: " + id));
         voucherRepository.delete(voucher);
+        voucherStreamService.broadcastChange();
     }
 
     @Transactional(readOnly = true)

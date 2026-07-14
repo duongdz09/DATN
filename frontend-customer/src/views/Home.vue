@@ -16,7 +16,7 @@
           <div class="slide-inner slide-deal">
             <div class="deal-left">
               <div class="deal-header-row">
-                <h1 class="deal-hero-title">SIÊU SALE HÈ<br/><span class="deal-highlight">CỰC KHỦNG</span></h1>
+                <h1 class="deal-hero-title">GOFIT — Elevate<br/><span class="deal-highlight">Your Stride</span></h1>
                 <div class="deal-date-pill">
                   <span class="deal-date-icon">📅</span>
                   <span>15.6 - 22.6</span>
@@ -152,6 +152,92 @@
         ></span>
       </div>
     </div>
+    
+    <!-- GOFIT Fit Finder Section -->
+    <section class="fit-finder-section">
+      <div class="fit-finder-glass-card">
+        <div class="fit-finder-header text-center">
+          <span class="fit-finder-badge">🔍 TRẢI NGHIỆM ĐỘC BẢN</span>
+          <h2 class="fit-finder-title">GOFIT FIT FINDER</h2>
+          <p class="fit-finder-subtitle">Tìm kiếm đôi giày thể thao và kích cỡ (Size) tối ưu, vừa vặn tuyệt đối cho đôi chân của bạn.</p>
+        </div>
+        
+        <div class="fit-finder-form-row">
+          <div class="fit-finder-field field-size">
+            <label class="fit-finder-label">KÍCH CỠ GIÀY CỦA BẠN (SIZE)</label>
+            <div class="size-selector-grid">
+              <button 
+                v-for="size in [38, 39, 40, 41, 42, 43, 44]" 
+                :key="size" 
+                type="button" 
+                :class="['fit-size-btn', { active: fitFinderSize === size }]"
+                @click="fitFinderSize = size"
+              >
+                {{ size }}
+              </button>
+            </div>
+          </div>
+          
+          <div class="fit-finder-field field-style">
+            <label class="fit-finder-label">PHONG CÁCH THỂ THAO</label>
+            <select v-model="fitFinderStyle" class="fit-style-select">
+              <option value="">-- Tất cả phong cách --</option>
+              <option value="1">🏃 Chạy Bộ (Running)</option>
+              <option value="5">🏔️ Chinh phục địa hình (Trail)</option>
+              <option value="6">🏋️ Tập luyện & Gym (Training)</option>
+            </select>
+          </div>
+          
+          <div class="fit-finder-action">
+            <button @click="runFitFinder" class="btn-fit-finder-submit">
+              <span>TÌM GIÀY PHÙ HỢP</span>
+              <span class="btn-arrow-icon">⚡</span>
+            </button>
+          </div>
+        </div>
+        
+        <!-- Loading Animation (Tech gradient pulse) -->
+        <div v-if="fitFinderLoading" class="fit-finder-loading-box">
+          <div class="gradient-spinner"></div>
+          <p class="loading-text">Đang phân tích dữ liệu tồn kho biến thể và size tương thích...</p>
+        </div>
+        
+        <!-- Search Results -->
+        <div v-if="fitFinderSearched && !fitFinderLoading" class="fit-finder-results-box">
+          <h4 class="results-title" v-if="fitFinderResults.length > 0">👟 ĐỀ XUẤT PHÙ HỢP DÀNH CHO BẠN:</h4>
+          <h4 class="results-title" v-else>😢 RẤT TIẾC, CHƯA CÓ GIÀY PHÙ HỢP SIZE {{ fitFinderSize }} CHO PHONG CÁCH NÀY:</h4>
+          
+          <div class="fit-results-grid" v-if="fitFinderResults.length > 0">
+            <div 
+              v-for="product in fitFinderResults" 
+              :key="product.id" 
+              class="fit-result-item-card"
+              @click="viewDetails(product.id)"
+            >
+              <div class="result-img-box">
+                <img :src="product.bienTheList && product.bienTheList[0] && product.bienTheList[0].duongDanAnh ? product.bienTheList[0].duongDanAnh : '/gofit_default_shoe.png'" alt="shoe" class="result-img" />
+              </div>
+              <div class="result-info-box">
+                <span class="result-brand">{{ product.tenThuongHieu }}</span>
+                <h5 class="result-name">{{ product.tenSanPham }}</h5>
+                <div class="result-price-row">
+                  <span class="result-price">{{ formatPrice(getProductPriceInfo(product).currentPrice) }}</span>
+                  <span class="result-old-price" v-if="getProductPriceInfo(product).hasDiscount">{{ formatPrice(getProductPriceInfo(product).originalPrice) }}</span>
+                </div>
+              </div>
+              <div class="result-fit-badge">Size {{ fitFinderSize }} có sẵn</div>
+            </div>
+          </div>
+          
+          <div class="fit-finder-view-all-row" v-if="fitFinderResults.length > 0">
+            <router-link :to="{ path: '/products', query: { category: fitFinderStyle || undefined } }" class="btn-fit-view-all">
+              Xem tất cả sản phẩm cùng phong cách →
+            </router-link>
+          </div>
+        </div>
+      </div>
+    </section>
+
        <!-- Circular Sports Navigation Bar -->
     <section class="sports-quick-nav-section" v-if="dynamicCategories.length > 0">
       <h3 class="quick-nav-title text-center">🎯 CHỌN MÔN THỂ THAO CỦA BẠN</h3>
@@ -793,6 +879,38 @@ const dynamicBrands = ref([]);
 const activePromotion = ref(null);
 const loading = ref(true);
 
+// Fit Finder State
+const fitFinderSize = ref(40);
+const fitFinderStyle = ref('');
+const fitFinderLoading = ref(false);
+const fitFinderSearched = ref(false);
+const fitFinderResults = ref([]);
+
+function runFitFinder() {
+  fitFinderLoading.value = true;
+  fitFinderSearched.value = true;
+  fitFinderResults.value = [];
+  
+  setTimeout(() => {
+    const sizeNum = Number(fitFinderSize.value);
+    const styleVal = fitFinderStyle.value;
+    
+    fitFinderResults.value = allProducts.value.filter(p => {
+      // Category match
+      if (styleVal && Number(p.danhMucId) !== Number(styleVal) && Number(p.categoryId) !== Number(styleVal)) {
+        return false;
+      }
+      // Size match: checks if product has a variant with that size and has stock
+      if (p.bienTheList && p.bienTheList.length > 0) {
+        return p.bienTheList.some(v => Number(v.giaTriKichCo) === sizeNum && v.soLuongTon > 0);
+      }
+      return false;
+    }).slice(0, 3); // Return top 3 matched shoes
+    
+    fitFinderLoading.value = false;
+  }, 1200);
+}
+
 const showToast = ref(false);
 const toastMessage = ref('');
 
@@ -904,36 +1022,61 @@ const promotionProgress = computed(() => {
 });
 
 let stockPollInterval = null;
+let productSseSource = null;
+
+async function fetchUpdatedProductsOnly() {
+  try {
+    const prodResponse = await productService.getProducts({ page: 0, size: 100, status: 1 });
+    const content = prodResponse.value ? prodResponse.value.content : (prodResponse.data ? prodResponse.data.content : []);
+    if (content && content.length > 0) {
+      content.forEach(product => {
+        if (product.bienTheList) {
+          product.bienTheList.forEach(v => {
+            v.baseStock = v.soLuongTon;
+          });
+        }
+      });
+      allProducts.value = content;
+    }
+  } catch (e) {
+    console.warn('Lỗi khi cập nhật sản phẩm qua SSE:', e);
+  }
+}
 
 onMounted(async () => {
   await fetchData();
   startSlider();
 
-  // Cập nhật tồn kho sản phẩm real-time trên trang chủ mỗi 5 giây
+  // Connect to backend SSE stream for real-time product updates
+  try {
+    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
+    productSseSource = new EventSource(`${apiBaseUrl}/products/stream`);
+    
+    productSseSource.addEventListener('product-update', async (event) => {
+      console.log('[Home] Product changed SSE received. Updating...');
+      await fetchUpdatedProductsOnly();
+    });
+
+    productSseSource.onerror = (err) => {
+      console.error('[Home] Product SSE error:', err);
+    };
+  } catch (e) {
+    console.error('[Home] Failed to init Product SSE:', e);
+  }
+
+  // Backup fallback poll every 30s instead of 5s to save network bandwith
   stockPollInterval = setInterval(async () => {
-    try {
-      const prodResponse = await productService.getProducts({ page: 0, size: 100, status: 1 });
-      const content = prodResponse.value ? prodResponse.value.content : (prodResponse.data ? prodResponse.data.content : []);
-      if (content && content.length > 0) {
-        content.forEach(product => {
-          if (product.bienTheList) {
-            product.bienTheList.forEach(v => {
-              v.baseStock = v.soLuongTon;
-            });
-          }
-        });
-        allProducts.value = content;
-      }
-    } catch (e) {
-      console.warn('Lỗi khi cập nhật danh sách sản phẩm trang chủ real-time:', e);
-    }
-  }, 5000);
+    await fetchUpdatedProductsOnly();
+  }, 30000);
 });
 
 onUnmounted(() => {
   stopSlider();
   clearInterval(countdownInterval);
   if (stockPollInterval) clearInterval(stockPollInterval);
+  if (productSseSource) {
+    productSseSource.close();
+  }
 });
 
 async function fetchData() {
@@ -1201,15 +1344,7 @@ function getCategoryDesc(name) {
   return 'Chất lượng cao cấp đạt chuẩn thể thao quốc tế.';
 }
 
-function formatPrice(value) {
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
-}
-
-function formatDateTime(dateStr) {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')} ngày ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
-}
+import { formatPrice, formatDateTime } from '../utils/format';
 
 function handleImageError(e) {
   e.target.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M15 65 L45 65 L75 55 L85 35 L75 25 L55 35 L40 50 Z" fill="%230082C3" stroke="white" stroke-width="1.5"/><circle cx="45" cy="65" r="5" fill="%23002D62"/><circle cx="75" cy="55" r="5" fill="%23002D62"/></svg>';
@@ -1297,6 +1432,7 @@ async function addToCartDirect(product) {
     variantId: variant.id,
     tenSanPham: `${product.tenSanPham} (Size: ${variant.giaTriKichCo} - Màu: ${variant.tenMauSac})`,
     giaBan: variant.giaBan,
+    giaNiemYet: variant.giaNiemYet || variant.giaBan,
     maSku: variant.maSku,
     anhChinh: getVariantImage(product, variant),
     soLuongTon: variant.soLuongTon
@@ -3039,20 +3175,24 @@ const handleChatContainerClick = (e) => {
 
 /* Flat product card styling (GOFIT style) */
 .product-flat-card {
-  background-color: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: var(--border-radius-md);
   overflow: hidden;
   display: flex;
   flex-direction: column;
   cursor: pointer;
   transition: all 0.25s ease;
   position: relative;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.03), 0 2px 4px -2px rgba(0, 0, 0, 0.03);
 }
 
 .product-flat-card:hover {
-  border-color: var(--accent-color);
-  box-shadow: 0 4px 15px rgba(0, 130, 195, 0.08);
+  border-color: rgba(96, 165, 250, 0.6);
+  box-shadow: 0 8px 20px rgba(59, 130, 246, 0.12);
+  transform: translateY(-2px);
 }
 
 .flat-img-wrapper {
@@ -3194,6 +3334,380 @@ const handleChatContainerClick = (e) => {
   }
   .sport-cover-title {
     font-size: 1.4rem;
+  }
+}
+/* GOFIT Fit Finder Widget Styling */
+.fit-finder-section {
+  max-width: 1440px;
+  width: 100%;
+  margin: 3rem auto;
+  padding: 0 1.5rem;
+}
+
+.fit-finder-glass-card {
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: var(--border-radius-lg);
+  padding: 3rem 2.5rem;
+  box-shadow: 0 10px 30px rgba(59, 130, 246, 0.05);
+  position: relative;
+  overflow: hidden;
+}
+
+.fit-finder-glass-card::before {
+  content: '';
+  position: absolute;
+  top: -80px;
+  right: -80px;
+  width: 200px;
+  height: 200px;
+  background: rgba(0, 198, 255, 0.1);
+  filter: blur(50px);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.fit-finder-glass-card::after {
+  content: '';
+  position: absolute;
+  bottom: -80px;
+  left: -80px;
+  width: 200px;
+  height: 200px;
+  background: rgba(0, 114, 255, 0.08);
+  filter: blur(50px);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.fit-finder-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #0072ff;
+  background: rgba(0, 114, 255, 0.08);
+  padding: 0.35rem 0.75rem;
+  border-radius: 30px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin-bottom: 0.75rem;
+}
+
+.fit-finder-title {
+  font-size: 2.2rem;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  background: linear-gradient(135deg, #00c6ff 0%, #0072ff 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 0.5rem;
+}
+
+.fit-finder-subtitle {
+  font-size: 1rem;
+  color: #475569;
+  max-width: 600px;
+  margin: 0 auto 2.5rem;
+}
+
+.fit-finder-form-row {
+  display: grid;
+  grid-template-columns: 2fr 1.5fr 1fr;
+  gap: 2rem;
+  align-items: flex-end;
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 12px;
+  padding: 1.5rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.01);
+}
+
+.fit-finder-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.fit-finder-label {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.size-selector-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.fit-size-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #334155;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fit-size-btn:hover {
+  border-color: #0072ff;
+  color: #0072ff;
+}
+
+.fit-size-btn.active {
+  background: linear-gradient(135deg, #00c6ff 0%, #0072ff 100%);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 4px 10px rgba(0, 114, 255, 0.25);
+}
+
+.fit-style-select {
+  height: 38px;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0 0.75rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #334155;
+  outline: none;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.fit-style-select:focus {
+  border-color: #0072ff;
+  box-shadow: 0 0 0 2px rgba(0, 114, 255, 0.1);
+}
+
+.btn-fit-finder-submit {
+  height: 38px;
+  background: linear-gradient(135deg, #00c6ff 0%, #0072ff 100%);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.82rem;
+  letter-spacing: 0.5px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  box-shadow: 0 4px 15px rgba(0, 114, 255, 0.2);
+  transition: all 0.2s;
+}
+
+.btn-fit-finder-submit:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(0, 114, 255, 0.35);
+  filter: brightness(1.05);
+}
+
+.btn-arrow-icon {
+  font-size: 0.9rem;
+}
+
+/* Loading animation */
+.fit-finder-loading-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 0;
+  gap: 1rem;
+}
+
+.gradient-spinner {
+  width: 45px;
+  height: 45px;
+  border: 4px solid rgba(0, 114, 255, 0.1);
+  border-top-color: #0072ff;
+  border-right-color: #00c6ff;
+  border-radius: 50%;
+  animation: spin 1s infinite linear;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.loading-text {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+/* Fit Finder results */
+.fit-finder-results-box {
+  margin-top: 3rem;
+  border-top: 1px dashed rgba(226, 232, 240, 0.8);
+  padding-top: 2rem;
+}
+
+.results-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: 0.5px;
+  margin-bottom: 1.5rem;
+}
+
+.fit-results-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+}
+
+.fit-result-item-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1rem;
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.25s ease;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02);
+}
+
+.fit-result-item-card:hover {
+  transform: translateY(-2px);
+  border-color: #93c5fd;
+  box-shadow: 0 8px 15px rgba(59, 130, 246, 0.08);
+}
+
+.result-img-box {
+  width: 70px;
+  height: 70px;
+  border-radius: 8px;
+  background: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid #f1f5f9;
+}
+
+.result-img {
+  max-width: 90%;
+  max-height: 90%;
+  object-fit: contain;
+}
+
+.result-info-box {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+
+.result-brand {
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.result-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 0.15rem 0 0.35rem;
+  line-height: 1.3;
+}
+
+.result-price-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.result-price {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #0072ff;
+}
+
+.result-old-price {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  text-decoration: line-through;
+}
+
+.result-fit-badge {
+  position: absolute;
+  top: -8px;
+  right: 12px;
+  background: linear-gradient(135deg, #00c6ff 0%, #0072ff 100%);
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 0.15rem 0.5rem;
+  border-radius: 20px;
+  box-shadow: 0 2px 5px rgba(0, 114, 255, 0.2);
+}
+
+.fit-finder-view-all-row {
+  text-align: center;
+  margin-top: 2rem;
+}
+
+.btn-fit-view-all {
+  display: inline-block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0072ff;
+  transition: all 0.2s;
+  text-decoration: none;
+}
+
+.btn-fit-view-all:hover {
+  color: #00c6ff;
+  transform: translateX(3px);
+}
+
+@media (max-width: 1024px) {
+  .fit-finder-form-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+  }
+  .fit-finder-action {
+    grid-column: span 2;
+  }
+  .fit-results-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .fit-finder-glass-card {
+    padding: 2rem 1.25rem;
+  }
+  .fit-finder-form-row {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+    padding: 1rem;
+  }
+  .fit-finder-action {
+    grid-column: span 1;
+  }
+  .fit-results-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

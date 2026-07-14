@@ -85,7 +85,17 @@
           </div>
           
           <div class="summary-row">
-            <span>Tạm tính (hàng hóa):</span>
+            <span>Tạm tính (Giá niêm yết):</span>
+            <strong>{{ formatPrice(cartOriginalTotal) }}</strong>
+          </div>
+
+          <div v-if="productCampaignDiscount > 0" class="summary-row discount-row" style="color: #10b981;">
+            <span>🎁 Giảm trực tiếp sản phẩm:</span>
+            <strong style="color: #10b981;">-{{ formatPrice(productCampaignDiscount) }}</strong>
+          </div>
+
+          <div class="summary-row">
+            <span>Tạm tính (sau giảm SP):</span>
             <strong>{{ formatPrice(cartStore.totalPrice) }}</strong>
           </div>
 
@@ -151,6 +161,17 @@ const shippingFee = computed(() => {
   return cartStore.totalPrice >= 500000 ? 0 : 30000;
 });
 
+const cartOriginalTotal = computed(() => {
+  return cartStore.items.reduce((sum, item) => {
+    const originalPrice = item.giaNiemYet && item.giaNiemYet > item.giaBan ? item.giaNiemYet : item.giaBan;
+    return sum + originalPrice * item.quantity;
+  }, 0);
+});
+
+const productCampaignDiscount = computed(() => {
+  return Math.max(cartOriginalTotal.value - cartStore.totalPrice, 0);
+});
+
 const totalPayment = computed(() => {
   return cartStore.totalPrice + shippingFee.value;
 });
@@ -177,6 +198,7 @@ async function validateStock() {
     const uniqueProductIds = [...new Set(cartStore.items.map(item => item.id))];
     const tempStocks = {};
     const tempPrices = {};
+    const tempOriginalPrices = {};
     const tempErrors = {};
     
     await Promise.all(uniqueProductIds.map(async (productId) => {
@@ -187,6 +209,7 @@ async function validateStock() {
           productData.bienTheList.forEach(variant => {
             tempStocks[variant.id] = variant.soLuongTon;
             tempPrices[variant.id] = variant.giaBan;
+            tempOriginalPrices[variant.id] = variant.giaNiemYet;
           });
         }
       } catch (err) {
@@ -219,6 +242,12 @@ async function validateStock() {
         
         // Notify the user
         alert(`🔔 Thông báo: Giá bán của sản phẩm "${item.tenSanPham}" đã thay đổi từ ${formatPrice(oldPrice)} thành ${formatPrice(dbPrice)} do chương trình khuyến mãi của cửa hàng vừa thay đổi hoặc kết thúc.`);
+      }
+      
+      const dbOriginalPrice = tempOriginalPrices[item.variantId];
+      if (dbOriginalPrice !== undefined && dbOriginalPrice !== item.giaNiemYet) {
+        item.giaNiemYet = dbOriginalPrice;
+        priceChanged = true;
       }
     });
     
@@ -265,9 +294,7 @@ onUnmounted(() => {
   if (realTimeCheckInterval) clearInterval(realTimeCheckInterval);
 });
 
-function formatPrice(value) {
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
-}
+import { formatPrice } from '../utils/format';
 
 function resolveImageUrl(url) {
   if (!url) return '/gofit_default_shoe.png';

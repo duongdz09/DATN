@@ -113,8 +113,8 @@
                   </span>
                 </td>
                 <td class="col-actions-cell">
-                  <button @click="openEditModal(s)" class="btn-action edit">Sửa</button>
-                  <button @click="deleteStaff(s.id)" class="btn-action delete">Xóa</button>
+                  <button @click="openEditModal(s)" class="btn-action edit" title="Sửa thông tin">✏️</button>
+                  <button @click="deleteStaff(s.id)" class="btn-action delete" title="Xóa nhân viên">🗑️</button>
                 </td>
               </tr>
               <tr v-if="staffs.length === 0">
@@ -472,8 +472,10 @@ async function submitForm() {
   try {
     if (isEdit.value) {
       await staffService.updateStaff(selectedStaffId.value, form.value);
+      alert('Cập nhật nhân viên thành công!');
     } else {
       await staffService.createStaff(form.value);
+      alert('Thêm mới nhân viên thành công!');
     }
     
     closeModal();

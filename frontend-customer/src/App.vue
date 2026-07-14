@@ -93,8 +93,7 @@ function handleLogoutClick() {
       <nav class="navbar">
         <div class="nav-content">
           <router-link to="/" class="logo">
-            <span class="logo-gf-box">GF</span>
-            <span class="logo-text">GOFIT</span>
+            <img src="/logo.svg" alt="GOFIT Logo" style="height: 32px; width: auto;" />
           </router-link>
           
           <!-- Categories links matching GOFIT menu structure -->
@@ -242,7 +241,7 @@ function handleLogoutClick() {
         </div>
       </div>
       <div class="footer-bottom-bar">
-        <p>&copy; 2026 GOFIT Sports Shoes E-Commerce. Thiết kế tối ưu trải nghiệm người dùng theo tiêu chuẩn quốc tế.</p>
+        <p>&copy; 2026 GOFIT - Premium Sneakers & Sportswear. All rights reserved.</p>
       </div>
     </footer>
 
@@ -592,12 +591,23 @@ function handleLogoutClick() {
 
 /* Corporate Footer Styling */
 .footer-corporate {
-  background-color: #0f172a;
-  color: #cbd5e1;
+  background-color: #ffffff;
+  color: #475569;
   padding: 4rem 2rem 2rem;
-  border-top: 1px solid #1e293b;
+  position: relative;
+  border-top: none;
   font-size: 0.88rem;
   margin-top: 3rem;
+}
+
+.footer-corporate::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(to right, rgba(226, 232, 240, 0.3), rgba(147, 197, 253, 0.8), rgba(226, 232, 240, 0.3));
 }
 
 .footer-columns-container {
@@ -615,7 +625,7 @@ function handleLogoutClick() {
 }
 
 .footer-col-title {
-  color: #ffffff;
+  color: #0f172a;
   font-size: 0.95rem;
   font-weight: 800;
   letter-spacing: 0.5px;
@@ -643,12 +653,12 @@ function handleLogoutClick() {
 }
 
 .footer-links-list a {
-  color: #94a3b8;
+  color: #475569;
   transition: color 0.2s ease;
 }
 
 .footer-links-list a:hover {
-  color: #ffffff;
+  color: var(--accent-color);
 }
 
 .footer-newsletter-col {
@@ -656,7 +666,7 @@ function handleLogoutClick() {
 }
 
 .newsletter-text {
-  color: #94a3b8;
+  color: #475569;
   font-size: 0.82rem;
   line-height: 1.5;
 }
@@ -669,9 +679,9 @@ function handleLogoutClick() {
 
 .newsletter-input {
   flex-grow: 1;
-  background-color: #1e293b;
-  border: 1px solid #334155;
-  color: #ffffff;
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
   padding: 0.6rem 0.85rem;
   font-size: 0.82rem;
   outline: none;
@@ -712,7 +722,7 @@ function handleLogoutClick() {
   max-width: 1440px;
   margin: 0 auto;
   padding-top: 2rem;
-  border-top: 1px solid #1e293b;
+  border-top: 1px solid #e2e8f0;
   text-align: center;
   color: #64748b;
   font-size: 0.8rem;

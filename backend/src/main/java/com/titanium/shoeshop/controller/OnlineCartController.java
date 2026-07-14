@@ -11,7 +11,6 @@ import java.util.concurrent.*;
 
 @RestController
 @RequestMapping("/api/online-cart")
-@CrossOrigin(originPatterns = "*", allowCredentials = "true", allowedHeaders = "*")
 public class OnlineCartController {
 
     private static final com.fasterxml.jackson.databind.ObjectMapper objectMapper = new com.fasterxml.jackson.databind.ObjectMapper();

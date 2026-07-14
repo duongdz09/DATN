@@ -30,6 +30,7 @@
           <span class="menu-icon">⚙️</span>
           <span class="menu-text" v-if="!isSidebarCollapsed">Thuộc tính</span>
         </router-link>
+        <!-- Hide Supplier and Import screens as they are currently not needed
         <router-link v-if="authStore.isAdmin" to="/admin/suppliers" class="menu-item" active-class="active">
           <span class="menu-icon">🚚</span>
           <span class="menu-text" v-if="!isSidebarCollapsed">Nhà cung cấp</span>
@@ -38,6 +39,7 @@
           <span class="menu-icon">📦</span>
           <span class="menu-text" v-if="!isSidebarCollapsed">Nhập kho</span>
         </router-link>
+        -->
         <router-link v-if="authStore.isAdmin" to="/admin/promotions" class="menu-item" active-class="active">
           <span class="menu-icon">🏷️</span>
           <span class="menu-text" v-if="!isSidebarCollapsed">% Giảm giá</span>
@@ -55,8 +57,12 @@
           <span class="menu-text" v-if="!isSidebarCollapsed">Hóa đơn</span>
         </router-link>
         <router-link to="/admin/returns" class="menu-item" active-class="active">
+          <span class="menu-icon">💵</span>
+          <span class="menu-text" v-if="!isSidebarCollapsed">Trả hàng / Hoàn tiền</span>
+        </router-link>
+        <router-link to="/admin/exchanges" class="menu-item" active-class="active">
           <span class="menu-icon">🔄</span>
-          <span class="menu-text" v-if="!isSidebarCollapsed">Đổi / Trả hàng</span>
+          <span class="menu-text" v-if="!isSidebarCollapsed">Đổi hàng</span>
         </router-link>
         <router-link to="/admin/customers" class="menu-item" active-class="active">
           <span class="menu-icon">👥</span>

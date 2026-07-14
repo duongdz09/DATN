@@ -1,6 +1,7 @@
 package com.titanium.shoeshop.service.impl;
 
 import com.titanium.shoeshop.service.PromotionService;
+import com.titanium.shoeshop.service.ProductStreamService;
 
 import com.titanium.shoeshop.dto.PromotionRequest;
 import com.titanium.shoeshop.dto.PromotionResponse;
@@ -26,6 +27,7 @@ public class PromotionServiceImpl implements PromotionService {
 
     private final DotGiamGiaRepository dotGiamGiaRepository;
     private final SanPhamChiTietRepository sanPhamChiTietRepository;
+    private final ProductStreamService productStreamService;
 
     @Transactional(readOnly = true)
     public Page<PromotionResponse> getPromotions(String keyword, String status, Long variantId, java.time.LocalDateTime startDate, java.time.LocalDateTime endDate, Pageable pageable) {
@@ -66,6 +68,7 @@ public class PromotionServiceImpl implements PromotionService {
                 .build();
 
         DotGiamGia saved = dotGiamGiaRepository.save(promo);
+        productStreamService.broadcastChange();
         return mapToResponse(saved);
     }
 
@@ -100,6 +103,7 @@ public class PromotionServiceImpl implements PromotionService {
         promo.setSanPhamChiTiets(appliedVariants);
 
         DotGiamGia saved = dotGiamGiaRepository.save(promo);
+        productStreamService.broadcastChange();
         return mapToResponse(saved);
     }
 
@@ -108,6 +112,7 @@ public class PromotionServiceImpl implements PromotionService {
         DotGiamGia promo = dotGiamGiaRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đợt giảm giá với ID: " + id));
         dotGiamGiaRepository.delete(promo);
+        productStreamService.broadcastChange();
     }
 
     private PromotionResponse mapToResponse(DotGiamGia d) {

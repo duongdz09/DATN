@@ -89,8 +89,7 @@ function handleLogoutClick() {
       <nav class="navbar">
         <div class="nav-content">
           <router-link to="/" class="logo">
-            <span class="logo-gf-box">GF</span>
-            <span class="logo-text">GOFIT</span>
+            <img src="/logo.svg" alt="GOFIT Logo" style="height: 32px; width: auto;" />
           </router-link>
           
           <!-- Categories links matching GOFIT menu structure -->

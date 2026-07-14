@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 public interface DoiTraHangService {
-    public Page<DoiTraHangResponse> getDoiTraRequests(String keyword, Integer status, Pageable pageable);
+    public Page<DoiTraHangResponse> getDoiTraRequests(String keyword, Integer status, Integer requestType, Pageable pageable);
 
     public DoiTraHangResponse getDoiTraById(Long id);
 

@@ -3,6 +3,7 @@ package com.titanium.shoeshop.controller;
 import com.titanium.shoeshop.dto.VoucherRequest;
 import com.titanium.shoeshop.dto.VoucherResponse;
 import com.titanium.shoeshop.service.VoucherService;
+import com.titanium.shoeshop.service.VoucherStreamService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -10,8 +11,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.math.BigDecimal;
 
@@ -21,6 +24,12 @@ import java.math.BigDecimal;
 public class VoucherController {
 
     private final VoucherService voucherService;
+    private final VoucherStreamService voucherStreamService;
+
+    @GetMapping(value = "/vouchers/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter streamVouchers() {
+        return voucherStreamService.createEmitter();
+    }
 
     // Admin Endpoints
     @GetMapping("/admin/vouchers")

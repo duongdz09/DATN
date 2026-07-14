@@ -18,5 +18,6 @@ public class OrderDetailResponse {
     private Integer quantity;
     private BigDecimal unitPrice;
     private BigDecimal subTotal;
+    private BigDecimal giaNiemYet;
     private String imageUrl;
 }

@@ -48,7 +48,8 @@ public class ChatServiceImpl implements ChatService {
 
                     // Lưu tin nhắn chào mừng mặc định từ AI
                     String customerName = customer.getHoTen() != null ? customer.getHoTen() : customer.getTenDangNhap();
-                    String welcomeText = "Dạ em chào anh/chị " + customerName + " ạ! Chào mừng anh/chị đến với Titanium ShoesShop (GOFIT). Em là TitaniumBot - Trợ lý ảo AI của shop. Em có thể hỗ trợ gì cho anh/chị hôm nay ạ? 👟";
+                    String welcomeText = "Dạ em chào anh/chị " + customerName + " ạ! Chào mừng anh/chị đến với Titanium ShoesShop (GOFIT). Em là TitaniumBot - Trợ lý ảo AI của shop. Em có thể hỗ trợ gì cho anh/chị hôm nay ạ? 👟\n" +
+                            "[SUGGESTIONS:Tìm giày Nike chạy bộ|Tìm giày Adidas|Tư vấn chọn size giày|Giày tập gym tốt]";
                     
                     TinNhanChat welcomeMsg = TinNhanChat.builder()
                             .kenhChat(newChannel)

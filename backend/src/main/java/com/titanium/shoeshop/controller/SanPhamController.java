@@ -85,4 +85,31 @@ public class SanPhamController {
         sanPhamService.syncPosReservations(activeReservations);
         return ResponseEntity.ok().build();
     }
+
+    @GetMapping("/check-unique")
+    public ResponseEntity<java.util.Map<String, Boolean>> checkUnique(
+            @RequestParam String type,
+            @RequestParam String value,
+            @RequestParam(required = false) Long excludeId) {
+        boolean isUnique = true;
+        String val = value.trim();
+        if ("tenSanPham".equalsIgnoreCase(type)) {
+            val = val.replaceAll("\\s+", " ");
+            isUnique = excludeId != null 
+                    ? !sanPhamService.existsByTenSanPhamAndIdNot(val, excludeId)
+                    : !sanPhamService.existsByTenSanPham(val);
+        } else if ("maSanPham".equalsIgnoreCase(type)) {
+            val = val.toUpperCase();
+            isUnique = excludeId != null 
+                    ? !sanPhamService.existsByMaSanPhamAndIdNot(val, excludeId)
+                    : !sanPhamService.existsByMaSanPham(val);
+        } else if ("maSku".equalsIgnoreCase(type)) {
+            val = val.toUpperCase();
+            isUnique = sanPhamService.isSkuUnique(val, excludeId);
+        }
+        
+        java.util.Map<String, Boolean> response = new java.util.HashMap<>();
+        response.put("unique", isUnique);
+        return ResponseEntity.ok(response);
+    }
 }

@@ -17,6 +17,12 @@ public interface SanPhamRepository extends JpaRepository<SanPham, Long> {
 
     boolean existsByMaSanPham(String maSanPham);
 
+    boolean existsByMaSanPhamAndIdNot(String maSanPham, Long id);
+
+    boolean existsByTenSanPham(String tenSanPham);
+
+    boolean existsByTenSanPhamAndIdNot(String tenSanPham, Long id);
+
     @Query("SELECT s FROM SanPham s WHERE " +
            "(:keyword IS NULL OR LOWER(s.tenSanPham) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
            "LOWER(s.maSanPham) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +

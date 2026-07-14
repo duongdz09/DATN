@@ -3,21 +3,29 @@ package com.titanium.shoeshop.controller;
 import com.titanium.shoeshop.entity.KenhChat;
 import com.titanium.shoeshop.entity.TinNhanChat;
 import com.titanium.shoeshop.service.ChatService;
+import com.titanium.shoeshop.repository.SanPhamRepository;
+import com.titanium.shoeshop.repository.SanPhamChiTietRepository;
+import com.titanium.shoeshop.repository.HinhAnhSanPhamRepository;
+import com.titanium.shoeshop.service.GeminiService;
 import lombok.*;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.stream.Collectors;
 
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/chat")
-@CrossOrigin(origins = "*", allowedHeaders = "*")
 public class ChatController {
 
     private final ChatService chatService;
+    private final SanPhamRepository sanPhamRepository;
+    private final SanPhamChiTietRepository sanPhamChiTietRepository;
+    private final HinhAnhSanPhamRepository hinhAnhSanPhamRepository;
+    private final GeminiService geminiService;
 
     // --- CUSTOMER ENDPOINTS ---
 
@@ -50,6 +58,17 @@ public class ChatController {
                 .map(this::mapMessageToResponse)
                 .collect(Collectors.toList());
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/stylist-evaluate")
+    public ResponseEntity<String> evaluateStyle(@RequestBody StylistRequest request) {
+        String evaluation = geminiService.evaluateFashionStyle(
+                request.getShoeName(),
+                request.getColor(),
+                request.getGender(),
+                request.getOutfitType()
+        );
+        return ResponseEntity.ok(evaluation);
     }
 
     // --- ADMIN/STAFF ENDPOINTS ---
@@ -106,6 +125,21 @@ public class ChatController {
         private String tenNguoiGui;
         private String noiDungTinNhan;
         private LocalDateTime ngayGui;
+        private List<String> goiYCauHoi;
+        private List<SanPhamGoiYDto> goiYSanPham;
+    }
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class SanPhamGoiYDto {
+        private Long id;
+        private String tenSanPham;
+        private Double giaMin;
+        private String duongDanAnh;
+        private String duongDanTinh;
     }
 
     @Getter
@@ -173,6 +207,17 @@ public class ChatController {
         private Long channelId;
     }
 
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class StylistRequest {
+        private String shoeName;
+        private String color;
+        private String gender;
+        private String outfitType;
+    }
+
     // --- MAPPER HELPERS ---
 
     private MessageResponse mapMessageToResponse(TinNhanChat msg) {
@@ -182,12 +227,89 @@ public class ChatController {
         } else if ("NHAN_VIEN".equals(msg.getLoaiNguoiGui()) && msg.getNguoiGui() != null) {
             tenNguoiGui = msg.getNguoiGui().getHoTen() != null ? msg.getNguoiGui().getHoTen() : msg.getNguoiGui().getTenDangNhap();
         }
+
+        String rawContent = msg.getNoiDungTinNhan();
+        String displayContent = rawContent;
+        List<String> suggestions = new ArrayList<>();
+        List<SanPhamGoiYDto> recommendedProducts = new ArrayList<>();
+
+        if ("AI".equals(msg.getLoaiNguoiGui()) && rawContent != null) {
+            // 1. Parse suggestions: [SUGGESTIONS:q1|q2|q3]
+            java.util.regex.Pattern sugPattern = java.util.regex.Pattern.compile("\\[SUGGESTIONS:([^\\]]+)\\]");
+            java.util.regex.Matcher sugMatcher = sugPattern.matcher(displayContent);
+            while (sugMatcher.find()) {
+                String subStr = sugMatcher.group(1);
+                String[] parts = subStr.split("\\|");
+                for (String part : parts) {
+                    if (!part.trim().isEmpty()) {
+                        suggestions.add(part.trim());
+                    }
+                }
+            }
+            displayContent = sugMatcher.replaceAll("");
+
+            // 2. Parse recommendations: [RECOMMEND:id1,id2]
+            java.util.regex.Pattern recPattern = java.util.regex.Pattern.compile("\\[RECOMMEND:([^\\]]+)\\]");
+            java.util.regex.Matcher recMatcher = recPattern.matcher(displayContent);
+            while (recMatcher.find()) {
+                String subStr = recMatcher.group(1);
+                String[] ids = subStr.split(",");
+                for (String idStr : ids) {
+                    try {
+                        Long prodId = Long.parseLong(idStr.trim());
+                        sanPhamRepository.findById(prodId).ifPresent(sp -> {
+                            // Find min price of variants
+                            double minPrice = 0.0;
+                            List<com.titanium.shoeshop.entity.SanPhamChiTiet> variants = 
+                                    sanPhamChiTietRepository.findBySanPhamId(sp.getId());
+                            if (!variants.isEmpty()) {
+                                minPrice = variants.stream()
+                                        .mapToDouble(v -> v.getGiaBan().doubleValue())
+                                        .min()
+                                        .orElse(0.0);
+                            }
+
+                            // Find main image or first image
+                            String imagePath = "/gofit_default_shoe.png";
+                            List<com.titanium.shoeshop.entity.HinhAnhSanPham> images = 
+                                    hinhAnhSanPhamRepository.findBySanPhamId(sp.getId());
+                            if (!images.isEmpty()) {
+                                com.titanium.shoeshop.entity.HinhAnhSanPham mainImg = images.stream()
+                                        .filter(img -> img.getLaAnhChinh() != null && img.getLaAnhChinh())
+                                        .findFirst()
+                                        .orElse(images.get(0));
+                                imagePath = mainImg.getDuongDanAnh();
+                            }
+
+                            // Check if already in recommendedProducts to avoid duplicates
+                            boolean exists = recommendedProducts.stream().anyMatch(p -> p.getId().equals(sp.getId()));
+                            if (!exists) {
+                                recommendedProducts.add(SanPhamGoiYDto.builder()
+                                        .id(sp.getId())
+                                        .tenSanPham(sp.getTenSanPham())
+                                        .giaMin(minPrice)
+                                        .duongDanAnh(imagePath)
+                                        .duongDanTinh(sp.getDuongDanTinh())
+                                        .build());
+                            }
+                        });
+                    } catch (NumberFormatException e) {
+                        // ignore malformed ID
+                    }
+                }
+            }
+            displayContent = recMatcher.replaceAll("");
+            displayContent = displayContent.trim();
+        }
+
         return MessageResponse.builder()
                 .id(msg.getId())
                 .loaiNguoiGui(msg.getLoaiNguoiGui())
                 .tenNguoiGui(tenNguoiGui)
-                .noiDungTinNhan(msg.getNoiDungTinNhan())
+                .noiDungTinNhan(displayContent)
                 .ngayGui(msg.getNgayGui())
+                .goiYCauHoi(suggestions)
+                .goiYSanPham(recommendedProducts)
                 .build();
     }
 

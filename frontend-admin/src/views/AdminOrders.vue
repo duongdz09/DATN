@@ -9,51 +9,6 @@
         </div>
       </div>
 
-      <!-- Stats Grid -->
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Tổng đơn hàng</span>
-            <span class="stat-value">{{ stats.total }}</span>
-          </div>
-          <div class="stat-icon-wrapper blue">📦</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Chờ xác nhận</span>
-            <span class="stat-value text-indigo">{{ stats.pending }}</span>
-          </div>
-          <div class="stat-icon-wrapper indigo">⏳</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Chờ giao hàng</span>
-            <span class="stat-value text-cyan">{{ stats.confirmed }}</span>
-          </div>
-          <div class="stat-icon-wrapper cyan">📋</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Đang giao hàng</span>
-            <span class="stat-value text-warning">{{ stats.shipping }}</span>
-          </div>
-          <div class="stat-icon-wrapper yellow">🚚</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Đã hoàn thành</span>
-            <span class="stat-value text-success">{{ stats.completed }}</span>
-          </div>
-          <div class="stat-icon-wrapper green">✅</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Đã hủy đơn</span>
-            <span class="stat-value text-danger">{{ stats.cancelled }}</span>
-          </div>
-          <div class="stat-icon-wrapper red">❌</div>
-        </div>
-      </div>
 
       <!-- Filter & Search Bar -->
       <div class="filter-card">
@@ -133,7 +88,7 @@
                   </span>
                 </td>
                 <td class="col-actions-cell">
-                  <button @click="openDetailModal(o)" class="btn-action edit">Chi tiết</button>
+                  <button @click="openDetailModal(o)" class="btn-action view" title="Xem chi tiết đơn hàng">👁️</button>
                 </td>
               </tr>
               <tr v-if="orders.length === 0">
@@ -408,39 +363,53 @@
 
                   <div class="receipt-summary-block">
                     <div class="receipt-sum-row">
-                      <span>Tổng tiền hàng:</span>
-                      <span>{{ formatPrice(getOrderSubtotal(selectedOrder)) }}</span>
+                      <span>1. Giá niêm yết:</span>
+                      <span>{{ formatPrice(getOrderOriginalTotal(selectedOrder)) }}</span>
                     </div>
-                    <!-- Voucher discount row (invoice) -->
-                    <div v-if="selectedOrder.tienGiamGia - (selectedOrder.tienGiamGiaThanhVien || 0) > 0" class="receipt-sum-row text-red">
-                      <span>
-                        Giảm giá Voucher 
-                        <strong v-if="selectedOrder.voucherCode">[{{ selectedOrder.voucherCode }}]</strong>
-                        <span v-if="selectedOrder.voucherGiaTriGiam" class="text-xs">
-                          ({{ selectedOrder.voucherLoaiVoucher == 0 ? `Giảm ${selectedOrder.voucherGiaTriGiam}%` : `Giảm ${formatPrice(selectedOrder.voucherGiaTriGiam)}` }})
-                        </span>:
-                      </span>
-                      <span>- {{ formatPrice(selectedOrder.tienGiamGia - (selectedOrder.tienGiamGiaThanhVien || 0)) }}</span>
+                    
+                    <div class="receipt-sum-row text-red">
+                      <span>2. Giảm KM sản phẩm:</span>
+                      <span>- {{ formatPrice(getOrderCampaignDiscount(selectedOrder)) }}</span>
                     </div>
 
-                    <!-- Member Rank discount row (invoice) -->
-                    <div v-if="(selectedOrder.tienGiamGiaThanhVien || 0) > 0" class="receipt-sum-row text-red">
+                    <div class="receipt-sum-row font-bold" style="border-top: 1px dashed #ddd; border-bottom: 1px dashed #ddd; padding: 4px 0;">
+                      <span>3. Tạm tính (Giá bán):</span>
+                      <span>{{ formatPrice(getOrderSubtotal(selectedOrder)) }}</span>
+                    </div>
+
+                    <div class="receipt-sum-row text-red">
                       <span>
-                        Ưu đãi hạng 
-                        <strong>[{{ selectedOrder.hangThanhVien }}]</strong>
-                        <span class="text-xs">
-                          ({{ getMemberRankPercent(selectedOrder.hangThanhVien) }})
+                        4. Giảm thành viên
+                        <strong class="text-xs font-bold" style="background-color: #e0f2fe; color: #0369a1; padding: 0.1rem 0.3rem; border-radius: 3px; margin-left: 0.25rem;" v-if="selectedOrder.hangThanhVien">
+                          {{ selectedOrder.hangThanhVien }}
+                        </strong>:
+                      </span>
+                      <span>- {{ formatPrice(selectedOrder.tienGiamGiaThanhVien || 0) }}</span>
+                    </div>
+
+                    <div class="receipt-sum-row text-red">
+                      <span>
+                        5. Giảm Voucher
+                        <span class="voucher-code-badge clickable-badge" v-if="selectedOrder.voucherCode" style="background-color: #fee2e2; color: #ef4444; padding: 0.1rem 0.3rem; border-radius: 3px; margin-left: 0.25rem;">
+                          {{ selectedOrder.voucherCode }}
                         </span>:
                       </span>
-                      <span>- {{ formatPrice(selectedOrder.tienGiamGiaThanhVien) }}</span>
+                      <span>- {{ formatPrice(getOrderVoucherDiscount(selectedOrder)) }}</span>
                     </div>
-                    <div v-if="extractShippingFee(selectedOrder.deliveryAddress) > 0" class="receipt-sum-row text-blue">
+
+                    <div class="receipt-sum-row text-red">
+                      <span>6. Giảm giá thủ công:</span>
+                      <span>- {{ formatPrice(getOrderManualDiscount(selectedOrder)) }}</span>
+                    </div>
+
+                    <div class="receipt-sum-row text-blue" style="border-top: 1px dashed #ddd; padding-top: 4px;">
                       <span>Phí vận chuyển:</span>
                       <span>+ {{ formatPrice(extractShippingFee(selectedOrder.deliveryAddress)) }}</span>
                     </div>
-                    <div class="receipt-sum-row highlight">
-                      <span>Khách phải trả:</span>
-                      <span class="font-bold text-lg">{{ formatPrice((selectedOrder.totalAmount || 0) + extractShippingFee(selectedOrder.deliveryAddress)) }}</span>
+
+                    <div class="receipt-sum-row highlight" style="border-top: 2px solid #333; padding-top: 8px; margin-top: 6px;">
+                      <span class="font-bold text-base">7. Khách phải trả (Thực tế):</span>
+                      <span class="font-bold text-xl" style="color: var(--accent-color);">{{ formatPrice((selectedOrder.totalAmount || 0) + extractShippingFee(selectedOrder.deliveryAddress)) }}</span>
                     </div>
                   </div>
 
@@ -531,28 +500,10 @@ async function fetchOrders() {
     orders.value = response.value ? response.value.content : (response.data ? response.data.content : []);
     totalPages.value = response.value ? response.value.totalPages : (response.data ? response.data.totalPages : 0);
     
-    await computeStatistics();
-  } catch (error) {
+      } catch (error) {
     console.error('Lỗi khi nạp danh sách đơn hàng:', error);
   } finally {
     loading.value = false;
-  }
-}
-
-// Compute statistics
-async function computeStatistics() {
-  try {
-    const response = await orderService.getOrders({ page: 0, size: 1000 });
-    const list = response.value ? response.value.content : (response.data ? response.data.content : []);
-    
-    stats.value.total = list.length;
-    stats.value.pending = list.filter(o => o.status === 0).length;
-    stats.value.confirmed = list.filter(o => o.status === 1).length;
-    stats.value.shipping = list.filter(o => o.status === 2).length;
-    stats.value.completed = list.filter(o => o.status === 3).length;
-    stats.value.cancelled = list.filter(o => o.status === 4).length;
-  } catch (error) {
-    console.error('Lỗi tính toán thống kê đơn hàng:', error);
   }
 }
 
@@ -725,10 +676,21 @@ function closeModal() {
 
 // Update Order status
 async function updateStatus(newStatus) {
+  const statusTexts = {
+    1: 'Xác nhận đơn hàng (Chờ giao)',
+    2: 'Giao hàng (Đang giao)',
+    3: 'Hoàn thành đơn hàng (Đã giao)',
+    4: 'Hủy đơn hàng'
+  };
+  const txt = statusTexts[newStatus] || 'Cập nhật trạng thái';
+  if (newStatus !== 4 && !confirm(`Bạn có chắc chắn muốn thực hiện hành động: "${txt}"?`)) {
+    return;
+  }
+  
   try {
     const response = await orderService.updateOrderStatus(selectedOrder.value.id, { status: newStatus });
     selectedOrder.value = response.value ? response.value : (response.data ? response.data : selectedOrder.value);
-    
+    alert('Cập nhật trạng thái đơn hàng thành công!');
     // Refresh lists
     fetchOrders();
   } catch (error) {
@@ -766,22 +728,38 @@ function getStatusClass(status) {
   }
 }
 
-// Formatters
-function formatPrice(value) {
-  if (value === undefined || value === null) return '0đ';
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
+import { formatPrice, formatDateTime } from '../utils/format';
+
+function getOrderOriginalTotal(order) {
+  if (!order || !order.orderDetails) return 0;
+  return order.orderDetails.reduce((sum, item) => sum + (item.giaNiemYet || item.unitPrice) * item.quantity, 0);
 }
 
-function formatDateTime(dateStr) {
-  if (!dateStr) return 'Chưa rõ';
-  const date = new Date(dateStr);
-  return date.toLocaleString('vi-VN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
+function getOrderCampaignDiscount(order) {
+  if (!order || !order.orderDetails) return 0;
+  return order.orderDetails.reduce((sum, item) => sum + (Math.max(0, (item.giaNiemYet || item.unitPrice) - item.unitPrice)) * item.quantity, 0);
+}
+
+function getOrderVoucherDiscount(order) {
+  if (!order) return 0;
+  if (!order.voucherCode) return 0;
+  const subtotal = getOrderSubtotal(order);
+  let disc = 0;
+  if (order.voucherLoaiVoucher == 1) {
+    disc = order.voucherGiaTriGiam;
+  } else if (order.voucherLoaiVoucher == 0) {
+    disc = subtotal * (order.voucherGiaTriGiam / 100);
+  }
+  const maxVoucherDisc = Math.max(0, (order.tienGiamGia || 0) - (order.tienGiamGiaThanhVien || 0));
+  return Math.min(disc, maxVoucherDisc);
+}
+
+function getOrderManualDiscount(order) {
+  if (!order) return 0;
+  const totalGiam = order.tienGiamGia || 0;
+  const memberGiam = order.tienGiamGiaThanhVien || 0;
+  const voucherGiam = getOrderVoucherDiscount(order);
+  return Math.max(0, totalGiam - memberGiam - voucherGiam);
 }
 
 function getOrderSubtotal(order) {

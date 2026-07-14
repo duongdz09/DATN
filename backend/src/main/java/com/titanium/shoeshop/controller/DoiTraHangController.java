@@ -24,11 +24,12 @@ public class DoiTraHangController {
     public ResponseEntity<Page<DoiTraHangResponse>> getReturns(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Integer status,
+            @RequestParam(required = false) Integer requestType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
-        Page<DoiTraHangResponse> returns = doiTraHangService.getDoiTraRequests(keyword, status, pageable);
+        Page<DoiTraHangResponse> returns = doiTraHangService.getDoiTraRequests(keyword, status, requestType, pageable);
         return ResponseEntity.ok(returns);
     }
 

@@ -9,37 +9,6 @@
         </div>
       </div>
 
-      <!-- Stats Grid -->
-      <div class="stats-grid">
-        <div class="stat-card" v-if="authStore.isAdmin">
-          <div class="stat-info">
-            <span class="stat-label">Doanh thu đối soát</span>
-            <span class="stat-value text-indigo">{{ formatPrice(stats.totalRevenue) }}</span>
-          </div>
-          <div class="stat-icon-wrapper blue">💵</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Tổng số hóa đơn</span>
-            <span class="stat-value">{{ stats.totalCount }}</span>
-          </div>
-          <div class="stat-icon-wrapper indigo">📄</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Bán lẻ tại quầy</span>
-            <span class="stat-value text-success">{{ stats.posCount }}</span>
-          </div>
-          <div class="stat-icon-wrapper green">💳</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Giao hàng online</span>
-            <span class="stat-value text-warning">{{ stats.webCount }}</span>
-          </div>
-          <div class="stat-icon-wrapper yellow">🌐</div>
-        </div>
-      </div>
 
       <!-- Filter & Search Bar -->
       <div class="filter-card">
@@ -117,8 +86,8 @@
                 <td class="text-muted">{{ formatDateTime(inv.createdDate) }}</td>
                 <td class="text-right font-bold text-dark">{{ formatPrice(inv.totalAmount) }}</td>
                 <td class="col-actions-cell">
-                  <button @click="openInvoiceModal(inv)" class="btn-action view" title="Xem chi tiết">Chi tiết</button>
-                  <button @click="printInvoiceDirect(inv)" class="btn-action print" title="In hóa đơn">In 🖨️</button>
+                  <button @click="openInvoiceModal(inv)" class="btn-action view" title="Xem chi tiết hóa đơn">👁️</button>
+                  <button @click="printInvoiceDirect(inv)" class="btn-action print" title="In hóa đơn">🖨️</button>
                 </td>
               </tr>
               <tr v-if="invoices.length === 0">
@@ -219,39 +188,48 @@
 
               <div class="receipt-summary-block">
                 <div class="receipt-sum-row">
-                  <span>Tổng tiền hàng:</span>
-                  <span>{{ formatPrice(getInvoiceSubtotal(selectedInvoice)) }}</span>
+                  <span>1. Giá niêm yết:</span>
+                  <span>{{ formatPrice(getInvoiceOriginalTotal(selectedInvoice)) }}</span>
                 </div>
-                <!-- Voucher discount row -->
-                <div v-if="selectedInvoice.tienGiamGia - (selectedInvoice.tienGiamGiaThanhVien || 0) > 0" class="receipt-sum-row text-red">
-                  <span>
-                    Giảm giá Voucher 
-                    <span class="voucher-code-badge clickable-badge" v-if="selectedInvoice.voucherCode" @click="viewVoucherDetails(selectedInvoice.voucherCode)">
-                      {{ selectedInvoice.voucherCode }}
-                    </span>
-                    <span v-if="selectedInvoice.voucherGiaTriGiam" class="text-xs">
-                      ({{ selectedInvoice.voucherLoaiVoucher == 0 ? `Giảm ${selectedInvoice.voucherGiaTriGiam}%` : `Giảm ${formatPrice(selectedInvoice.voucherGiaTriGiam)}` }})
-                    </span>:
-                  </span>
-                  <span>- {{ formatPrice(selectedInvoice.tienGiamGia - (selectedInvoice.tienGiamGiaThanhVien || 0)) }}</span>
+                
+                <div class="receipt-sum-row text-red">
+                  <span>2. Giảm KM sản phẩm:</span>
+                  <span>- {{ formatPrice(getInvoiceCampaignDiscount(selectedInvoice)) }}</span>
                 </div>
 
-                <!-- Member Rank discount row -->
-                <div v-if="(selectedInvoice.tienGiamGiaThanhVien || 0) > 0" class="receipt-sum-row text-red">
+                <div class="receipt-sum-row font-bold" style="border-top: 1px dashed #ddd; border-bottom: 1px dashed #ddd; padding: 4px 0;">
+                  <span>3. Tạm tính (Giá bán):</span>
+                  <span>{{ formatPrice(getInvoiceSubtotal(selectedInvoice)) }}</span>
+                </div>
+
+                <div class="receipt-sum-row text-red">
                   <span>
-                    Ưu đãi hạng 
-                    <strong class="text-xs font-bold" style="background-color: #e0f2fe; color: #0369a1; padding: 0.1rem 0.3rem; border-radius: 3px; margin-left: 0.25rem;">
+                    4. Giảm thành viên
+                    <strong class="text-xs font-bold" style="background-color: #e0f2fe; color: #0369a1; padding: 0.1rem 0.3rem; border-radius: 3px; margin-left: 0.25rem;" v-if="selectedInvoice.hangThanhVien">
                       {{ selectedInvoice.hangThanhVien }}
-                    </strong>
-                    <span class="text-xs" style="margin-left: 0.25rem;">
-                      ({{ getMemberRankPercent(selectedInvoice.hangThanhVien) }})
+                    </strong>:
+                  </span>
+                  <span>- {{ formatPrice(selectedInvoice.tienGiamGiaThanhVien || 0) }}</span>
+                </div>
+
+                <div class="receipt-sum-row text-red">
+                  <span>
+                    5. Giảm Voucher
+                    <span class="voucher-code-badge clickable-badge" v-if="selectedInvoice.voucherCode" @click="viewVoucherDetails(selectedInvoice.voucherCode)" style="background-color: #fee2e2; color: #ef4444; padding: 0.1rem 0.3rem; border-radius: 3px; margin-left: 0.25rem;">
+                      {{ selectedInvoice.voucherCode }}
                     </span>:
                   </span>
-                  <span>- {{ formatPrice(selectedInvoice.tienGiamGiaThanhVien) }}</span>
+                  <span>- {{ formatPrice(getInvoiceVoucherDiscount(selectedInvoice)) }}</span>
                 </div>
-                <div class="receipt-sum-row highlight">
-                  <span>Khách phải trả:</span>
-                  <span class="font-bold text-lg">{{ formatPrice(selectedInvoice.totalAmount) }}</span>
+
+                <div class="receipt-sum-row text-red">
+                  <span>6. Giảm giá thủ công:</span>
+                  <span>- {{ formatPrice(getInvoiceManualDiscount(selectedInvoice)) }}</span>
+                </div>
+
+                <div class="receipt-sum-row highlight" style="border-top: 2px solid #333; padding-top: 8px; margin-top: 6px;">
+                  <span class="font-bold text-base">7. Khách phải trả (Thực tế):</span>
+                  <span class="font-bold text-xl" style="color: var(--accent-color);">{{ formatPrice(selectedInvoice.totalAmount) }}</span>
                 </div>
               </div>
 
@@ -339,8 +317,7 @@ async function fetchInvoices() {
     invoices.value = response.value ? response.value.content : (response.data ? response.data.content : []);
     totalPages.value = response.value ? response.value.totalPages : (response.data ? response.data.totalPages : 0);
     
-    await computeStatistics();
-  } catch (error) {
+      } catch (error) {
     console.error('Lỗi khi nạp danh sách hóa đơn:', error);
   } finally {
     loading.value = false;
@@ -355,25 +332,6 @@ function viewCustomerDetails(keyword) {
 function viewVoucherDetails(code) {
   if (!code) return;
   router.push('/admin/vouchers?keyword=' + code);
-}
-
-// Compute metrics based on all completed invoices
-async function computeStatistics() {
-  try {
-    // Get all completed records
-    const response = await orderService.getOrders({ page: 0, size: 1000 });
-    const list = response.value ? response.value.content : (response.data ? response.data.content : []);
-    
-    // Filter completed transactions: POS sales (starts with HD-POS-) OR online sales at status 3
-    const completedList = list.filter(o => o.orderCode.startsWith('HD-POS-') || o.status === 3);
-    
-    stats.value.totalCount = completedList.length;
-    stats.value.totalRevenue = completedList.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-    stats.value.posCount = completedList.filter(o => o.orderCode.startsWith('HD-POS-')).length;
-    stats.value.webCount = completedList.filter(o => !o.orderCode.startsWith('HD-POS-')).length;
-  } catch (error) {
-    console.error('Lỗi tính toán thống kê hóa đơn:', error);
-  }
 }
 
 // Handle debounced search input
@@ -542,22 +500,38 @@ function printInvoice() {
   printWindow.document.close();
 }
 
-// Helpers
-function formatPrice(value) {
-  if (value === undefined || value === null) return '0đ';
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
+import { formatPrice, formatDateTime } from '../utils/format';
+
+function getInvoiceOriginalTotal(inv) {
+  if (!inv || !inv.orderDetails) return 0;
+  return inv.orderDetails.reduce((sum, item) => sum + (item.giaNiemYet || item.unitPrice) * item.quantity, 0);
 }
 
-function formatDateTime(dateStr) {
-  if (!dateStr) return 'Chưa rõ';
-  const date = new Date(dateStr);
-  return date.toLocaleString('vi-VN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
+function getInvoiceCampaignDiscount(inv) {
+  if (!inv || !inv.orderDetails) return 0;
+  return inv.orderDetails.reduce((sum, item) => sum + (Math.max(0, (item.giaNiemYet || item.unitPrice) - item.unitPrice)) * item.quantity, 0);
+}
+
+function getInvoiceVoucherDiscount(inv) {
+  if (!inv) return 0;
+  if (!inv.voucherCode) return 0;
+  const subtotal = getInvoiceSubtotal(inv);
+  let disc = 0;
+  if (inv.voucherLoaiVoucher == 1) {
+    disc = inv.voucherGiaTriGiam;
+  } else if (inv.voucherLoaiVoucher == 0) {
+    disc = subtotal * (inv.voucherGiaTriGiam / 100);
+  }
+  const maxVoucherDisc = Math.max(0, (inv.tienGiamGia || 0) - (inv.tienGiamGiaThanhVien || 0));
+  return Math.min(disc, maxVoucherDisc);
+}
+
+function getInvoiceManualDiscount(inv) {
+  if (!inv) return 0;
+  const totalGiam = inv.tienGiamGia || 0;
+  const memberGiam = inv.tienGiamGiaThanhVien || 0;
+  const voucherGiam = getInvoiceVoucherDiscount(inv);
+  return Math.max(0, totalGiam - memberGiam - voucherGiam);
 }
 
 function getInvoiceSubtotal(inv) {

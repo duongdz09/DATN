@@ -181,10 +181,7 @@ async function loadDashboardData() {
   }
 }
 
-function formatPrice(value) {
-  if (value === undefined || value === null) return '0đ';
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
-}
+import { formatPrice } from '../utils/format';
 
 function getStatusText(status) {
   switch (status) {

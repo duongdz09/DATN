@@ -920,6 +920,51 @@ public class DataInitializer implements CommandLineRunner {
                 hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a").laAnhChinh(true).thuTuHienThi(1).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("ADI-DRST-RED-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đỏ")).findFirst().get()).giaNiemYet(new BigDecimal("3400000")).giaBan(new BigDecimal("2900000")).giaNhap(new BigDecimal("1600000")).soLuongTon(12).mucTonKhoToiThieu(5).build());
             }
+
+            // Product 31: Giày Thể Thao Biti’s Hunter Core LiteFoam 3.0 - Original Edition 2K24 Nam
+            if (sanPhamRepository.findByDuongDanTinh("giay-the-thao-bitis-hunter-core-litefoam-3-0-original-edition-2k24-nam").isEmpty()) {
+                SanPham sp31 = SanPham.builder()
+                        .tenSanPham("Giày Thể Thao Biti’s Hunter Core LiteFoam 3.0 - Original Edition 2K24 Nam")
+                        .duongDanTinh("giay-the-thao-bitis-hunter-core-litefoam-3-0-original-edition-2k24-nam")
+                        .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().contains("Biti's")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Sneaker")).findFirst().get())
+                        .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Phylon")).findFirst().get())
+                        .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
+                        .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
+                        .moTaChiTiet("Biti's Hunter Core LiteFoam 3.0 thế hệ mới siêu nhẹ và đàn hồi vượt trội.")
+                        .khoiLuongGram(280)
+                        .tieuDeSeo("Giày Biti's Hunter Core LiteFoam 3.0")
+                        .moTaSeo("Mua Giày Biti's Hunter Core LiteFoam 3.0 chính hãng.")
+                        .trangThai((byte) 1)
+                        .gioiTinh(GioiTinh.NAM)
+                        .build();
+                sp31 = sanPhamRepository.save(sp31);
+
+                // Add Images - Màu Trắng
+                MauSac whiteColor = colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get();
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Trang/hsm007801trg-1_b344b11091f4434b80d6af039c9faf21_large.webp").laAnhChinh(true).thuTuHienThi(1).mauSac(whiteColor).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Trang/hsm007801trg-2_51902a62cecb4fb68730b718607b4a55_large.webp").laAnhChinh(false).thuTuHienThi(2).mauSac(whiteColor).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Trang/hsm007801trg-3_8045a69934a14b9d8ccbee44bbadca62_large.webp").laAnhChinh(false).thuTuHienThi(3).mauSac(whiteColor).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Trang/hsm007801trg-4_0418e7eec94b4c8498234dc8a0ed840c_large.webp").laAnhChinh(false).thuTuHienThi(4).mauSac(whiteColor).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Trang/hsm007801trg-5_0aeec6152244474e97291c3199312441_large.webp").laAnhChinh(false).thuTuHienThi(5).mauSac(whiteColor).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Trang/hsm007801trg-6_dbd1d0292cdb4dda9ec53e339945a998_large.webp").laAnhChinh(false).thuTuHienThi(6).mauSac(whiteColor).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Trang/hsm007801trg-7_8ebdf3e9450842b1a206db19b02f28e3_large.webp").laAnhChinh(false).thuTuHienThi(7).mauSac(whiteColor).build());
+
+                // Add Images - Màu Xám
+                MauSac greyColor = colors.stream().filter(c -> c.getTenMau().equals("Xám")).findFirst().get();
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Xam/hsm007801xam-1_a589b3ae74fe429b8faca7f5f3008795_large.webp").laAnhChinh(false).thuTuHienThi(8).mauSac(greyColor).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Xam/hsm007801xam-2_e35ee55dadb2466d851c17d8de091b65_large.webp").laAnhChinh(false).thuTuHienThi(9).mauSac(greyColor).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Xam/hsm007801xam-4_f6f6e943a033433282f5dbaf965dc102_large.webp").laAnhChinh(false).thuTuHienThi(10).mauSac(greyColor).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Xam/hsm007801xam-5_9e3ceb79be704a8fbba4bb4a906a6a9d_large.webp").laAnhChinh(false).thuTuHienThi(11).mauSac(greyColor).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Xam/hsm007801xam-6_a2066d4ee3df475cb71160a504b01677_large.webp").laAnhChinh(false).thuTuHienThi(12).mauSac(greyColor).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Xam/hsm007801xam-7_2635ef1ee15241d4821efae52c7148dd_large.webp").laAnhChinh(false).thuTuHienThi(13).mauSac(greyColor).build());
+
+                // Add variants
+                for (int sz : Arrays.asList(39, 40, 41, 42)) {
+                    sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp31).maSku("BTS-HT30-WHT-" + sz).kichCo(sizes.stream().filter(s -> s.getGiaTri() == sz).findFirst().get()).mauSac(whiteColor).giaNiemYet(new BigDecimal("1200000")).giaBan(new BigDecimal("1050000")).giaNhap(new BigDecimal("600000")).soLuongTon(15).mucTonKhoToiThieu(5).build());
+                    sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp31).maSku("BTS-HT30-GRY-" + sz).kichCo(sizes.stream().filter(s -> s.getGiaTri() == sz).findFirst().get()).mauSac(greyColor).giaNiemYet(new BigDecimal("1200000")).giaBan(new BigDecimal("1050000")).giaNhap(new BigDecimal("600000")).soLuongTon(15).mucTonKhoToiThieu(5).build());
+                }
+            }
         }
 
         // 9. Seed DotGiamGia (Promotions)

@@ -10,37 +10,6 @@
         <button @click="openCreateModal" class="btn-primary-admin">+ Thêm mới khách hàng</button>
       </div>
 
-      <!-- Stats Grid -->
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Tổng khách hàng</span>
-            <span class="stat-value">{{ stats.total }}</span>
-          </div>
-          <div class="stat-icon-wrapper blue">👥</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Đang hoạt động</span>
-            <span class="stat-value text-success">{{ stats.active }}</span>
-          </div>
-          <div class="stat-icon-wrapper green">✅</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Tổng điểm tích lũy</span>
-            <span class="stat-value">{{ stats.totalPoints }}</span>
-          </div>
-          <div class="stat-icon-wrapper orange">🏆</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Thành viên Diamond</span>
-            <span class="stat-value text-purple">{{ stats.diamond }}</span>
-          </div>
-          <div class="stat-icon-wrapper purple">💎</div>
-        </div>
-      </div>
 
       <!-- Filter & Search Bar -->
       <div class="filter-card">
@@ -144,14 +113,14 @@
                   </span>
                 </td>
                 <td class="col-actions-cell">
-                  <router-link :to="`/admin/invoices?keyword=${c.soDienThoai}`" class="btn-action edit" style="text-decoration: none; display: inline-block; background-color: rgba(16, 185, 129, 0.08); color: #10b981; margin-right: 0.25rem;">
-                    📄 Lịch sử
+                  <router-link :to="`/admin/invoices?keyword=${c.soDienThoai}`" class="btn-action view" title="Xem lịch sử hóa đơn">
+                    📄
                   </router-link>
-                  <button @click="openPointModal(c)" class="btn-action point" style="background-color: rgba(245, 158, 11, 0.1); color: #f59e0b; border: none; margin-right: 0.25rem;">
-                    ⭐️ Điểm
+                  <button @click="openPointModal(c)" class="btn-action point" title="Tích lũy & lịch sử điểm">
+                    ⭐️
                   </button>
-                  <button @click="openEditModal(c)" class="btn-action edit">Sửa</button>
-                  <button @click="deleteCustomer(c.id)" class="btn-action delete">Xóa</button>
+                  <button @click="openEditModal(c)" class="btn-action edit" title="Sửa thông tin">✏️</button>
+                  <button @click="deleteCustomer(c.id)" class="btn-action delete" title="Xóa khách hàng">🗑️</button>
                 </td>
               </tr>
               <tr v-if="customers.length === 0">
@@ -481,28 +450,10 @@ async function fetchCustomers() {
     const response = await customerService.getCustomers(params);
     customers.value = response.value ? response.value.content : (response.data ? response.data.content : []);
     totalPages.value = response.value ? response.value.totalPages : (response.data ? response.data.totalPages : 0);
-    
-    await computeStatistics();
   } catch (error) {
     console.error('Lỗi khi nạp danh sách khách hàng:', error);
   } finally {
     loading.value = false;
-  }
-}
-
-// Compute helper stats
-async function computeStatistics() {
-  try {
-    // Get all records for stat compilation (handled locally in frontend or from page metadata)
-    const response = await customerService.getCustomers({ page: 0, size: 1000 });
-    const list = response.value ? response.value.content : (response.data ? response.data.content : []);
-    
-    stats.value.total = list.length;
-    stats.value.active = list.filter(c => c.trangThaiHoatDong).length;
-    stats.value.totalPoints = list.reduce((sum, c) => sum + (c.diemTichLuy || 0), 0);
-    stats.value.diamond = list.filter(c => c.hangThanhVien === 'DIAMOND').length;
-  } catch (error) {
-    console.error('Lỗi tính toán thống kê:', error);
   }
 }
 
@@ -537,7 +488,7 @@ async function toggleCustomerStatus(customer) {
       trangThaiHoatDong: customer.trangThaiHoatDong
     });
     
-    await computeStatistics();
+
   } catch (error) {
     console.error('Lỗi chuyển đổi trạng thái:', error);
     // revert
@@ -667,8 +618,10 @@ async function submitForm() {
   try {
     if (isEdit.value) {
       await customerService.updateCustomer(selectedCustomerId.value, form.value);
+      alert('Cập nhật khách hàng thành công!');
     } else {
       await customerService.createCustomer(form.value);
+      alert('Thêm mới khách hàng thành công!');
     }
     
     closeModal();

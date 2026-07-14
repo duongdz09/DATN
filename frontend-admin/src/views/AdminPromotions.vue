@@ -10,30 +10,6 @@
         <button @click="openCreateModal" class="btn-primary-admin">+ Thêm chiến dịch mới</button>
       </div>
 
-      <!-- Stats Grid -->
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Tổng chiến dịch</span>
-            <span class="stat-value">{{ stats.total }}</span>
-          </div>
-          <div class="stat-icon-wrapper blue">🏷️</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Đang hoạt động</span>
-            <span class="stat-value text-success">{{ stats.active }}</span>
-          </div>
-          <div class="stat-icon-wrapper green">⚡</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Sắp diễn ra</span>
-            <span class="stat-value text-warning">{{ stats.upcoming }}</span>
-          </div>
-          <div class="stat-icon-wrapper yellow">📅</div>
-        </div>
-      </div>
 
       <!-- Filter & Search Bar -->
       <div class="filter-card">
@@ -146,8 +122,8 @@
                     </div>
                   </td>
                   <td class="col-actions-cell">
-                    <button @click="openEditModal(p)" class="btn-action edit">Sửa</button>
-                    <button @click="deletePromotion(p.id)" class="btn-action delete">Xóa</button>
+                    <button @click="openEditModal(p)" class="btn-action edit" title="Sửa chiến dịch">✏️</button>
+                    <button @click="deletePromotion(p.id)" class="btn-action delete" title="Xóa chiến dịch">🗑️</button>
                   </td>
                 </tr>
                 <tr v-if="expandedPromoIds.includes(p.id)" class="expand-row">
@@ -444,8 +420,6 @@ async function fetchPromotions() {
     const response = await promotionService.getPromotions(params);
     promotions.value = response.value ? response.value.content : (response.data ? response.data.content : []);
     totalPages.value = response.value ? response.value.totalPages : (response.data ? response.data.totalPages : 0);
-    
-    await computeStatistics();
   } catch (error) {
     console.error('Lỗi khi nạp danh sách đợt giảm giá:', error);
   } finally {
@@ -473,28 +447,6 @@ async function fetchProducts() {
     productsList.value = response.value ? response.value.content : (response.data ? response.data.content : []);
   } catch (error) {
     console.error('Lỗi khi tải danh sách sản phẩm:', error);
-  }
-}
-
-// Compute helper stats
-async function computeStatistics() {
-  try {
-    const response = await promotionService.getPromotions({ page: 0, size: 1000 });
-    const list = response.value ? response.value.content : (response.data ? response.data.content : []);
-    const now = new Date();
-    
-    stats.value.total = list.length;
-    stats.value.active = list.filter(p => {
-      const start = new Date(p.ngayBatDau);
-      const end = new Date(p.ngayKetThuc);
-      return p.trangThai === 1 && now >= start && now <= end;
-    }).length;
-    stats.value.upcoming = list.filter(p => {
-      const start = new Date(p.ngayBatDau);
-      return p.trangThai === 1 && start > now;
-    }).length;
-  } catch (error) {
-    console.error('Lỗi tính toán thống kê giảm giá:', error);
   }
 }
 
@@ -656,7 +608,7 @@ async function togglePromotionStatus(promo) {
     });
     
     promo.trangThai = newStatus;
-    await computeStatistics();
+
     
     // Broadcast status change to POS in real-time
     broadcastPromotionChange();
@@ -759,8 +711,10 @@ async function submitForm() {
   try {
     if (isEdit.value) {
       await promotionService.updatePromotion(selectedPromoId.value, requestPayload);
+      alert('Cập nhật đợt giảm giá thành công!');
     } else {
       await promotionService.createPromotion(requestPayload);
+      alert('Thêm mới đợt giảm giá thành công!');
     }
     
     closeModal();
@@ -814,18 +768,7 @@ function getStatusClass(p) {
   return 'active';
 }
 
-// Helper formatting functions
-function formatDateTime(dateStr) {
-  if (!dateStr) return 'Chưa xác định';
-  const date = new Date(dateStr);
-  return date.toLocaleString('vi-VN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
+import { formatDateTime } from '../utils/format';
 
 function formatForDateTimeInput(date) {
   const pad = (n) => String(n).padStart(2, '0');

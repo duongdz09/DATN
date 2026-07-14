@@ -421,3 +421,98 @@ button {
 .form-input:focus {
   border-color: var(--accent-color);
 }
+
+/* Global MODERN Icon-based CRUD buttons */
+.btn-action, .action-btn {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 1.05rem !important;
+  font-weight: normal !important;
+  cursor: pointer !important;
+  border: none !important;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02) !important;
+  margin-right: 0.25rem !important;
+  text-decoration: none !important;
+}
+
+.btn-action:hover, .action-btn:hover {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Edit / Update style */
+.btn-action.edit, .action-btn.edit {
+  background-color: rgba(59, 130, 246, 0.1) !important;
+  color: #3b82f6 !important;
+}
+.btn-action.edit:hover, .action-btn.edit:hover {
+  background-color: #3b82f6 !important;
+  color: #ffffff !important;
+}
+
+/* Delete / Hide style */
+.btn-action.delete, .action-btn.delete {
+  background-color: rgba(239, 68, 68, 0.1) !important;
+  color: #ef4444 !important;
+}
+.btn-action.delete:hover, .action-btn.delete:hover {
+  background-color: #ef4444 !important;
+  color: #ffffff !important;
+}
+
+/* Restore / Activate style */
+.btn-action.restore, .action-btn.restore, .btn-action.approve, .action-btn.approve {
+  background-color: rgba(16, 185, 129, 0.1) !important;
+  color: #10b981 !important;
+}
+.btn-action.restore:hover, .action-btn.restore:hover, .btn-action.approve:hover, .action-btn.approve:hover {
+  background-color: #10b981 !important;
+  color: #ffffff !important;
+}
+
+/* View Details style */
+.btn-action.view, .action-btn.view {
+  background-color: rgba(99, 102, 241, 0.1) !important;
+  color: #6366f1 !important;
+}
+.btn-action.view:hover, .action-btn.view:hover {
+  background-color: #6366f1 !important;
+  color: #ffffff !important;
+}
+
+/* Points / Star style */
+.btn-action.point, .action-btn.point {
+  background-color: rgba(245, 158, 11, 0.1) !important;
+  color: #f59e0b !important;
+}
+.btn-action.point:hover, .action-btn.point:hover {
+  background-color: #f59e0b !important;
+  color: #ffffff !important;
+}
+
+/* Print style */
+.btn-action.print, .action-btn.print {
+  background-color: rgba(100, 116, 139, 0.1) !important;
+  color: #64748b !important;
+}
+.btn-action.print:hover, .action-btn.print:hover {
+  background-color: #64748b !important;
+  color: #ffffff !important;
+}
+
+/* Cancel style */
+.btn-action.cancel, .action-btn.cancel {
+  background-color: rgba(239, 68, 68, 0.1) !important;
+  color: #ef4444 !important;
+}
+.btn-action.cancel:hover, .action-btn.cancel:hover {
+  background-color: #ef4444 !important;
+  color: #ffffff !important;
+}

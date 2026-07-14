@@ -55,12 +55,16 @@ export const syncPosReservations = (activeReservations) => {
   return api.post('/admin/products/variants/sync-pos-reservations', activeReservations);
 };
 
-/**
- * Tải ảnh sản phẩm lên server
- * @param {FormData} formData Đối tượng FormData chứa danh sách tệp hình ảnh
- */
 export const uploadImages = (formData) => {
   return api.post('/images/upload', formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
   });
 };
+
+/**
+ * Kiểm tra trùng lặp thông tin sản phẩm (tên, mã, SKU)
+ */
+export const checkUnique = (type, value, excludeId) => {
+  return api.get('/admin/products/check-unique', { params: { type, value, excludeId } });
+};
+

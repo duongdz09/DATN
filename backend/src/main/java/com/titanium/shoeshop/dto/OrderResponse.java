@@ -16,6 +16,7 @@ public class OrderResponse {
     private String customerName;
     private String customerPhone;
     private String deliveryAddress;
+    private String email;
     private LocalDateTime createdDate;
     private BigDecimal totalAmount;
     private String paymentMethod;

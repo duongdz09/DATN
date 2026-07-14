@@ -76,20 +76,22 @@
                     </span>
                   </td>
                   <td class="col-actions-cell">
-                    <button @click="viewDetail(imp)" class="btn-action view">Chi tiết</button>
+                    <button @click="viewDetail(imp)" class="btn-action view" title="Xem chi tiết đơn nhập">👁️</button>
                     <button 
                       v-if="imp.trangThai === 0" 
                       @click="approveImport(imp)" 
                       class="btn-action approve"
+                      title="Phê duyệt nhập kho"
                     >
-                      Nhập kho
+                      📥
                     </button>
                     <button 
                       v-if="imp.trangThai === 0" 
                       @click="cancelImport(imp)" 
                       class="btn-action cancel"
+                      title="Hủy đơn nhập"
                     >
-                      Hủy
+                      ❌
                     </button>
                   </td>
                 </tr>
@@ -514,6 +516,7 @@ async function submitImportForm() {
   saving.value = true;
   try {
     await importService.createImport(importForm.value);
+    alert('Tạo phiếu nhập kho thành công!');
     showCreateForm.value = false;
     fetchImports();
     fetchVariantsList(); // refresh variants cache with updated prices
@@ -594,23 +597,7 @@ function goToPage(pIdx) {
   fetchImports();
 }
 
-// Format and Helpers
-function formatDate(dateStr) {
-  if (!dateStr) return 'Chưa rõ';
-  const date = new Date(dateStr);
-  return date.toLocaleString('vi-VN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
-
-function formatPrice(val) {
-  if (val === undefined || val === null) return '0 đ';
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
-}
+import { formatPrice, formatDateTime as formatDate } from '../utils/format';
 
 function getStatusText(status) {
   if (status === 0) return 'Chờ nhập kho';

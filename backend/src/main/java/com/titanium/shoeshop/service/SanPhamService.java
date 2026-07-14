@@ -31,4 +31,16 @@ public interface SanPhamService {
     public Map<Long, Integer> getActivePromotionsMap();
 
     public void syncPosReservations(Map<Long, Integer> activeReservations);
+
+    public boolean existsByTenSanPham(String tenSanPham);
+
+    public boolean existsByTenSanPhamAndIdNot(String tenSanPham, Long id);
+
+    public boolean existsByMaSanPham(String maSanPham);
+
+    public boolean existsByMaSanPhamAndIdNot(String maSanPham, Long id);
+
+    public boolean existsByMaSku(String maSku);
+
+    public boolean isSkuUnique(String maSku, Long excludeVariantId);
 }

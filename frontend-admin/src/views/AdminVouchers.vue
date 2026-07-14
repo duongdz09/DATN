@@ -10,37 +10,6 @@
         <button @click="openCreateModal" class="btn-primary-admin">+ Thêm voucher mới</button>
       </div>
 
-      <!-- Stats Grid -->
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Tổng voucher</span>
-            <span class="stat-value">{{ stats.total }}</span>
-          </div>
-          <div class="stat-icon-wrapper blue">🎟️</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Đang kích hoạt</span>
-            <span class="stat-value text-success">{{ stats.active }}</span>
-          </div>
-          <div class="stat-icon-wrapper green">✅</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Đã hết hạn</span>
-            <span class="stat-value text-danger-custom">{{ stats.expired }}</span>
-          </div>
-          <div class="stat-icon-wrapper red">⏰</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Tổng lượt còn lại</span>
-            <span class="stat-value text-warning">{{ stats.totalQuantity }}</span>
-          </div>
-          <div class="stat-icon-wrapper yellow">📦</div>
-        </div>
-      </div>
 
       <!-- Filter & Search Bar -->
       <div class="filter-card">
@@ -173,8 +142,8 @@
                   </div>
                 </td>
                 <td class="col-actions-cell">
-                  <button @click="openEditModal(v)" class="btn-action edit">Sửa</button>
-                  <button @click="deleteVoucher(v.id)" class="btn-action delete">Xóa</button>
+                  <button @click="openEditModal(v)" class="btn-action edit" title="Sửa voucher">✏️</button>
+                  <button @click="deleteVoucher(v.id)" class="btn-action delete" title="Xóa voucher">🗑️</button>
                 </td>
               </tr>
               <tr v-if="filteredVouchers.length === 0">
@@ -598,35 +567,10 @@ async function fetchVouchers() {
     vouchers.value = data ? data.content : [];
     totalPages.value = data ? data.totalPages : 0;
     
-    await computeStatistics();
-  } catch (error) {
+      } catch (error) {
     console.error('Lỗi khi nạp danh sách mã giảm giá:', error);
   } finally {
     loading.value = false;
-  }
-}
-
-// Compute helper stats
-async function computeStatistics() {
-  try {
-    const response = await voucherService.getVouchers({ page: 0, size: 1000 });
-    const data = response.value || response.data;
-    const list = data ? data.content : [];
-    const now = new Date();
-    
-    stats.value.total = list.length;
-    stats.value.active = list.filter(v => {
-      const start = new Date(v.ngayBatDau);
-      const end = new Date(v.ngayKetThuc);
-      return v.trangThai === 1 && now >= start && now <= end;
-    }).length;
-    stats.value.expired = list.filter(v => {
-      const end = new Date(v.ngayKetThuc);
-      return now > end;
-    }).length;
-    stats.value.totalQuantity = list.reduce((sum, v) => sum + (v.soLuong || 0), 0);
-  } catch (error) {
-    console.error('Lỗi tính toán thống kê voucher:', error);
   }
 }
 
@@ -681,7 +625,7 @@ async function toggleVoucherStatus(voucher) {
     });
     
     voucher.trangThai = newStatus;
-    await computeStatistics();
+
     broadcastVoucherChange();
   } catch (error) {
     console.error('Lỗi chuyển đổi trạng thái voucher:', error);
@@ -795,8 +739,10 @@ async function submitForm() {
   try {
     if (isEdit.value) {
       await voucherService.updateVoucher(selectedVoucherId.value, requestPayload);
+      alert('Cập nhật voucher thành công!');
     } else {
       await voucherService.createVoucher(requestPayload);
+      alert('Thêm mới voucher thành công!');
     }
     
     closeModal();
@@ -848,23 +794,7 @@ function getStatusClass(v) {
   return 'active';
 }
 
-// Helper formatting functions
-function formatCurrency(val) {
-  if (!val && val !== 0) return '0đ';
-  return Number(val).toLocaleString('vi-VN') + 'đ';
-}
-
-function formatDateTime(dateStr) {
-  if (!dateStr) return 'Chưa xác định';
-  const date = new Date(dateStr);
-  return date.toLocaleString('vi-VN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
+import { formatPrice as formatCurrency, formatDateTime } from '../utils/format';
 
 function formatForDateTimeInput(date) {
   const pad = (n) => String(n).padStart(2, '0');

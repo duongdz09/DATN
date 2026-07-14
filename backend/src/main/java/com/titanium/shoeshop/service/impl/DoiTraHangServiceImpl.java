@@ -27,8 +27,8 @@ public class DoiTraHangServiceImpl implements DoiTraHangService {
     private final NguoiDungRepository nguoiDungRepository;
 
     @Transactional(readOnly = true)
-    public Page<DoiTraHangResponse> getDoiTraRequests(String keyword, Integer status, Pageable pageable) {
-        Page<DoiTraHang> list = doiTraHangRepository.searchDoiTra(keyword, status, pageable);
+    public Page<DoiTraHangResponse> getDoiTraRequests(String keyword, Integer status, Integer requestType, Pageable pageable) {
+        Page<DoiTraHang> list = doiTraHangRepository.searchDoiTra(keyword, status, requestType, pageable);
         return list.map(this::mapToResponse);
     }
 

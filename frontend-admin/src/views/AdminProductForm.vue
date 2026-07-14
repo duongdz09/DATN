@@ -38,8 +38,12 @@
                     v-model="productForm.tenSanPham" 
                     placeholder="Ví dụ: Giày Sneaker Nam Thể Thao Nike Air Max"
                     class="form-input" 
+                    :class="{'form-input-error': errors.tenSanPham}"
+                    @input="validateTenSanPham"
+                    @blur="onTenSanPhamBlur"
                     required
                   />
+                  <span v-if="errors.tenSanPham" class="error-text-inline">{{ errors.tenSanPham }}</span>
                 </div>
                 <div class="form-group col-half">
                   <label class="form-label">Mã sản phẩm</label>
@@ -48,48 +52,57 @@
                     v-model="productForm.maSanPham" 
                     placeholder="Ví dụ: SP-AM90 (Tự sinh nếu để trống)"
                     class="form-input" 
+                    :class="{'form-input-error': errors.maSanPham}"
+                    @input="validateMaSanPham"
+                    @blur="onMaSanPhamBlur"
                   />
+                  <span v-if="errors.maSanPham" class="error-text-inline">{{ errors.maSanPham }}</span>
                 </div>
               </div>
 
               <div class="form-row">
                 <div class="form-group col-half">
                   <label class="form-label required">Thương hiệu</label>
-                  <select v-model="productForm.idThuongHieu" class="form-select" required>
+                  <select v-model="productForm.idThuongHieu" class="form-select" :class="{'form-input-error': errors.idThuongHieu}" @change="validateIdThuongHieu" required>
                     <option :value="null" disabled>Chọn thương hiệu</option>
                     <option v-for="b in attributes.brands" :key="b.id" :value="b.id">{{ b.name }}</option>
                   </select>
+                  <span v-if="errors.idThuongHieu" class="error-text-inline">{{ errors.idThuongHieu }}</span>
                 </div>
                 <div class="form-group col-half">
                   <label class="form-label required">Danh mục</label>
-                  <select v-model="productForm.idDanhMuc" class="form-select" required>
+                  <select v-model="productForm.idDanhMuc" class="form-select" :class="{'form-input-error': errors.idDanhMuc}" @change="validateIdDanhMuc" required>
                     <option :value="null" disabled>Chọn danh mục</option>
                     <option v-for="c in attributes.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
                   </select>
+                  <span v-if="errors.idDanhMuc" class="error-text-inline">{{ errors.idDanhMuc }}</span>
                 </div>
               </div>
 
               <div class="form-row-triple">
                 <div class="form-group">
                   <label class="form-label required">Đế giày</label>
-                  <select v-model="productForm.idDeGiay" class="form-select" required>
+                  <select v-model="productForm.idDeGiay" class="form-select" :class="{'form-input-error': errors.idDeGiay}" @change="validateIdDeGiay" required>
                     <option :value="null" disabled>Chọn loại đế</option>
                     <option v-for="s in attributes.soles" :key="s.id" :value="s.id">{{ s.name }}</option>
                   </select>
+                  <span v-if="errors.idDeGiay" class="error-text-inline">{{ errors.idDeGiay }}</span>
                 </div>
                 <div class="form-group">
                   <label class="form-label required">Chất liệu</label>
-                  <select v-model="productForm.idChatLieu" class="form-select" required>
+                  <select v-model="productForm.idChatLieu" class="form-select" :class="{'form-input-error': errors.idChatLieu}" @change="validateIdChatLieu" required>
                     <option :value="null" disabled>Chọn chất liệu</option>
                     <option v-for="m in attributes.materials" :key="m.id" :value="m.id">{{ m.name }}</option>
                   </select>
+                  <span v-if="errors.idChatLieu" class="error-text-inline">{{ errors.idChatLieu }}</span>
                 </div>
                 <div class="form-group">
                   <label class="form-label required">Cổ giày</label>
-                  <select v-model="productForm.idCoGiay" class="form-select" required>
+                  <select v-model="productForm.idCoGiay" class="form-select" :class="{'form-input-error': errors.idCoGiay}" @change="validateIdCoGiay" required>
                     <option :value="null" disabled>Chọn loại cổ</option>
                     <option v-for="c in attributes.collars" :key="c.id" :value="c.id">{{ c.name }}</option>
                   </select>
+                  <span v-if="errors.idCoGiay" class="error-text-inline">{{ errors.idCoGiay }}</span>
                 </div>
               </div>
 
@@ -101,9 +114,13 @@
                     v-model.number="productForm.khoiLuongGram" 
                     placeholder="Ví dụ: 350"
                     class="form-input" 
+                    :class="{'form-input-error': errors.khoiLuongGram}"
                     min="1"
+                    @input="validateKhoiLuongGram"
+                    @blur="validateKhoiLuongGram"
                     required
                   />
+                  <span v-if="errors.khoiLuongGram" class="error-text-inline">{{ errors.khoiLuongGram }}</span>
                 </div>
                 <div class="form-group">
                   <label class="form-label required">Đối tượng (Giới tính)</label>
@@ -123,13 +140,18 @@
               </div>
 
               <div class="form-group">
-                <label class="form-label">Mô tả sản phẩm</label>
+                <label class="form-label required">Mô tả sản phẩm</label>
                 <textarea 
                   v-model="productForm.moTaChiTiet" 
                   placeholder="Nhập thông số kỹ thuật, chất liệu, tính năng nổi bật..."
                   class="form-textarea"
+                  :class="{'form-input-error': errors.moTaChiTiet}"
                   rows="5"
+                  @input="validateMoTaChiTiet"
+                  @blur="onMoTaChiTietBlur"
+                  required
                 ></textarea>
+                <span v-if="errors.moTaChiTiet" class="error-text-inline">{{ errors.moTaChiTiet }}</span>
               </div>
             </div>
 
@@ -143,7 +165,11 @@
                   v-model="productForm.tieuDeSeo" 
                   placeholder="Nhập tiêu đề hiển thị trên kết quả tìm kiếm..."
                   class="form-input"
+                  :class="{'form-input-error': errors.tieuDeSeo}"
+                  @input="validateTieuDeSeo"
+                  @blur="onTieuDeSeoBlur"
                 />
+                <span v-if="errors.tieuDeSeo" class="error-text-inline">{{ errors.tieuDeSeo }}</span>
               </div>
               <div class="form-group">
                 <label class="form-label">Mô tả SEO</label>
@@ -151,8 +177,12 @@
                   v-model="productForm.moTaSeo" 
                   placeholder="Mô tả ngắn gọn về sản phẩm để tăng tỷ lệ click (dưới 160 ký tự)..."
                   class="form-textarea"
+                  :class="{'form-input-error': errors.moTaSeo}"
                   rows="2"
+                  @input="validateMoTaSeo"
+                  @blur="onMoTaSeoBlur"
                 ></textarea>
+                <span v-if="errors.moTaSeo" class="error-text-inline">{{ errors.moTaSeo }}</span>
               </div>
             </div>
           </div>
@@ -308,8 +338,17 @@
                 </div>
               </div>
 
+              <div v-if="bulkForm.defaultGiaNhap > bulkForm.defaultGiaBan" class="bulk-warning-message">
+                ⚠️ Giá nhập lớn hơn giá bán
+              </div>
+
               <div class="bulk-actions">
-                <button type="button" @click="generateVariantMatrix" class="btn-apply-bulk">
+                <button 
+                  type="button" 
+                  @click="generateVariantMatrix" 
+                  class="btn-apply-bulk"
+                  :disabled="bulkForm.defaultGiaNhap > bulkForm.defaultGiaBan"
+                >
                   Khởi tạo biến thể & Thêm vào bảng
                 </button>
               </div>
@@ -335,20 +374,22 @@
               <tbody>
                 <tr v-for="(v, index) in productForm.bienTheList" :key="index">
                   <td>
-                    <select v-model="v.idMauSac" class="table-select" @change="generateSkuForIndex(index)">
+                    <select v-model="v.idMauSac" class="table-select" :class="{'form-input-error': errors.bienTheList[index] && errors.bienTheList[index].idMauSac}" @change="() => { generateSkuForIndex(index); validateVariant(index); }">
                       <option :value="null" disabled>Chọn màu</option>
                       <option v-for="c in attributes.colors" :key="c.id" :value="c.id">
                         {{ c.name }}
                       </option>
                     </select>
+                    <span v-if="errors.bienTheList[index] && errors.bienTheList[index].idMauSac" class="error-text-inline">{{ errors.bienTheList[index].idMauSac }}</span>
                   </td>
                   <td>
-                    <select v-model="v.idKichCo" class="table-select" @change="generateSkuForIndex(index)">
+                    <select v-model="v.idKichCo" class="table-select" :class="{'form-input-error': errors.bienTheList[index] && errors.bienTheList[index].idKichCo}" @change="() => { generateSkuForIndex(index); validateVariant(index); }">
                       <option :value="null" disabled>Chọn size</option>
                       <option v-for="s in attributes.sizes" :key="s.id" :value="s.id">
                         {{ s.value }}
                       </option>
                     </select>
+                    <span v-if="errors.bienTheList[index] && errors.bienTheList[index].idKichCo" class="error-text-inline">{{ errors.bienTheList[index].idKichCo }}</span>
                   </td>
                   <td>
                     <div class="sku-input-wrapper">
@@ -356,62 +397,86 @@
                         type="text" 
                         v-model="v.maSku" 
                         class="table-input sku-input" 
+                        :class="{'form-input-error': errors.bienTheList[index] && errors.bienTheList[index].maSku}"
                         placeholder="Ví dụ: NKE-AM-BLK-42"
+                        @input="validateVariant(index)"
+                        @blur="onVariantSkuBlur(index)"
                       />
                       <button 
                         type="button" 
                         class="btn-gen-sku-single" 
                         title="Tự động tạo mã SKU"
-                        @click="generateSkuForIndex(index)"
+                        @click="() => { generateSkuForIndex(index); validateVariant(index); }"
                       >
                         ⚡
                       </button>
                     </div>
+                    <span v-if="errors.bienTheList[index] && errors.bienTheList[index].maSku" class="error-text-inline">{{ errors.bienTheList[index].maSku }}</span>
                   </td>
                   <td>
                     <input 
                       type="number" 
                       v-model.number="v.giaNhap" 
                       class="table-input" 
+                      :class="{'form-input-error': errors.bienTheList[index] && errors.bienTheList[index].giaNhap}"
                       min="0"
                       placeholder="0"
+                      @input="validateVariant(index)"
+                      @blur="validateVariant(index)"
                     />
+                    <span v-if="errors.bienTheList[index] && errors.bienTheList[index].giaNhap" class="error-text-inline">{{ errors.bienTheList[index].giaNhap }}</span>
                   </td>
                   <td>
                     <input 
                       type="number" 
                       v-model.number="v.giaNiemYet" 
                       class="table-input" 
+                      :class="{'form-input-error': errors.bienTheList[index] && errors.bienTheList[index].giaNiemYet}"
                       min="0"
                       placeholder="0"
+                      @input="validateVariant(index)"
+                      @blur="validateVariant(index)"
                     />
+                    <span v-if="errors.bienTheList[index] && errors.bienTheList[index].giaNiemYet" class="error-text-inline">{{ errors.bienTheList[index].giaNiemYet }}</span>
                   </td>
                   <td>
                     <input 
                       type="number" 
                       v-model.number="v.giaBan" 
                       class="table-input" 
+                      :class="{'form-input-error': errors.bienTheList[index] && errors.bienTheList[index].giaBan}"
                       min="0"
                       placeholder="0"
+                      @input="validateVariant(index)"
+                      @blur="validateVariant(index)"
                     />
+                    <span v-if="errors.bienTheList[index] && errors.bienTheList[index].giaBan" class="error-text-inline">{{ errors.bienTheList[index].giaBan }}</span>
                   </td>
                   <td>
                     <input 
                       type="number" 
                       v-model.number="v.soLuongTon" 
                       class="table-input" 
+                      :class="{'form-input-error': errors.bienTheList[index] && errors.bienTheList[index].soLuongTon}"
                       min="0"
                       placeholder="0"
+                      @input="validateVariant(index)"
+                      @blur="validateVariant(index)"
                     />
+                    <span v-if="errors.bienTheList[index] && errors.bienTheList[index].soLuongTon" class="error-text-inline">{{ errors.bienTheList[index].soLuongTon }}</span>
                   </td>
                   <td>
                     <input 
                       type="number" 
                       v-model.number="v.mucTonKhoToiThieu" 
                       class="table-input" 
+                      :class="{'form-input-error': errors.bienTheList[index] && errors.bienTheList[index].mucTonKhoToiThieu}"
                       min="0"
                       placeholder="5"
+                      @input="validateVariant(index)"
+                      @blur="validateVariant(index)"
                     />
+                    <span v-if="errors.bienTheList[index] && errors.bienTheList[index].mucTonKhoToiThieu" class="error-text-inline">{{ errors.bienTheList[index].mucTonKhoToiThieu }}</span>
                   </td>
                   <td class="col-action-cell">
                     <button 
@@ -470,6 +535,49 @@ const productId = computed(() => route.params.id);
 const loadingInit = ref(true);
 const saving = ref(false);
 const errorMessage = ref('');
+
+const errors = ref({
+  tenSanPham: '',
+  maSanPham: '',
+  idThuongHieu: '',
+  idDanhMuc: '',
+  idDeGiay: '',
+  idChatLieu: '',
+  idCoGiay: '',
+  khoiLuongGram: '',
+  hinhAnhList: '',
+  moTaChiTiet: '',
+  tieuDeSeo: '',
+  moTaSeo: '',
+  bienTheList: []
+});
+
+function clearErrors() {
+  errors.value = {
+    tenSanPham: '',
+    maSanPham: '',
+    idThuongHieu: '',
+    idDanhMuc: '',
+    idDeGiay: '',
+    idChatLieu: '',
+    idCoGiay: '',
+    khoiLuongGram: '',
+    hinhAnhList: '',
+    moTaChiTiet: '',
+    tieuDeSeo: '',
+    moTaSeo: '',
+    bienTheList: productForm.value.bienTheList.map(() => ({
+      idMauSac: '',
+      idKichCo: '',
+      maSku: '',
+      giaNhap: '',
+      giaNiemYet: '',
+      giaBan: '',
+      soLuongTon: '',
+      mucTonKhoToiThieu: ''
+    }))
+  };
+}
 
 // Image logic
 const newImageUrl = ref('');
@@ -694,6 +802,10 @@ function openBulkGenModal() {
 }
 
 function generateVariantMatrix() {
+  if (bulkForm.value.defaultGiaNhap > bulkForm.value.defaultGiaBan) {
+    alert('Giá nhập không được lớn hơn giá bán!');
+    return;
+  }
   if (bulkForm.value.selectedColors.length === 0 || bulkForm.value.selectedSizes.length === 0) {
     alert('Vui lòng chọn ít nhất 1 màu sắc và 1 kích cỡ!');
     return;
@@ -738,144 +850,327 @@ function generateVariantMatrix() {
   bulkForm.value.selectedSizes = [];
 }
 
-// Final Save Submitter
+// Real-time validation helper methods
+async function validateTenSanPham() {
+  const ten = (productForm.value.tenSanPham || '').trim().replace(/\s+/g, ' ');
+  if (!ten) {
+    errors.value.tenSanPham = 'Tên sản phẩm không được để trống!';
+    return;
+  }
+  if (ten.length < 5) {
+    errors.value.tenSanPham = 'Tên sản phẩm phải có ít nhất 5 ký tự!';
+    return;
+  }
+  if (ten.length > 100) {
+    errors.value.tenSanPham = 'Tên sản phẩm không được vượt quá 100 ký tự!';
+    return;
+  }
+  
+  const pattern = /^[a-z0-9\s\/\-()\p{L}\p{M}]+$/iu;
+  if (!pattern.test(ten)) {
+    errors.value.tenSanPham = 'Chỉ cho phép chữ cái, chữ số, khoảng trắng và các ký tự: -, /, (, )';
+    return;
+  }
+  
+  errors.value.tenSanPham = '';
+  
+  try {
+    const res = await productService.checkUnique('tenSanPham', ten, isEdit.value ? productId.value : null);
+    if (!res.data.unique) {
+      errors.value.tenSanPham = 'Tên sản phẩm này đã tồn tại trong hệ thống!';
+    }
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+async function validateMaSanPham() {
+  const maSp = (productForm.value.maSanPham || '').trim().toUpperCase();
+  if (maSp) {
+    const codePattern = /^[A-Z0-9-_]+$/i;
+    if (!codePattern.test(maSp)) {
+      errors.value.maSanPham = 'Mã sản phẩm chỉ gồm chữ không dấu, số, - và _';
+      return;
+    }
+    errors.value.maSanPham = '';
+    
+    try {
+      const res = await productService.checkUnique('maSanPham', maSp, isEdit.value ? productId.value : null);
+      if (!res.data.unique) {
+        errors.value.maSanPham = 'Mã sản phẩm này đã tồn tại trong hệ thống!';
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  } else {
+    errors.value.maSanPham = '';
+  }
+}
+
+function validateIdThuongHieu() {
+  errors.value.idThuongHieu = !productForm.value.idThuongHieu ? 'Vui lòng chọn Thương hiệu!' : '';
+}
+
+function validateIdDanhMuc() {
+  errors.value.idDanhMuc = !productForm.value.idDanhMuc ? 'Vui lòng chọn Danh mục!' : '';
+}
+
+function validateIdDeGiay() {
+  errors.value.idDeGiay = !productForm.value.idDeGiay ? 'Vui lòng chọn Loại đế giày!' : '';
+}
+
+function validateIdChatLieu() {
+  errors.value.idChatLieu = !productForm.value.idChatLieu ? 'Vui lòng chọn Chất liệu!' : '';
+}
+
+function validateIdCoGiay() {
+  errors.value.idCoGiay = !productForm.value.idCoGiay ? 'Vui lòng chọn Loại cổ giày!' : '';
+}
+
+function validateKhoiLuongGram() {
+  const weight = productForm.value.khoiLuongGram;
+  if (weight === null || weight === undefined || isNaN(weight) || weight <= 0 || !Number.isInteger(weight)) {
+    errors.value.khoiLuongGram = 'Khối lượng phải là số nguyên dương lớn hơn 0!';
+  } else {
+    errors.value.khoiLuongGram = '';
+  }
+}
+
+function validateMoTaChiTiet() {
+  const desc = (productForm.value.moTaChiTiet || '').trim();
+  if (!desc) {
+    errors.value.moTaChiTiet = 'Mô tả chi tiết không được để trống!';
+  } else if (desc.length < 10) {
+    errors.value.moTaChiTiet = 'Mô tả chi tiết phải có ít nhất 10 ký tự!';
+  } else if (desc.length > 5000) {
+    errors.value.moTaChiTiet = 'Mô tả chi tiết không được vượt quá 5000 ký tự!';
+  } else {
+    errors.value.moTaChiTiet = '';
+  }
+}
+
+function validateTieuDeSeo() {
+  const title = (productForm.value.tieuDeSeo || '').trim();
+  if (title && title.length > 100) {
+    errors.value.tieuDeSeo = 'Tiêu đề SEO không được vượt quá 100 ký tự!';
+  } else {
+    errors.value.tieuDeSeo = '';
+  }
+}
+
+function validateMoTaSeo() {
+  const desc = (productForm.value.moTaSeo || '').trim();
+  if (desc && desc.length > 200) {
+    errors.value.moTaSeo = 'Mô tả SEO không được vượt quá 200 ký tự!';
+  } else {
+    errors.value.moTaSeo = '';
+  }
+}
+
+async function validateVariant(index) {
+  const v = productForm.value.bienTheList[index];
+  if (!v) return;
+  
+  if (!errors.value.bienTheList[index]) {
+    errors.value.bienTheList[index] = {
+      idMauSac: '',
+      idKichCo: '',
+      maSku: '',
+      giaNhap: '',
+      giaNiemYet: '',
+      giaBan: '',
+      soLuongTon: '',
+      mucTonKhoToiThieu: ''
+    };
+  }
+  
+  const err = errors.value.bienTheList[index];
+  
+  // Màu sắc
+  err.idMauSac = !v.idMauSac ? 'Yêu cầu chọn màu!' : '';
+  
+  // Kích cỡ
+  err.idKichCo = !v.idKichCo ? 'Yêu cầu chọn size!' : '';
+  
+  // SKU
+  const sku = (v.maSku || '').trim().toUpperCase();
+  if (!sku) {
+    err.maSku = 'Yêu cầu SKU!';
+  } else {
+    const skuPattern = /^[A-Z0-9-_]+$/i;
+    if (!skuPattern.test(sku)) {
+      err.maSku = 'SKU không hợp lệ!';
+    } else {
+      err.maSku = '';
+      
+      // Check trùng SKU trên danh sách FE hiện tại
+      const hasDuplicateSku = productForm.value.bienTheList.some((item, idx) => 
+        idx !== index && (item.maSku || '').trim().toUpperCase() === sku
+      );
+      if (hasDuplicateSku) {
+        err.maSku = 'Mã SKU đã bị trùng trong danh sách!';
+      } else {
+        // Check trùng SKU với DB
+        try {
+          const res = await productService.checkUnique('maSku', sku, v.id || null);
+          if (!res.data.unique) {
+            err.maSku = 'Mã SKU này đã tồn tại trong hệ thống!';
+          }
+        } catch (dbErr) {
+          console.error(dbErr);
+        }
+      }
+    }
+  }
+  
+  // Trùng tổ hợp Màu & Size trong danh sách
+  if (v.idMauSac && v.idKichCo) {
+    const hasDuplicateCombo = productForm.value.bienTheList.some((item, idx) => 
+      idx !== index && item.idMauSac === v.idMauSac && item.idKichCo === v.idKichCo
+    );
+    if (hasDuplicateCombo) {
+      err.idMauSac = 'Trùng tổ hợp Màu & Size!';
+      err.idKichCo = 'Trùng tổ hợp Màu & Size!';
+    }
+  }
+  
+  // Giá nhập
+  if (v.giaNhap === null || v.giaNhap === undefined || isNaN(v.giaNhap) || v.giaNhap < 0) {
+    err.giaNhap = 'Phải >= 0!';
+  } else if (v.giaNhap > 1000000000) {
+    err.giaNhap = 'Tối đa 1 tỷ VND!';
+  } else {
+    err.giaNhap = '';
+  }
+  
+  // Giá niêm yết
+  if (v.giaNiemYet === null || v.giaNiemYet === undefined || isNaN(v.giaNiemYet) || v.giaNiemYet < 0) {
+    err.giaNiemYet = 'Phải >= 0!';
+  } else if (v.giaNiemYet > 1000000000) {
+    err.giaNiemYet = 'Tối đa 1 tỷ VND!';
+  } else {
+    err.giaNiemYet = '';
+  }
+  
+  // Giá bán
+  if (v.giaBan === null || v.giaBan === undefined || isNaN(v.giaBan) || v.giaBan < 0) {
+    err.giaBan = 'Phải >= 0!';
+  } else if (v.giaBan > 1000000000) {
+    err.giaBan = 'Tối đa 1 tỷ VND!';
+  } else {
+    err.giaBan = '';
+  }
+  
+  // Pricing relations logical checks
+  if (v.giaBan !== null && v.giaNiemYet !== null && Number(v.giaBan) > Number(v.giaNiemYet)) {
+    err.giaBan = 'Không được > Giá niêm yết!';
+  } else if (v.giaBan !== null && v.giaNhap !== null && Number(v.giaBan) < Number(v.giaNhap)) {
+    err.giaBan = 'Không được < Giá nhập!';
+  }
+  
+  // Tồn kho
+  if (v.soLuongTon === null || v.soLuongTon === undefined || isNaN(v.soLuongTon) || v.soLuongTon < 0 || !Number.isInteger(Number(v.soLuongTon))) {
+    err.soLuongTon = 'Yêu cầu số nguyên!';
+  } else if (v.soLuongTon > 1000000) {
+    err.soLuongTon = 'Tối đa 1 triệu sản phẩm!';
+  } else {
+    err.soLuongTon = '';
+  }
+  
+  // Mức tối thiểu
+  if (v.mucTonKhoToiThieu === null || v.mucTonKhoToiThieu === undefined || isNaN(v.mucTonKhoToiThieu) || v.mucTonKhoToiThieu < 0 || !Number.isInteger(Number(v.mucTonKhoToiThieu))) {
+    err.mucTonKhoToiThieu = 'Yêu cầu số nguyên!';
+  } else if (v.mucTonKhoToiThieu > 1000000) {
+    err.mucTonKhoToiThieu = 'Tối đa 1 triệu sản phẩm!';
+  } else {
+    err.mucTonKhoToiThieu = '';
+  }
+}
+// Blur handlers that perform auto-trimming and normalization
+function onTenSanPhamBlur() {
+  productForm.value.tenSanPham = (productForm.value.tenSanPham || '').trim().replace(/\s+/g, ' ');
+  validateTenSanPham();
+}
+
+function onMaSanPhamBlur() {
+  productForm.value.maSanPham = (productForm.value.maSanPham || '').trim().toUpperCase();
+  validateMaSanPham();
+}
+
+function onMoTaChiTietBlur() {
+  productForm.value.moTaChiTiet = (productForm.value.moTaChiTiet || '').trim();
+  validateMoTaChiTiet();
+}
+
+function onTieuDeSeoBlur() {
+  productForm.value.tieuDeSeo = (productForm.value.tieuDeSeo || '').trim();
+  validateTieuDeSeo();
+}
+
+function onMoTaSeoBlur() {
+  productForm.value.moTaSeo = (productForm.value.moTaSeo || '').trim();
+  validateMoTaSeo();
+}
+
+function onVariantSkuBlur(index) {
+  const v = productForm.value.bienTheList[index];
+  if (v) {
+    v.maSku = (v.maSku || '').trim().toUpperCase();
+  }
+  validateVariant(index);
+}
+
 // Final Save Submitter
 async function saveProduct() {
   errorMessage.value = '';
   
-  // 1. Basic product details validations
-  const ten = (productForm.value.tenSanPham || '').trim();
-  if (!ten) {
-    errorMessage.value = 'Tên sản phẩm không được để trống!';
-    return;
-  }
-  if (ten.length < 5) {
-    errorMessage.value = 'Tên sản phẩm phải có ít nhất 5 ký tự!';
-    return;
-  }
-  if (ten.length > 100) {
-    errorMessage.value = 'Tên sản phẩm không được vượt quá 100 ký tự!';
-    return;
-  }
+  // Run all real-time validation helpers
+  await validateTenSanPham();
+  await validateMaSanPham();
+  validateIdThuongHieu();
+  validateIdDanhMuc();
+  validateIdDeGiay();
+  validateIdChatLieu();
+  validateIdCoGiay();
+  validateKhoiLuongGram();
+  validateMoTaChiTiet();
+  validateTieuDeSeo();
+  validateMoTaSeo();
   
-  if (!productForm.value.idThuongHieu) {
-    errorMessage.value = 'Vui lòng chọn Thương hiệu!';
-    return;
-  }
-  if (!productForm.value.idDanhMuc) {
-    errorMessage.value = 'Vui lòng chọn Danh mục!';
-    return;
-  }
-  if (!productForm.value.idDeGiay) {
-    errorMessage.value = 'Vui lòng chọn Loại đế giày!';
-    return;
-  }
-  if (!productForm.value.idChatLieu) {
-    errorMessage.value = 'Vui lòng chọn Chất liệu!';
-    return;
-  }
-  if (!productForm.value.idCoGiay) {
-    errorMessage.value = 'Vui lòng chọn Loại cổ giày!';
-    return;
-  }
-  
-  const weight = productForm.value.khoiLuongGram;
-  if (weight === null || weight === undefined || isNaN(weight) || weight <= 0) {
-    errorMessage.value = 'Khối lượng phải là số nguyên dương lớn hơn 0!';
-    return;
+  if (productForm.value.bienTheList) {
+    for (let i = 0; i < productForm.value.bienTheList.length; i++) {
+      await validateVariant(i);
+    }
   }
 
-  // 2. Images validation
+  // Check if any errors are present
+  const hasError = !!errors.value.tenSanPham || 
+                    !!errors.value.maSanPham || 
+                    !!errors.value.idThuongHieu || 
+                    !!errors.value.idDanhMuc || 
+                    !!errors.value.idDeGiay || 
+                    !!errors.value.idChatLieu || 
+                    !!errors.value.idCoGiay || 
+                    !!errors.value.khoiLuongGram || 
+                    !!errors.value.hinhAnhList ||
+                    !!errors.value.moTaChiTiet ||
+                    !!errors.value.tieuDeSeo ||
+                    !!errors.value.moTaSeo ||
+                    (errors.value.bienTheList && errors.value.bienTheList.some(err => err && Object.values(err).some(msg => !!msg)));
+
   if (!productForm.value.hinhAnhList || productForm.value.hinhAnhList.length === 0) {
-    errorMessage.value = 'Sản phẩm phải có ít nhất 1 hình ảnh!';
-    return;
+    errors.value.hinhAnhList = 'Sản phẩm phải có ít nhất 1 hình ảnh!';
+    errorMessage.value = 'Vui lòng thêm ít nhất 1 hình ảnh!';
   }
 
-  // 3. Variants validation
   if (!productForm.value.bienTheList || productForm.value.bienTheList.length === 0) {
-    errorMessage.value = 'Sản phẩm phải có ít nhất 1 biến thể (Màu sắc, kích cỡ, giá và số lượng)!';
-    return;
+    errorMessage.value = 'Sản phẩm phải có ít nhất 1 biến thể!';
   }
 
-  // Set to keep track of unique combinations
-  const colorSizeSet = new Set();
-  const skuSet = new Set();
-
-  for (let i = 0; i < productForm.value.bienTheList.length; i++) {
-    const v = productForm.value.bienTheList[i];
-    const idx = i + 1;
-    
-    // Check required fields
-    if (!v.idMauSac) {
-      errorMessage.value = `Dòng biến thể thứ ${idx}: Chưa chọn Màu sắc!`;
-      return;
-    }
-    if (!v.idKichCo) {
-      errorMessage.value = `Dòng biến thể thứ ${idx}: Chưa chọn Kích cỡ!`;
-      return;
-    }
-    
-    const sku = (v.maSku || '').trim();
-    if (!sku) {
-      errorMessage.value = `Dòng biến thể thứ ${idx}: Chưa nhập Mã SKU!`;
-      return;
-    }
-    if (sku.includes(' ')) {
-      errorMessage.value = `Dòng biến thể thứ ${idx}: Mã SKU không được chứa khoảng trắng!`;
-      return;
-    }
-
-    // Uniqueness checks on frontend
-    const colorSizeKey = `${v.idMauSac}-${v.idKichCo}`;
-    if (colorSizeSet.has(colorSizeKey)) {
-      const colorObj = attributes.value.colors.find(c => c.id == v.idMauSac);
-      const sizeObj = attributes.value.sizes.find(s => s.id == v.idKichCo);
-      const colorName = colorObj ? colorObj.name : 'không xác định';
-      const sizeVal = sizeObj ? sizeObj.value : 'không xác định';
-      errorMessage.value = `Dòng biến thể thứ ${idx}: Tổ hợp Màu: ${colorName} - Size: ${sizeVal} đã bị trùng lặp!`;
-      return;
-    }
-    colorSizeSet.add(colorSizeKey);
-
-    const skuKey = sku.toUpperCase();
-    if (skuSet.has(skuKey)) {
-      errorMessage.value = `Dòng biến thể thứ ${idx}: Mã SKU '${sku}' bị trùng lặp trong danh sách!`;
-      return;
-    }
-    skuSet.add(skuKey);
-
-    // Number validations
-    if (v.giaNhap === null || v.giaNhap === undefined || isNaN(v.giaNhap) || v.giaNhap < 0) {
-      errorMessage.value = `Dòng biến thể thứ ${idx}: Giá nhập phải lớn hơn hoặc bằng 0!`;
-      return;
-    }
-    if (v.giaNiemYet === null || v.giaNiemYet === undefined || isNaN(v.giaNiemYet) || v.giaNiemYet < 0) {
-      errorMessage.value = `Dòng biến thể thứ ${idx}: Giá niêm yết phải lớn hơn hoặc bằng 0!`;
-      return;
-    }
-    if (v.giaBan === null || v.giaBan === undefined || isNaN(v.giaBan) || v.giaBan < 0) {
-      errorMessage.value = `Dòng biến thể thứ ${idx}: Giá bán phải lớn hơn hoặc bằng 0!`;
-      return;
-    }
-
-    // Logical pricing relations
-    if (Number(v.giaBan) > Number(v.giaNiemYet)) {
-      errorMessage.value = `Dòng biến thể thứ ${idx}: Giá bán lẻ không được lớn hơn Giá niêm yết!`;
-      return;
-    }
-    if (Number(v.giaBan) < Number(v.giaNhap)) {
-      errorMessage.value = `Dòng biến thể thứ ${idx}: Giá bán lẻ không được thấp hơn Giá nhập (tránh bán lỗ)!`;
-      return;
-    }
-
-    if (v.soLuongTon === null || v.soLuongTon === undefined || isNaN(v.soLuongTon) || v.soLuongTon < 0) {
-      errorMessage.value = `Dòng biến thể thứ ${idx}: Số lượng tồn kho phải lớn hơn hoặc bằng 0!`;
-      return;
-    }
-    if (v.mucTonKhoToiThieu === null || v.mucTonKhoToiThieu === undefined || isNaN(v.mucTonKhoToiThieu) || v.mucTonKhoToiThieu < 0) {
-      errorMessage.value = `Dòng biến thể thứ ${idx}: Hạn mức báo yếu phải lớn hơn hoặc bằng 0!`;
-      return;
-    }
+  if (hasError) {
+    errorMessage.value = 'Vui lòng kiểm tra và sửa các lỗi nhập liệu được đánh dấu màu đỏ dưới các ô nhập!';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
   }
 
   saving.value = true;
@@ -1343,10 +1638,27 @@ async function saveProduct() {
   border-radius: 8px;
   font-weight: 600;
   font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
 }
 
-.btn-apply-bulk:hover {
+.btn-apply-bulk:hover:not(:disabled) {
   background-color: #059669;
+}
+
+.btn-apply-bulk:disabled {
+  background-color: #cbd5e1;
+  color: #64748b;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.bulk-warning-message {
+  color: #ef4444;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+  text-align: right;
 }
 
 /* Variant Table styling */
@@ -1592,5 +1904,15 @@ async function saveProduct() {
   border: 1px solid #cbd5e1;
   border-radius: 4px;
   background-color: white;
+}
+.error-text-inline {
+  color: #ef4444;
+  font-size: 0.75rem;
+  margin-top: 0.25rem;
+  display: block;
+}
+.form-input-error {
+  border-color: #ef4444 !important;
+  background-color: #fef2f2 !important;
 }
 </style>

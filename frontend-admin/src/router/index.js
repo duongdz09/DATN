@@ -12,8 +12,9 @@ import AdminInvoices from '../views/AdminInvoices.vue';
 import AdminPOS from '../views/AdminPOS.vue';
 import AdminVouchers from '../views/AdminVouchers.vue';
 import AdminReturns from '../views/AdminReturns.vue';
-import AdminSuppliers from '../views/AdminSuppliers.vue';
-import AdminImports from '../views/AdminImports.vue';
+import AdminExchanges from '../views/AdminExchanges.vue';
+// import AdminSuppliers from '../views/AdminSuppliers.vue';
+// import AdminImports from '../views/AdminImports.vue';
 import AdminChat from '../views/AdminChat.vue';
 import Auth from '../views/Auth.vue';
 
@@ -107,6 +108,12 @@ const routes = [
     component: AdminReturns,
   },
   {
+    path: '/admin/exchanges',
+    name: 'AdminExchanges',
+    component: AdminExchanges,
+  },
+  /* Commented out as currently not needed:
+  {
     path: '/admin/suppliers',
     name: 'AdminSuppliers',
     component: AdminSuppliers,
@@ -118,6 +125,7 @@ const routes = [
     component: AdminImports,
     meta: { requiresAdmin: true },
   },
+  */
   {
     path: '/admin/chat',
     name: 'AdminChat',

@@ -719,10 +719,11 @@ api.interceptors.response.use(
           
           const keyword = config.params?.keyword || '';
           const status = config.params?.status !== undefined ? (config.params.status !== null ? parseInt(config.params.status) : null) : null;
+          const requestType = config.params?.requestType !== undefined ? (config.params.requestType !== null ? parseInt(config.params.requestType) : null) : null;
           const page = config.params?.page || 0;
           const size = config.params?.size || 10;
           
-          const result = getMockReturnsList(keyword, status, page, size);
+          const result = getMockReturnsList(keyword, status, requestType, page, size);
           return {
             data: result,
             status: 200,
@@ -5125,8 +5126,11 @@ function initializeMockReturns() {
   return defaultReturns;
 }
 
-function getMockReturnsList(keyword, status, page, size) {
+function getMockReturnsList(keyword, status, requestType, page, size) {
   let list = initializeMockReturns();
+  if (requestType !== null && requestType !== undefined) {
+    list = list.filter(r => r.requestType === requestType);
+  }
   if (keyword) {
     const kw = keyword.toLowerCase();
     list = list.filter(r => 

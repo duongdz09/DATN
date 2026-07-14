@@ -873,6 +873,7 @@ async function addToCartDirect(product) {
     variantId: variant.id,
     tenSanPham: `${product.tenSanPham} (Size: ${variant.giaTriKichCo} - Màu: ${variant.tenMauSac})`,
     giaBan: variant.giaBan,
+    giaNiemYet: variant.giaNiemYet || variant.giaBan,
     maSku: variant.maSku,
     anhChinh: getVariantImage(product, variant),
     soLuongTon: variant.soLuongTon

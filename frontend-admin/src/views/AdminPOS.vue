@@ -1054,11 +1054,50 @@ async function syncReservationsWithDb() {
 
 let promoBcChannel = null;
 let voucherBcChannel = null;
+let productSseSource = null;
+let voucherSseSource = null;
 
 onMounted(async () => {
   fetchProducts();
   fetchCustomers();
   await fetchVouchers();
+
+  // Connect to backend SSE stream for real-time product updates
+  try {
+    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
+    productSseSource = new EventSource(`${apiBaseUrl}/products/stream`);
+    
+    productSseSource.addEventListener('product-update', async (event) => {
+      console.log('[POS] Product changed SSE received. Updating...');
+      await fetchProducts();
+      autoApplyBestVoucher();
+      triggerPromoToast('Danh sách sản phẩm / chương trình giảm giá đã được thay đổi. Giá bán đã được cập nhật real-time.');
+    });
+
+    productSseSource.onerror = (err) => {
+      console.error('[POS] Product SSE error:', err);
+    };
+  } catch (e) {
+    console.error('[POS] Failed to init Product SSE:', e);
+  }
+
+  // Connect to backend SSE stream for real-time voucher updates
+  try {
+    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
+    voucherSseSource = new EventSource(`${apiBaseUrl}/vouchers/stream`);
+    
+    voucherSseSource.addEventListener('voucher-update', async (event) => {
+      console.log('[POS] Voucher changed SSE received. Updating...');
+      await fetchVouchers();
+      autoApplyBestVoucher();
+    });
+
+    voucherSseSource.onerror = (err) => {
+      console.error('[POS] Voucher SSE error:', err);
+    };
+  } catch (e) {
+    console.error('[POS] Failed to init Voucher SSE:', e);
+  }
 
   // Khởi tạo lastQuantity cho các sản phẩm trong các tab hóa đơn nếu chưa có
   tabs.value.forEach(tab => {
@@ -1193,6 +1232,12 @@ onUnmounted(() => {
   }
   if (voucherBcChannel) {
     voucherBcChannel.close();
+  }
+  if (productSseSource) {
+    productSseSource.close();
+  }
+  if (voucherSseSource) {
+    voucherSseSource.close();
   }
 });
 
@@ -2288,22 +2333,7 @@ function amountInWords(value) {
   return ketqua.replace(/\s+/g, ' ');
 }
 
-// Formatting helpers
-function formatPrice(value) {
-  if (value === undefined || value === null) return '0đ';
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
-}
-
-function formatPriceSimple(value) {
-  if (value === undefined || value === null) return '0';
-  return new Intl.NumberFormat('vi-VN').format(value) + 'đ';
-}
-
-function formatDateTime(isoString) {
-  if (!isoString) return '';
-  const date = new Date(isoString);
-  return date.toLocaleString('vi-VN');
-}
+import { formatPrice, formatPriceSimple, formatDateTime } from '../utils/format';
 
 // Web Audio API beep sound generator
 function playBeepSound(type = 'success') {

@@ -198,6 +198,33 @@
             >
               MUA NGAY (COD / VNPAY)
             </button>
+
+            <!-- Virtual Try-On (AR) trigger button -->
+            <button 
+              @click="openARTryOn" 
+              class="btn-action-ar-try-on"
+              type="button"
+            >
+              📸 THỬ GIÀY ẢO (AR TRY-ON)
+            </button>
+
+            <!-- AI Fitting Room trigger button -->
+            <button 
+              @click="openAIFittingRoom" 
+              class="btn-action-ai-fitting-room"
+              type="button"
+            >
+              👔 PHỐI ĐỒ & SO SÁNH AI
+            </button>
+
+            <!-- AI Shoe Try-On trigger button -->
+            <button 
+              @click="openAIShoeTryOn" 
+              class="btn-action-ai-shoe-try-on"
+              type="button"
+            >
+              ✨ THỬ GIÀY TRÊN MODEL AI
+            </button>
           </div>
 
           <!-- Highlight Specs Card (CÔNG NGHỆ NỔI BẬT) -->
@@ -377,6 +404,33 @@
         </div>
       </div>
     </div>
+
+    <!-- Virtual Try-On AR Modal -->
+    <ARTryOnModal 
+      v-model="showARTryOnModal"
+      v-if="product"
+      :product="product"
+      :current-variant="activeVariant"
+      @change-variant="handleChangeVariantFromAR"
+      @add-to-cart="addToCart"
+    />
+
+    <!-- AI Fitting Room Modal -->
+    <AIFittingRoomModal 
+      v-model="showAIFittingRoomModal"
+      v-if="product"
+      :product="product"
+      :current-variant="activeVariant"
+      @change-variant="handleChangeVariantFromAR"
+      @add-to-cart="addToCart"
+    />
+
+    <!-- AI Shoe Model Try-On Modal -->
+    <AIShoeTryOnModal
+      v-model="showAIShoeTryOnModal"
+      v-if="product"
+      :shoe-images="galleryImages"
+    />
   </div>
 </template>
 
@@ -385,6 +439,9 @@ import { ref, computed, onMounted, watch, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import * as productService from '../services/productService';
 import { useCartStore } from '../stores/cart';
+import ARTryOnModal from '../components/ARTryOnModal.vue';
+import AIFittingRoomModal from '../components/AIFittingRoomModal.vue';
+import AIShoeTryOnModal from '../components/AIShoeTryOnModal.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -802,6 +859,7 @@ function addToCart() {
     variantId: activeVariant.value.id,
     tenSanPham: `${product.value.tenSanPham} (Size: ${selectedSize.value} - Màu: ${selectedColor.value})`,
     giaBan: activeVariant.value.giaBan,
+    giaNiemYet: activeVariant.value.giaNiemYet || activeVariant.value.giaBan,
     maSku: activeVariant.value.maSku,
     anhChinh: (galleryImages.value && galleryImages.value.length > 0) ? galleryImages.value[0] : getProductImage(product.value),
     soLuongTon: activeVariant.value.soLuongTon
@@ -834,12 +892,54 @@ function buyNow() {
     variantId: activeVariant.value.id,
     tenSanPham: `${product.value.tenSanPham} (Size: ${selectedSize.value} - Màu: ${selectedColor.value})`,
     giaBan: activeVariant.value.giaBan,
+    giaNiemYet: activeVariant.value.giaNiemYet || activeVariant.value.giaBan,
     maSku: activeVariant.value.maSku,
     anhChinh: (galleryImages.value && galleryImages.value.length > 0) ? galleryImages.value[0] : getProductImage(product.value),
     soLuongTon: activeVariant.value.soLuongTon
   }, quantity.value);
 
   router.push('/checkout');
+}
+
+const showARTryOnModal = ref(false);
+const showAIFittingRoomModal = ref(false);
+const showAIShoeTryOnModal = ref(false);
+
+function openARTryOn() {
+  if (!selectedColor.value && uniqueColors.value.length > 0) {
+    selectedColor.value = uniqueColors.value[0].name;
+  }
+  if (!selectedSize.value && uniqueSizes.value.length > 0) {
+    selectedSize.value = uniqueSizes.value[0];
+  }
+  showARTryOnModal.value = true;
+}
+
+function openAIFittingRoom() {
+  if (!selectedColor.value && uniqueColors.value.length > 0) {
+    selectedColor.value = uniqueColors.value[0].name;
+  }
+  if (!selectedSize.value && uniqueSizes.value.length > 0) {
+    selectedSize.value = uniqueSizes.value[0];
+  }
+  showAIFittingRoomModal.value = true;
+}
+
+function openAIShoeTryOn() {
+  if (!selectedColor.value && uniqueColors.value.length > 0) {
+    selectedColor.value = uniqueColors.value[0].name;
+  }
+  if (!selectedSize.value && uniqueSizes.value.length > 0) {
+    selectedSize.value = uniqueSizes.value[0];
+  }
+  showAIShoeTryOnModal.value = true;
+}
+
+function handleChangeVariantFromAR(variant) {
+  if (variant) {
+    selectedSize.value = variant.giaTriKichCo;
+    selectedColor.value = variant.tenMauSac;
+  }
 }
 </script>
 
@@ -1445,6 +1545,48 @@ function buyNow() {
 
 .btn-action-buy-now:hover {
   background-color: rgba(0, 130, 195, 0.04);
+}
+
+.btn-action-ar-try-on {
+  background: linear-gradient(135deg, #8b5cf6 0%, #3b82f6 100%);
+  color: #ffffff;
+  font-weight: 800;
+  padding: 1.05rem;
+  font-size: 0.95rem;
+  border: none;
+  border-radius: var(--border-radius-sm);
+  text-align: center;
+  box-shadow: 0 4px 15px rgba(139, 92, 246, 0.35);
+  transition: all 0.2s ease;
+  width: 100%;
+  cursor: pointer;
+}
+
+.btn-action-ar-try-on:hover {
+  background: linear-gradient(135deg, #7c3aed 0%, #2563eb 100%);
+  box-shadow: 0 6px 20px rgba(139, 92, 246, 0.5);
+  transform: translateY(-1px);
+}
+
+.btn-action-ai-fitting-room {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  font-weight: 800;
+  padding: 1.05rem;
+  font-size: 0.95rem;
+  border: none;
+  border-radius: var(--border-radius-sm);
+  text-align: center;
+  box-shadow: 0 4px 15px rgba(16, 185, 129, 0.35);
+  transition: all 0.2s ease;
+  width: 100%;
+  cursor: pointer;
+}
+
+.btn-action-ai-fitting-room:hover {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.5);
+  transform: translateY(-1px);
 }
 
 .btn-action-add-to-cart:disabled, .btn-action-buy-now:disabled {
@@ -2175,6 +2317,28 @@ function buyNow() {
   .modal-main-title {
     font-size: 1.3rem;
   }
+}
+
+.btn-action-ai-shoe-try-on {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  color: #ffffff;
+  font-weight: 800;
+  padding: 1.05rem;
+  font-size: 0.95rem;
+  border: none;
+  border-radius: var(--border-radius-sm);
+  text-align: center;
+  box-shadow: 0 4px 15px rgba(245, 158, 11, 0.35);
+  transition: all 0.2s ease;
+  width: 100%;
+  cursor: pointer;
+  margin-top: 0.8rem;
+}
+
+.btn-action-ai-shoe-try-on:hover {
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.5);
+  transform: translateY(-1px);
 }
 </style>
 

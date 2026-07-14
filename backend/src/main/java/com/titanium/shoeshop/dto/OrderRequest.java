@@ -13,6 +13,7 @@ public class OrderRequest {
     private String customerName;
     private String customerPhone;
     private String deliveryAddress;
+    private String email;
     private String paymentMethod;
     private String note;
     private Long customerUserId; // optional (guest checkouts)

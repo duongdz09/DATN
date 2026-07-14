@@ -42,16 +42,50 @@
               :key="msg.id" 
               :class="['message-row', getMessageClass(msg.loaiNguoiGui)]"
             >
-              <div class="message-bubble">
-                <div class="message-meta" v-if="msg.loaiNguoiGui !== 'KHACH_HANG'">
-                  <span class="sender-name">{{ msg.tenNguoiGui }}</span>
-                  <span class="role-badge" :class="msg.loaiNguoiGui.toLowerCase()">
-                    {{ msg.loaiNguoiGui === 'AI' ? 'AI' : 'Nhân viên' }}
-                  </span>
+              <div class="message-wrapper">
+                <div class="message-bubble">
+                  <div class="message-meta" v-if="msg.loaiNguoiGui !== 'KHACH_HANG'">
+                    <span class="sender-name">{{ msg.tenNguoiGui }}</span>
+                    <span class="role-badge" :class="msg.loaiNguoiGui.toLowerCase()">
+                      {{ msg.loaiNguoiGui === 'AI' ? 'AI' : 'Nhân viên' }}
+                    </span>
+                  </div>
+                  <div class="message-content" v-html="renderMessageContent(msg.noiDungTinNhan)"></div>
+                  <span class="message-time">{{ formatTime(msg.ngayGui) }}</span>
                 </div>
-                <div class="message-content">{{ msg.noiDungTinNhan }}</div>
-                <span class="message-time">{{ formatTime(msg.ngayGui) }}</span>
+
+                <!-- Product recommendations carousel -->
+                <div v-if="msg.goiYSanPham && msg.goiYSanPham.length > 0" class="product-recommendations-row">
+                  <div 
+                    v-for="prod in msg.goiYSanPham" 
+                    :key="prod.id" 
+                    class="recommended-product-card"
+                  >
+                    <div class="prod-card-img-wrapper">
+                      <img :src="resolveProductImage(prod.duongDanAnh)" :alt="prod.tenSanPham" class="prod-card-img" />
+                    </div>
+                    <div class="prod-card-info">
+                      <h5 class="prod-card-name" :title="prod.tenSanPham">{{ prod.tenSanPham }}</h5>
+                      <span class="prod-card-price">{{ formatPrice(prod.giaMin) }}</span>
+                      <router-link :to="`/products/${prod.id}`" @click="isOpen = false" class="prod-card-link-btn">
+                        Xem chi tiết
+                      </router-link>
+                    </div>
+                  </div>
+                </div>
               </div>
+            </div>
+
+            <!-- Suggested Questions (Quick Replies) -->
+            <div v-if="currentSuggestions.length > 0 && !isTyping" class="suggestions-row">
+              <button 
+                v-for="(q, idx) in currentSuggestions" 
+                :key="idx" 
+                @click="handleSelectSuggestion(q)" 
+                class="suggestion-pill"
+              >
+                {{ q }}
+              </button>
             </div>
 
             <!-- Typing Indicator -->
@@ -89,7 +123,7 @@
 </template>
 
 <script setup>
-import { ref, watch, nextTick, computed, onMounted } from 'vue';
+import { ref, watch, nextTick, computed, onMounted, onUnmounted } from 'vue';
 import { useAuthStore } from '../stores/auth';
 import * as chatService from '../services/chatService';
 
@@ -185,6 +219,43 @@ async function handleSendMessage() {
   }
 }
 
+const currentSuggestions = computed(() => {
+  if (messages.value.length === 0) return [];
+  const lastMsg = messages.value[messages.value.length - 1];
+  if (lastMsg && lastMsg.loaiNguoiGui === 'AI' && lastMsg.goiYCauHoi && lastMsg.goiYCauHoi.length > 0) {
+    return lastMsg.goiYCauHoi;
+  }
+  return [];
+});
+
+async function handleSelectSuggestion(q) {
+  if (isTyping.value) return;
+  inputMessage.value = q;
+  await handleSendMessage();
+}
+
+function renderMessageContent(text) {
+  if (!text) return '';
+  let escaped = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  escaped = escaped.replace(/\n/g, '<br />');
+  escaped = escaped.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  return escaped;
+}
+
+function resolveProductImage(url) {
+  if (!url) return '/gofit_default_shoe.png';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
+    return url;
+  }
+  const cleanPath = url.startsWith('/') ? url : '/' + url;
+  return 'http://localhost:8080' + cleanPath;
+}
+
+import { formatPrice } from '../utils/format';
+
 function getMessageClass(senderType) {
   if (senderType === 'KHACH_HANG') return 'msg-customer';
   if (senderType === 'NHAN_VIEN') return 'msg-staff';
@@ -223,6 +294,12 @@ onMounted(() => {
       loadNewMessagesSilently();
     }
   }, 4000);
+});
+
+onUnmounted(() => {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+  }
 });
 
 async function loadNewMessagesSilently() {
@@ -637,6 +714,148 @@ async function loadNewMessagesSilently() {
 .slide-up-enter-from, .slide-up-leave-to {
   transform: translateY(30px);
   opacity: 0;
+}
+
+/* Suggested Questions Styling */
+.suggestions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 0 5px;
+  width: 100%;
+}
+
+.suggestion-pill {
+  background-color: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 16px;
+  padding: 6px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.suggestion-pill:hover {
+  background-color: #e2e8f0;
+  color: #1e293b;
+  border-color: #94a3b8;
+  transform: translateY(-1px);
+}
+
+/* Product Recommendations Row */
+.product-recommendations-row {
+  display: flex;
+  overflow-x: auto;
+  gap: 12px;
+  padding: 8px 4px;
+  margin-top: 8px;
+  width: 100%;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.product-recommendations-row::-webkit-scrollbar {
+  height: 4px;
+}
+
+.product-recommendations-row::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 4px;
+}
+
+.recommended-product-card {
+  flex: 0 0 140px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s ease;
+}
+
+.recommended-product-card:hover {
+  transform: scale(1.02);
+}
+
+.prod-card-img-wrapper {
+  width: 100%;
+  height: 90px;
+  background-color: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.prod-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.prod-card-info {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+
+.prod-card-name {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #1e293b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.3;
+  height: 28px;
+}
+
+.prod-card-price {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ef4444;
+  margin-bottom: 8px;
+}
+
+.prod-card-link-btn {
+  background-color: #3b82f6;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: center;
+  padding: 5px 0;
+  border-radius: 6px;
+  transition: background-color 0.2s;
+  display: block;
+  margin-top: auto;
+}
+
+.prod-card-link-btn:hover {
+  background-color: #2563eb;
+}
+
+/* Custom Message Layout Wrapper */
+.message-wrapper {
+  max-width: 85%;
+  display: flex;
+  flex-direction: column;
+}
+
+.msg-customer .message-wrapper {
+  align-items: flex-end;
+}
+
+.msg-ai .message-wrapper, .msg-staff .message-wrapper {
+  align-items: flex-start;
 }
 
 @media (max-width: 480px) {

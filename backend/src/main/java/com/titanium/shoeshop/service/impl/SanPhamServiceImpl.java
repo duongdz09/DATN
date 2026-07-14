@@ -1,6 +1,7 @@
 package com.titanium.shoeshop.service.impl;
 
 import com.titanium.shoeshop.service.SanPhamService;
+import com.titanium.shoeshop.service.ProductStreamService;
 
 import com.titanium.shoeshop.dto.*;
 import com.titanium.shoeshop.entity.*;
@@ -34,6 +35,7 @@ public class SanPhamServiceImpl implements SanPhamService {
     private final KichCoRepository kichCoRepository;
     private final MauSacRepository mauSacRepository;
     private final DotGiamGiaRepository dotGiamGiaRepository;
+    private final ProductStreamService productStreamService;
 
     public Page<SanPhamResponse> getProducts(String keyword, Long brandId, Long categoryId, Byte status, Pageable pageable) {
         String trimmedKeyword = keyword != null ? keyword.trim() : null;
@@ -54,6 +56,13 @@ public class SanPhamServiceImpl implements SanPhamService {
     @Transactional
     public SanPhamResponse createProduct(SanPhamRequest request) {
         validateSanPhamRequest(request);
+        
+        // Kiểm tra trùng lặp tên sản phẩm
+        String tenSp = request.getTenSanPham();
+        if (sanPhamRepository.existsByTenSanPham(tenSp)) {
+            throw new IllegalArgumentException("Tên sản phẩm '" + tenSp + "' đã tồn tại!");
+        }
+
         // Validate các thuộc tính tĩnh
         ThuongHieu brand = thuongHieuRepository.findById(request.getIdThuongHieu())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy Thương hiệu ID: " + request.getIdThuongHieu()));
@@ -141,6 +150,8 @@ public class SanPhamServiceImpl implements SanPhamService {
             }
         }
 
+        productStreamService.broadcastChange();
+
         Map<Long, DotGiamGia> variantPromoMap = getActivePromotionsEntityMap();
         java.util.Set<Long> allPromoVariantIds = getPromotionVariantIds();
         return mapToResponseDetailed(sanPham, variantPromoMap, allPromoVariantIds);
@@ -149,6 +160,13 @@ public class SanPhamServiceImpl implements SanPhamService {
     @Transactional
     public SanPhamResponse updateProduct(Long id, SanPhamRequest request) {
         validateSanPhamRequest(request);
+        
+        // Kiểm tra trùng lặp tên sản phẩm (trừ ID hiện tại)
+        String tenSp = request.getTenSanPham();
+        if (sanPhamRepository.existsByTenSanPhamAndIdNot(tenSp, id)) {
+            throw new IllegalArgumentException("Tên sản phẩm '" + tenSp + "' đã tồn tại!");
+        }
+
         SanPham sanPham = sanPhamRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm ID: " + id));
 
@@ -274,6 +292,8 @@ public class SanPhamServiceImpl implements SanPhamService {
             }
         }
 
+        productStreamService.broadcastChange();
+
         Map<Long, DotGiamGia> variantPromoMap = getActivePromotionsEntityMap();
         java.util.Set<Long> allPromoVariantIds = getPromotionVariantIds();
         return mapToResponseDetailed(sanPham, variantPromoMap, allPromoVariantIds);
@@ -286,6 +306,7 @@ public class SanPhamServiceImpl implements SanPhamService {
         // Soft delete: chuyển trạng thái về 0 (Tạm ẩn)
         sanPham.setTrangThai((byte) 0);
         sanPhamRepository.save(sanPham);
+        productStreamService.broadcastChange();
     }
 
     @Transactional
@@ -294,6 +315,7 @@ public class SanPhamServiceImpl implements SanPhamService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm ID: " + id));
         sanPham.setTrangThai(status);
         sanPhamRepository.save(sanPham);
+        productStreamService.broadcastChange();
     }
 
     private void hinh_anh_san_pham_repository_deleteBySanPhamId(Long sanPhamId) {
@@ -479,6 +501,7 @@ public class SanPhamServiceImpl implements SanPhamService {
         }
         
         sanPhamChiTietRepository.save(variant);
+        productStreamService.broadcastChange();
     }
 
     private String toSlug(String input) {
@@ -532,12 +555,48 @@ public class SanPhamServiceImpl implements SanPhamService {
         if (request.getTenSanPham() == null || request.getTenSanPham().trim().isEmpty()) {
             throw new IllegalArgumentException("Tên sản phẩm không được để trống!");
         }
-        if (request.getTenSanPham().trim().length() < 5) {
+        
+        // Chuẩn hóa tên sản phẩm: gộp các khoảng trắng thừa
+        request.setTenSanPham(request.getTenSanPham().trim().replaceAll("\\s+", " "));
+        
+        if (request.getTenSanPham().length() < 5) {
             throw new IllegalArgumentException("Tên sản phẩm phải có ít nhất 5 ký tự!");
         }
-        if (request.getTenSanPham().trim().length() > 100) {
+        if (request.getTenSanPham().length() > 100) {
             throw new IllegalArgumentException("Tên sản phẩm không được vượt quá 100 ký tự!");
         }
+
+        if (!request.getTenSanPham().matches("^[a-zA-Z0-9\\s/\\-()\\p{L}\\p{M}]+$")) {
+            throw new IllegalArgumentException("Tên sản phẩm chỉ được chứa chữ cái, chữ số, khoảng trắng và các ký tự: -, /, (, )");
+        }
+
+        // Kiểm tra trống các thuộc tính bắt buộc (chặn Null)
+        if (request.getIdThuongHieu() == null) {
+            throw new IllegalArgumentException("Vui lòng chọn Thương hiệu!");
+        }
+        if (request.getIdDanhMuc() == null) {
+            throw new IllegalArgumentException("Vui lòng chọn Danh mục!");
+        }
+        if (request.getIdDeGiay() == null) {
+            throw new IllegalArgumentException("Vui lòng chọn Loại đế giày!");
+        }
+        if (request.getIdChatLieu() == null) {
+            throw new IllegalArgumentException("Vui lòng chọn Chất liệu!");
+        }
+        if (request.getIdCoGiay() == null) {
+            throw new IllegalArgumentException("Vui lòng chọn Loại cổ giày!");
+        }
+
+        // Kiểm tra Mã sản phẩm không chứa ký tự đặc biệt & khoảng trắng
+        String maSp = request.getMaSanPham();
+        if (maSp != null && !maSp.trim().isEmpty()) {
+            maSp = maSp.trim().toUpperCase();
+            if (!maSp.matches("^[A-Z0-9-_]+$")) {
+                throw new IllegalArgumentException("Mã sản phẩm chỉ được chứa chữ cái không dấu, chữ số, dấu gạch ngang (-) và gạch dưới (_), không chứa khoảng trắng hay ký tự đặc biệt!");
+            }
+            request.setMaSanPham(maSp);
+        }
+
         if (request.getKhoiLuongGram() == null || request.getKhoiLuongGram() <= 0) {
             throw new IllegalArgumentException("Khối lượng phải là số nguyên dương lớn hơn 0!");
         }
@@ -564,9 +623,13 @@ public class SanPhamServiceImpl implements SanPhamService {
             if (v.getMaSku() == null || v.getMaSku().trim().isEmpty()) {
                 throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Chưa nhập Mã SKU!");
             }
-            if (v.getMaSku().contains(" ")) {
-                throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Mã SKU không được chứa khoảng trắng!");
+
+            // Chuẩn hóa và validate format SKU (không khoảng trắng, không ký tự đặc biệt)
+            String sku = v.getMaSku().trim().toUpperCase();
+            if (!sku.matches("^[A-Z0-9-_]+$")) {
+                throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Mã SKU '" + v.getMaSku() + "' không hợp lệ! Chỉ được chứa chữ cái không dấu, chữ số, dấu gạch ngang (-) và gạch dưới (_).");
             }
+            v.setMaSku(sku);
 
             // Uniqueness checks
             String colorSizeKey = v.getIdMauSac() + "-" + v.getIdKichCo();
@@ -575,11 +638,10 @@ public class SanPhamServiceImpl implements SanPhamService {
             }
             colorSizeSet.add(colorSizeKey);
 
-            String skuKey = v.getMaSku().trim().toUpperCase();
-            if (skuSet.contains(skuKey)) {
-                throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Mã SKU '" + v.getMaSku() + "' bị trùng lặp trong danh sách!");
+            if (skuSet.contains(sku)) {
+                throw new IllegalArgumentException("Dòng biến thể thứ " + idx + ": Mã SKU '" + sku + "' bị trùng lặp trong danh sách!");
             }
-            skuSet.add(skuKey);
+            skuSet.add(sku);
 
             // Price validations
             if (v.getGiaNhap() == null || v.getGiaNhap().compareTo(java.math.BigDecimal.ZERO) < 0) {
@@ -622,5 +684,39 @@ public class SanPhamServiceImpl implements SanPhamService {
                 }
             }
         }
+    }
+
+    @Override
+    public boolean existsByTenSanPham(String tenSanPham) {
+        return sanPhamRepository.existsByTenSanPham(tenSanPham);
+    }
+
+    @Override
+    public boolean existsByTenSanPhamAndIdNot(String tenSanPham, Long id) {
+        return sanPhamRepository.existsByTenSanPhamAndIdNot(tenSanPham, id);
+    }
+
+    @Override
+    public boolean existsByMaSanPham(String maSanPham) {
+        return sanPhamRepository.existsByMaSanPham(maSanPham);
+    }
+
+    @Override
+    public boolean existsByMaSanPhamAndIdNot(String maSanPham, Long id) {
+        return sanPhamRepository.existsByMaSanPhamAndIdNot(maSanPham, id);
+    }
+
+    @Override
+    public boolean existsByMaSku(String maSku) {
+        return sanPhamChiTietRepository.existsByMaSku(maSku);
+    }
+
+    @Override
+    public boolean isSkuUnique(String maSku, Long excludeVariantId) {
+        java.util.Optional<com.titanium.shoeshop.entity.SanPhamChiTiet> variantOpt = sanPhamChiTietRepository.findByMaSku(maSku);
+        if (variantOpt.isPresent()) {
+            return excludeVariantId != null && variantOpt.get().getId().equals(excludeVariantId);
+        }
+        return true;
     }
 }

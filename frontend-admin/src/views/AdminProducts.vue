@@ -10,37 +10,6 @@
         <router-link v-if="authStore.isAdmin" to="/admin/products/new" class="btn-primary-admin">+ Thêm sản phẩm</router-link>
       </div>
 
-      <!-- KPI Summary Cards -->
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-content">
-            <span class="kpi-label">Sản phẩm chính</span>
-            <span class="kpi-value">{{ kpis.totalProducts }}</span>
-          </div>
-          <div class="kpi-icon bg-blue">👟</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-content">
-            <span class="kpi-label">Tổng lượng tồn kho</span>
-            <span class="kpi-value">{{ kpis.totalStock }}</span>
-          </div>
-          <div class="kpi-icon bg-green">📦</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-content">
-            <span class="kpi-label">Biến thể báo yếu</span>
-            <span class="kpi-value text-warning">{{ kpis.lowStockCount }}</span>
-          </div>
-          <div class="kpi-icon bg-orange">⚠️</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-content">
-            <span class="kpi-label">Đang tạm ẩn</span>
-            <span class="kpi-value text-muted">{{ kpis.hiddenProducts }}</span>
-          </div>
-          <div class="kpi-icon bg-gray">👁️‍🗨️</div>
-        </div>
-      </div>
 
       <!-- Filters Panel -->
       <div class="filter-panel">
@@ -170,13 +139,13 @@
                     </span>
                   </td>
                   <td class="col-actions" v-if="authStore.isAdmin">
-                    <button @click="editProduct(product.id)" class="action-btn edit" title="Sửa thông tin">Sửa</button>
+                    <button @click="editProduct(product.id)" class="action-btn edit" title="Sửa thông tin">✏️</button>
                     <button 
                       @click="toggleStatus(product)" 
                       :class="['action-btn', product.trangThai === 1 ? 'delete' : 'restore']"
                       :title="product.trangThai === 1 ? 'Ẩn sản phẩm' : 'Hiện sản phẩm'"
                     >
-                      {{ product.trangThai === 1 ? 'Ẩn' : 'Hiện' }}
+                      {{ product.trangThai === 1 ? '❌' : '✅' }}
                     </button>
                   </td>
                 </tr>
@@ -185,13 +154,27 @@
                 <tr v-if="expandedProductIds.includes(product.id)">
                   <td :colspan="authStore.isAdmin ? 10 : 9" class="expanded-detail-cell">
                     <div class="variants-nested-card">
-                      <div class="nested-header">
+                      <div class="nested-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
                         <h4>Danh sách biến thể chi tiết của: <strong>{{ product.tenSanPham }}</strong></h4>
+                        <button 
+                          @click="printSelectedBarcodes(product)"
+                          class="btn-primary-admin"
+                          style="font-size: 13px; padding: 6px 12px; background-color: var(--accent-color); border: none; border-radius: 4px; color: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
+                        >
+                          🖨️ In mã vạch đã chọn
+                        </button>
                       </div>
                       
                       <table class="nested-variants-table" v-if="product.bienTheList && product.bienTheList.length > 0">
                         <thead>
                           <tr>
+                            <th style="width: 40px; text-align: center;">
+                              <input 
+                                type="checkbox" 
+                                @change="toggleSelectAllVariants(product, $event)" 
+                                :checked="isAllVariantsSelected(product)" 
+                              />
+                            </th>
                             <th>MÃ SKU</th>
                             <th>MÀU SẮC</th>
                             <th>KÍCH CỠ (SIZE)</th>
@@ -205,7 +188,14 @@
                         </thead>
                         <tbody>
                           <tr v-for="v in product.bienTheList" :key="v.id">
-                            <td class="nested-sku code-font">{{ v.maSku }}</td>
+                            <td style="text-align: center;">
+                               <input 
+                                 type="checkbox" 
+                                 v-model="selectedVariantIds" 
+                                 :value="v.id" 
+                               />
+                             </td>
+                             <td class="nested-sku code-font">{{ v.maSku }}</td>
                             <td>
                               <div class="nested-color">
                                 <span class="color-dot" :style="{ backgroundColor: v.maHexMauSac }"></span>
@@ -328,6 +318,7 @@ const totalPages = ref(0);
 const currentPage = ref(0);
 
 const expandedProductIds = ref([]);
+const selectedVariantIds = ref([]);
 
 const filters = ref({
   keyword: '',
@@ -398,52 +389,12 @@ async function fetchProducts() {
     const response = await productService.getProducts(params);
     products.value = response.data.content;
     totalPages.value = response.data.totalPages;
-    
-    calculateKpis();
   } catch (error) {
     console.error('Lỗi tải sản phẩm:', error);
   } finally {
     loading.value = false;
   }
 }
-
-// Calculate KPIs globally for accurate store-wide tracking
-async function calculateKpis() {
-  try {
-    // Fetch all products (up to 1000) to compute global KPIs
-    const response = await productService.getProducts({ page: 0, size: 1000 });
-    const list = response.data ? response.data.content : [];
-    
-    let stock = 0;
-    let low = 0;
-    let hidden = 0;
-
-    list.forEach(p => {
-      if (p.trangThai === 0) hidden++;
-      if (p.bienTheList) {
-        p.bienTheList.forEach(v => {
-          // Use actual database stock (soLuongTonThucTe) or fallback
-          const actualStock = v.soLuongTonThucTe !== undefined ? v.soLuongTonThucTe : (v.soLuongTon || 0);
-          stock += actualStock;
-          
-          // Use available stock or actual stock to check warning threshold
-          const availableStock = v.soLuongKhaDung !== undefined ? v.soLuongKhaDung : actualStock;
-          if (availableStock <= (v.mucTonKhoToiThieu || 5)) {
-            low++;
-          }
-        });
-      }
-    });
-
-    kpis.value.totalProducts = list.length;
-    kpis.value.totalStock = stock;
-    kpis.value.lowStockCount = low;
-    kpis.value.hiddenProducts = hidden;
-  } catch (error) {
-    console.error('Lỗi tính toán KPIs sản phẩm:', error);
-  }
-}
-
 let searchTimeout = null;
 function handleSearch() {
   clearTimeout(searchTimeout);
@@ -486,11 +437,7 @@ async function toggleStatus(product) {
   }
 }
 
-// Helpers for presentation
-function formatPrice(val) {
-  if (val === null || val === undefined) return '0đ';
-  return 'đ' + new Intl.NumberFormat('vi-VN').format(val);
-}
+import { formatPrice } from '../utils/format';
 
 function getSumStock(product) {
   if (!product.bienTheList) return 0;
@@ -698,6 +645,206 @@ function printBarcode(product, variant) {
           </div>
         </div>
         
+        \u003cscript\u003e
+          window.onload = function() {
+            setTimeout(function() {
+              window.print();
+              window.close();
+            }, 350);
+          }
+        \u003c\u002fscript\u003e
+      </body>
+    </html>
+  `);
+  printWindow.document.close();
+}
+function toggleSelectAllVariants(product, event) {
+  if (!product.bienTheList) return;
+  const ids = product.bienTheList.map(v => v.id);
+  if (event.target.checked) {
+    ids.forEach(id => {
+      if (!selectedVariantIds.value.includes(id)) {
+        selectedVariantIds.value.push(id);
+      }
+    });
+  } else {
+    selectedVariantIds.value = selectedVariantIds.value.filter(id => !ids.includes(id));
+  }
+}
+
+function isAllVariantsSelected(product) {
+  if (!product.bienTheList || product.bienTheList.length === 0) return false;
+  return product.bienTheList.every(v => selectedVariantIds.value.includes(v.id));
+}
+
+function printSelectedBarcodes(product) {
+  if (!isJsBarcodeLoaded.value || !window.JsBarcode) {
+    alert('Thư viện tạo mã vạch đang được tải, vui lòng thử lại sau vài giây.');
+    return;
+  }
+
+  if (!product.bienTheList || product.bienTheList.length === 0) {
+    alert('Sản phẩm không có biến thể nào.');
+    return;
+  }
+
+  const selectedVariants = product.bienTheList.filter(v => selectedVariantIds.value.includes(v.id));
+  if (selectedVariants.length === 0) {
+    alert('Vui lòng chọn ít nhất 1 biến thể sản phẩm chi tiết bằng checkbox để in!');
+    return;
+  }
+
+  let pagesHtml = '';
+  for (const variant of selectedVariants) {
+    let svgHtml = '';
+    try {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      window.JsBarcode(svg, variant.maSku, {
+        format: "CODE128",
+        width: 1.5,
+        height: 35,
+        displayValue: true,
+        fontSize: 10,
+        margin: 0
+      });
+      svg.setAttribute("style", "width: 100%; height: auto; image-rendering: pixelated;");
+      svgHtml = svg.outerHTML;
+    } catch (err) {
+      console.error("Lỗi vẽ mã vạch trên SVG cho SKU:", variant.maSku, err);
+      continue;
+    }
+
+    const priceText = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(variant.giaBan);
+    pagesHtml += `
+      <div class="label-page">
+        <div class="label-container">
+          <div class="info-panel">
+            <div class="title">${product.tenSanPham}</div>
+            <div class="meta">Màu: ${variant.tenMauSac} | Size: ${variant.giaTriKichCo}</div>
+            <div class="barcode-box">
+              ${svgHtml}
+            </div>
+            <div class="price">Giá: ${priceText}</div>
+          </div>
+          <div class="qr-panel">
+            <img class="qr-code-img" src="https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=${encodeURIComponent(variant.maSku)}" alt="QR" />
+            <div class="qr-label">QUÉT CAMERA</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  const printWindow = window.open('', '_blank', 'width=650,height=450');
+  if (!printWindow) {
+    alert('Không thể mở cửa sổ in. Vui lòng kiểm duyệt quyền mở popup trong trình duyệt.');
+    return;
+  }
+
+  printWindow.document.write(`
+    <html>
+      <head>
+        <title>In nhãn hàng loạt - ${product.tenSanPham}</title>
+        <style>
+          @page {
+            size: 65mm 30mm;
+            margin: 0;
+          }
+          body {
+            font-family: 'Inter', system-ui, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #fff;
+          }
+          .label-page {
+            width: 65mm;
+            height: 30mm;
+            box-sizing: border-box;
+            padding: 3px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            page-break-after: always;
+          }
+          .label-page:last-child {
+            page-break-after: avoid;
+          }
+          .label-container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+            align-items: center;
+            justify-content: space-between;
+            box-sizing: border-box;
+          }
+          .info-panel {
+            width: 44mm;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+          }
+          .title {
+            font-size: 7.5px;
+            font-weight: 700;
+            margin: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 100%;
+            text-transform: uppercase;
+            color: #000;
+          }
+          .meta {
+            font-size: 6.5px;
+            color: #334155;
+            margin: 1px 0;
+            font-weight: 500;
+          }
+          .barcode-box {
+            margin: 1px 0;
+            width: 42mm;
+            height: 12mm;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+          }
+          .barcode-box svg {
+            width: 100% !important;
+            height: 100% !important;
+          }
+          .price {
+            font-size: 8px;
+            font-weight: 800;
+            color: #000;
+            margin: 0;
+          }
+          .qr-panel {
+            width: 16mm;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-left: 1px dashed #cbd5e1;
+            padding-left: 4px;
+            height: 85%;
+          }
+          .qr-code-img {
+            width: 14mm !important;
+            height: 14mm !important;
+          }
+          .qr-label {
+            font-size: 5px;
+            font-weight: 700;
+            color: #475569;
+            margin-top: 2px;
+            letter-spacing: 0.5px;
+          }
+        </style>
+      </head>
+      <body>
+        ${pagesHtml}
         \u003cscript\u003e
           window.onload = function() {
             setTimeout(function() {

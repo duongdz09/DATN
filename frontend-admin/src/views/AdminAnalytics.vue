@@ -708,11 +708,7 @@ const ordersChartBars = computed(() => {
   });
 });
 
-// Formatting Helpers
-function formatPrice(value) {
-  if (value === undefined || value === null) return '0đ';
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
-}
+import { formatPrice } from '../utils/format';
 </script>
 
 <style scoped>
