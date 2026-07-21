@@ -665,7 +665,7 @@ onMounted(() => {
 
 .bar-fill.strength-strong {
   width: 75%;
-  background-color: #3b82f6;
+  background-color: #2563eb;
 }
 
 .bar-fill.strength-very-strong {

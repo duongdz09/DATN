@@ -341,12 +341,12 @@ async function loadNewMessagesSilently() {
   width: 60px;
   height: 60px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  background: var(--accent-color);
   border: none;
   color: #ffffff;
   font-size: 24px;
   cursor: pointer;
-  box-shadow: 0 4px 15px rgba(29, 78, 216, 0.4);
+  box-shadow: 0 4px 15px rgba(0, 130, 195, 0.25);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -355,7 +355,7 @@ async function loadNewMessagesSilently() {
 
 .chat-bubble-btn:hover {
   transform: scale(1.1) rotate(5deg);
-  box-shadow: 0 6px 20px rgba(29, 78, 216, 0.6);
+  box-shadow: 0 6px 20px rgba(0, 130, 195, 0.35);
 }
 
 .chat-bubble-btn.btn-open {
@@ -518,7 +518,7 @@ async function loadNewMessagesSilently() {
   display: inline-block;
   width: 100%;
   padding: 10px;
-  background: #3b82f6;
+  background: var(--accent-color);
   color: white;
   text-decoration: none;
   font-size: 14px;
@@ -528,7 +528,7 @@ async function loadNewMessagesSilently() {
 }
 
 .auth-btn:hover {
-  background: #2563eb;
+  background: var(--accent-hover);
 }
 
 /* Messages */
@@ -598,7 +598,7 @@ async function loadNewMessagesSilently() {
 }
 
 .msg-customer .message-bubble {
-  background: #3b82f6;
+  background: var(--accent-color);
   color: #ffffff;
   border-bottom-right-radius: 2px;
 }
@@ -679,14 +679,14 @@ async function loadNewMessagesSilently() {
 }
 
 .chat-input:focus {
-  border-color: #3b82f6;
+  border-color: var(--accent-color);
 }
 
 .send-btn {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: #3b82f6;
+  background: var(--accent-color);
   border: none;
   color: white;
   font-size: 16px;
@@ -698,7 +698,7 @@ async function loadNewMessagesSilently() {
 }
 
 .send-btn:hover {
-  background: #2563eb;
+  background: var(--accent-hover);
 }
 
 .send-btn:disabled {
@@ -826,7 +826,7 @@ async function loadNewMessagesSilently() {
 }
 
 .prod-card-link-btn {
-  background-color: #3b82f6;
+  background-color: var(--accent-color);
   color: #ffffff;
   font-size: 10px;
   font-weight: 600;
@@ -840,7 +840,7 @@ async function loadNewMessagesSilently() {
 }
 
 .prod-card-link-btn:hover {
-  background-color: #2563eb;
+  background-color: var(--accent-hover);
 }
 
 /* Custom Message Layout Wrapper */

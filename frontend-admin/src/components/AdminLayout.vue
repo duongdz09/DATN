@@ -2,84 +2,178 @@
   <div class="admin-layout">
     <!-- Sidebar -->
     <aside :class="['admin-sidebar', { collapsed: isSidebarCollapsed }]">
-      <div class="sidebar-brand">
-        <div class="brand-logo-box">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#ffffff" stroke-width="2.5">
-            <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4H6z" />
-            <line x1="3" y1="6" x2="21" y2="6" />
-            <path d="M16 10a4 4 0 01-8 0" />
-          </svg>
+      <div class="sidebar-brand" style="padding: 0 1.25rem;">
+        <div v-if="isSidebarCollapsed" style="display: flex; align-items: center; justify-content: center; width: 100%;">
+          <img src="/logoXoaNen.png" alt="Logo" style="width: 32px; height: 32px; object-fit: cover; object-position: left; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.05));" />
         </div>
-        <span class="brand-text" v-if="!isSidebarCollapsed">ShoesAdmin</span>
+        <div v-else style="display: flex; align-items: center; gap: 0.5rem; width: 100%;">
+          <img src="/logoXoaNen.png" alt="GOFIT Logo" style="height: 40px; max-width: 170px; object-fit: contain;" />
+        </div>
       </div>
 
       <nav class="sidebar-menu">
-        <router-link v-if="authStore.isAdmin" to="/admin" class="menu-item" exact-active-class="active">
-          <span class="menu-icon">🏠</span>
-          <span class="menu-text" v-if="!isSidebarCollapsed">Tổng quan</span>
-        </router-link>
-        <router-link to="/admin/pos" class="menu-item" active-class="active">
-          <span class="menu-icon">💳</span>
-          <span class="menu-text" v-if="!isSidebarCollapsed">Bán hàng</span>
-        </router-link>
-        <router-link to="/admin/products" class="menu-item" active-class="active">
-          <span class="menu-icon">👟</span>
-          <span class="menu-text" v-if="!isSidebarCollapsed">Sản phẩm</span>
-        </router-link>
-        <router-link v-if="authStore.isAdmin" to="/admin/attributes" class="menu-item" active-class="active">
-          <span class="menu-icon">⚙️</span>
-          <span class="menu-text" v-if="!isSidebarCollapsed">Thuộc tính</span>
-        </router-link>
-        <!-- Hide Supplier and Import screens as they are currently not needed
-        <router-link v-if="authStore.isAdmin" to="/admin/suppliers" class="menu-item" active-class="active">
-          <span class="menu-icon">🚚</span>
-          <span class="menu-text" v-if="!isSidebarCollapsed">Nhà cung cấp</span>
-        </router-link>
-        <router-link v-if="authStore.isAdmin" to="/admin/imports" class="menu-item" active-class="active">
-          <span class="menu-icon">📦</span>
-          <span class="menu-text" v-if="!isSidebarCollapsed">Nhập kho</span>
-        </router-link>
-        -->
-        <router-link v-if="authStore.isAdmin" to="/admin/promotions" class="menu-item" active-class="active">
-          <span class="menu-icon">🏷️</span>
-          <span class="menu-text" v-if="!isSidebarCollapsed">% Giảm giá</span>
-        </router-link>
-        <router-link v-if="authStore.isAdmin" to="/admin/vouchers" class="menu-item" active-class="active">
-          <span class="menu-icon">🎟️</span>
-          <span class="menu-text" v-if="!isSidebarCollapsed">Mã giảm giá</span>
-        </router-link>
-        <router-link to="/admin/orders" class="menu-item" active-class="active">
-          <span class="menu-icon">🛒</span>
-          <span class="menu-text" v-if="!isSidebarCollapsed">Đơn hàng</span>
-        </router-link>
-        <router-link to="/admin/invoices" class="menu-item" active-class="active">
-          <span class="menu-icon">📄</span>
-          <span class="menu-text" v-if="!isSidebarCollapsed">Hóa đơn</span>
-        </router-link>
-        <router-link to="/admin/returns" class="menu-item" active-class="active">
-          <span class="menu-icon">💵</span>
-          <span class="menu-text" v-if="!isSidebarCollapsed">Trả hàng / Hoàn tiền</span>
-        </router-link>
-        <router-link to="/admin/exchanges" class="menu-item" active-class="active">
-          <span class="menu-icon">🔄</span>
-          <span class="menu-text" v-if="!isSidebarCollapsed">Đổi hàng</span>
-        </router-link>
-        <router-link to="/admin/customers" class="menu-item" active-class="active">
-          <span class="menu-icon">👥</span>
-          <span class="menu-text" v-if="!isSidebarCollapsed">Khách hàng</span>
-        </router-link>
-        <router-link to="/admin/chat" class="menu-item" active-class="active">
-          <span class="menu-icon">💬</span>
-          <span class="menu-text" v-if="!isSidebarCollapsed">Hỗ trợ chat</span>
-        </router-link>
-        <router-link v-if="authStore.isAdmin" to="/admin/staffs" class="menu-item" active-class="active">
-          <span class="menu-icon">👨‍💼</span>
-          <span class="menu-text" v-if="!isSidebarCollapsed">Nhân viên</span>
-        </router-link>
-        <router-link v-if="authStore.isAdmin" to="/admin/analytics" class="menu-item" active-class="active">
-          <span class="menu-icon">📊</span>
-          <span class="menu-text" v-if="!isSidebarCollapsed">Thống kê</span>
-        </router-link>
+        <!-- Group 1: BÁN HÀNG & ĐƠN HÀNG -->
+        <div class="menu-group">
+          <div class="menu-group-title" v-if="!isSidebarCollapsed">Bán hàng & Đơn hàng</div>
+          <router-link v-if="authStore.isAdmin" to="/admin" class="menu-item" exact-active-class="active">
+            <span class="menu-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                <polyline points="9 22 9 12 15 12 15 22" />
+              </svg>
+            </span>
+            <span class="menu-text" v-if="!isSidebarCollapsed">Tổng quan</span>
+          </router-link>
+          <router-link to="/admin/pos" class="menu-item" active-class="active">
+            <span class="menu-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="20" height="14" x="2" y="5" rx="2" />
+                <line x1="2" x2="22" y1="10" y2="10" />
+              </svg>
+            </span>
+            <span class="menu-text" v-if="!isSidebarCollapsed">Bán hàng (POS)</span>
+          </router-link>
+          <router-link to="/admin/orders" class="menu-item" active-class="active">
+            <span class="menu-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="8" cy="21" r="1" />
+                <circle cx="19" cy="21" r="1" />
+                <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+              </svg>
+            </span>
+            <span class="menu-text" v-if="!isSidebarCollapsed">Đơn hàng</span>
+          </router-link>
+          <router-link to="/admin/invoices" class="menu-item" active-class="active">
+            <span class="menu-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+                <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+                <path d="M10 9H8" />
+                <path d="M16 13H8" />
+                <path d="M16 17H8" />
+              </svg>
+            </span>
+            <span class="menu-text" v-if="!isSidebarCollapsed">Hóa đơn</span>
+          </router-link>
+        </div>
+
+        <!-- Group 2: SẢN PHẨM & KHUYẾN MÃI -->
+        <div class="menu-group">
+          <div class="menu-group-title" v-if="!isSidebarCollapsed">Sản phẩm & Khuyến mãi</div>
+          <router-link to="/admin/products" class="menu-item" active-class="active">
+            <span class="menu-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+                <path d="m12 22 8-4.5V9.5L12 14l-8-4.5v8Z" />
+                <path d="m12 14 8-4.5-8-4.5L4 9.5Z" />
+              </svg>
+            </span>
+            <span class="menu-text" v-if="!isSidebarCollapsed">Sản phẩm</span>
+          </router-link>
+          <router-link v-if="authStore.isAdmin" to="/admin/attributes" class="menu-item" active-class="active">
+            <span class="menu-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="4" x2="4" y1="21" y2="14" />
+                <line x1="4" x2="4" y1="10" y2="3" />
+                <line x1="12" x2="12" y1="21" y2="12" />
+                <line x1="12" x2="12" y1="8" y2="3" />
+                <line x1="20" x2="20" y1="21" y2="16" />
+                <line x1="20" x2="20" y1="12" y2="3" />
+                <line x1="2" x2="6" y1="14" y2="14" />
+                <line x1="10" x2="14" y1="8" y2="8" />
+                <line x1="18" x2="22" y1="16" y2="16" />
+              </svg>
+            </span>
+            <span class="menu-text" v-if="!isSidebarCollapsed">Thuộc tính</span>
+          </router-link>
+          <router-link v-if="authStore.isAdmin" to="/admin/promotions" class="menu-item" active-class="active">
+            <span class="menu-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l5.58-5.58c.94-.94.94-2.48 0-3.42L12 2Z" />
+                <path d="M7 7h.01" />
+              </svg>
+            </span>
+            <span class="menu-text" v-if="!isSidebarCollapsed">% Giảm giá</span>
+          </router-link>
+          <router-link v-if="authStore.isAdmin" to="/admin/vouchers" class="menu-item" active-class="active">
+            <span class="menu-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+                <path d="M13 5v14" />
+              </svg>
+            </span>
+            <span class="menu-text" v-if="!isSidebarCollapsed">Mã giảm giá</span>
+          </router-link>
+        </div>
+
+        <!-- Group 3: QUẢN LÝ KHÁCH HÀNG -->
+        <div class="menu-group">
+          <div class="menu-group-title" v-if="!isSidebarCollapsed">Khách hàng & Chat</div>
+          <router-link to="/admin/customers" class="menu-item" active-class="active">
+            <span class="menu-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </span>
+            <span class="menu-text" v-if="!isSidebarCollapsed">Khách hàng</span>
+          </router-link>
+          <router-link to="/admin/chat" class="menu-item" active-class="active">
+            <span class="menu-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+            </span>
+            <span class="menu-text" v-if="!isSidebarCollapsed">Hỗ trợ chat</span>
+          </router-link>
+        </div>
+
+        <!-- Group 4: HỆ THỐNG & BÁO CÁO -->
+        <div class="menu-group">
+          <div class="menu-group-title" v-if="!isSidebarCollapsed">Hệ thống & Báo cáo</div>
+          <router-link v-if="authStore.isAdmin" to="/admin/staffs" class="menu-item" active-class="active">
+            <span class="menu-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+            </span>
+            <span class="menu-text" v-if="!isSidebarCollapsed">Nhân viên</span>
+          </router-link>
+          <router-link v-if="authStore.isAdmin" to="/admin/analytics" class="menu-item" active-class="active">
+            <span class="menu-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" x2="18" y1="20" y2="10" />
+                <line x1="12" x2="12" y1="20" y2="4" />
+                <line x1="6" x2="6" y1="20" y2="14" />
+              </svg>
+            </span>
+            <span class="menu-text" v-if="!isSidebarCollapsed">Thống kê</span>
+          </router-link>
+          <router-link to="/admin/exchanges" class="menu-item" active-class="active">
+            <span class="menu-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m17 2 4 4-4 4" />
+                <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+                <path d="m7 22-4-4 4-4" />
+                <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+              </svg>
+            </span>
+            <span class="menu-text" v-if="!isSidebarCollapsed">Đổi hàng</span>
+          </router-link>
+          <router-link to="/admin/returns" class="menu-item" active-class="active">
+            <span class="menu-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="20" height="12" x="2" y="6" rx="2" />
+                <circle cx="12" cy="12" r="2" />
+                <path d="M6 12h.01M18 12h.01" />
+              </svg>
+            </span>
+            <span class="menu-text" v-if="!isSidebarCollapsed">Trả hàng & Hoàn tiền</span>
+          </router-link>
+        </div>
       </nav>
     </aside>
 
@@ -87,17 +181,16 @@
     <div class="admin-main">
       <!-- Header -->
       <header class="admin-header">
-        <button class="toggle-btn" @click="toggleSidebar">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="3" y1="12" x2="21" y2="12" />
-            <line x1="3" y1="6" x2="21" y2="6" />
-            <line x1="3" y1="18" x2="21" y2="18" />
-          </svg>
-        </button>
-
-        <div class="header-search">
-          <span class="search-icon">🔍</span>
-          <input type="text" placeholder="Tìm kiếm..." class="search-input" />
+        <div class="header-left">
+          <button class="toggle-btn" @click="toggleSidebar">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          
+          <!-- Only show the hamburger menu toggle button in header, brand is handled in sidebar -->
         </div>
 
         <div class="header-actions">
@@ -184,17 +277,17 @@ onUnmounted(() => {
 
 .admin-layout {
   /* Force clean light theme variables in admin sub-tree */
-  --bg-primary: #f5f7fb;
+  --bg-primary: #f8fafc;
   --bg-secondary: #ffffff;
-  --bg-tertiary: #f5f7fb;
-  --accent-color: #3b82f6; /* Modern Blue */
+  --bg-tertiary: #f8fafc;
+  --accent-color: #2563eb; /* Modern Blue */
   --accent-hover: #1d4ed8;
   --text-primary: #0f172a; /* Slate 900 */
   --text-secondary: #475569; /* Slate 600 */
   --text-muted: #94a3b8; /* Slate 400 */
   --glass-bg: rgba(255, 255, 255, 0.85);
   --glass-border: #e2e8f0;
-  --glass-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.03), 0 4px 6px -4px rgba(15, 23, 42, 0.03);
+  --glass-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
 
   display: flex;
   min-height: 100vh;
@@ -257,39 +350,58 @@ onUnmounted(() => {
 .sidebar-menu {
   display: flex;
   flex-direction: column;
-  padding: 1.25rem 0.75rem;
-  gap: 0.35rem;
+  padding: 1.5rem 0.75rem;
+  gap: 1.25rem;
+  overflow-y: auto;
+}
+
+.menu-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.menu-group-title {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  padding: 0 0.75rem;
+  margin-bottom: 0.4rem;
 }
 
 .menu-item {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 0.8rem 1rem;
-  border-radius: 10px;
-  color: #64748b;
-  font-weight: 550;
+  gap: 0.85rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  color: #52525b; /* Zinc 600 */
+  font-weight: 500;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   position: relative;
 }
 
 .admin-sidebar.collapsed .menu-item {
   justify-content: center;
-  padding: 0.8rem;
+  padding: 0.65rem;
 }
 
 .menu-icon {
-  font-size: 1.2rem;
-  width: 24px;
-  text-align: center;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   transition: transform 0.2s ease;
+  flex-shrink: 0;
 }
 
 .menu-item:hover {
-  background-color: #f8fafc;
-  color: #0f172a;
-  transform: translateX(4px);
+  background-color: #f4f4f5;
+  color: #09090b;
 }
 
 .admin-sidebar.collapsed .menu-item:hover {
@@ -297,12 +409,12 @@ onUnmounted(() => {
 }
 
 .menu-item:hover .menu-icon {
-  transform: scale(1.15);
+  transform: scale(1.1);
 }
 
 .menu-item.active {
-  background-color: rgba(59, 130, 246, 0.08);
-  color: #3b82f6;
+  background-color: #eff6ff;
+  color: #2563eb;
   font-weight: 600;
 }
 
@@ -310,10 +422,10 @@ onUnmounted(() => {
   content: '';
   position: absolute;
   left: 0;
-  top: 25%;
-  height: 50%;
-  width: 4px;
-  background-color: #3b82f6;
+  top: 20%;
+  height: 60%;
+  width: 3px;
+  background-color: #2563eb;
   border-radius: 0 4px 4px 0;
 }
 
@@ -359,36 +471,16 @@ onUnmounted(() => {
   color: #0f172a;
 }
 
-.header-search {
-  position: relative;
-  width: 320px;
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
 }
 
-.search-icon {
-  position: absolute;
-  left: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #94a3b8;
-  font-size: 0.9rem;
-}
-
-.search-input {
-  width: 100%;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 0.6rem 1rem 0.6rem 2.4rem;
-  outline: none;
-  font-size: 0.88rem;
-  color: #0f172a;
-  transition: all 0.2s ease;
-}
-
-.search-input:focus {
-  border-color: #3b82f6;
-  background-color: #ffffff;
-  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+.header-logo-container {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
 }
 
 .header-actions {
@@ -534,5 +626,143 @@ onUnmounted(() => {
   background-color: rgba(245, 158, 11, 0.08);
   color: #f59e0b;
   border: 1px solid rgba(245, 158, 11, 0.2);
+}
+</style>
+
+<style>
+/* CSS overrides to modernize the tables, panels, cards, and pages inside the Admin sub-tree */
+.admin-layout .panel {
+  background-color: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 16px !important;
+  padding: 1.75rem !important;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05) !important;
+}
+
+.admin-layout .admin-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin-layout .admin-table th {
+  background-color: #f8fafc !important;
+  color: #475569 !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  font-size: 0.72rem !important;
+  letter-spacing: 0.6px !important;
+  padding: 0.85rem 1.25rem !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.admin-layout .admin-table td {
+  padding: 0.95rem 1.25rem !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  color: #334155 !important;
+  font-size: 0.88rem !important;
+}
+
+.admin-layout .admin-table tbody tr:hover {
+  background-color: #f8fafc !important;
+}
+
+.admin-layout .page-title {
+  font-size: 1.75rem !important;
+  font-weight: 800 !important;
+  color: #0f172a !important;
+  letter-spacing: -0.025em !important;
+}
+
+.admin-layout .page-subtitle {
+  font-size: 0.875rem !important;
+  color: #64748b !important;
+}
+
+/* Modern status badges */
+.admin-layout .status-badge {
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  padding: 0.25rem 0.65rem !important;
+  border-radius: 9999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-transform: capitalize !important;
+  letter-spacing: normal !important;
+  border: 1px solid transparent !important;
+}
+
+.admin-layout .status-badge.completed,
+.admin-layout .status-badge.active,
+.admin-layout .status-badge.paid,
+.admin-layout .status-badge.success {
+  background-color: #f0fdf4 !important;
+  color: #166534 !important;
+  border-color: #bbf7d0 !important;
+}
+
+.admin-layout .status-badge.pending,
+.admin-layout .status-badge.warning {
+  background-color: #fef9c3 !important;
+  color: #854d0e !important;
+  border-color: #fef08a !important;
+}
+
+.admin-layout .status-badge.cancelled,
+.admin-layout .status-badge.error,
+.admin-layout .status-badge.deleted {
+  background-color: #fef2f2 !important;
+  color: #991b1b !important;
+  border-color: #fca5a5 !important;
+}
+
+.admin-layout .status-badge.confirmed,
+.admin-layout .status-badge.shipping,
+.admin-layout .status-badge.info {
+  background-color: #eff6ff !important;
+  color: #1e40af !important;
+  border-color: #bfdbfe !important;
+}
+
+/* Primary admin button */
+.admin-layout .btn-primary-admin {
+  background-color: #2563eb !important;
+  color: #ffffff !important;
+  border: 1px solid #2563eb !important;
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+  padding: 0.5rem 1rem !important;
+  transition: all 0.2s !important;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
+}
+
+.admin-layout .btn-primary-admin:hover {
+  background-color: #1d4ed8 !important;
+  border-color: #1d4ed8 !important;
+}
+
+/* Form controls */
+.admin-layout .form-input,
+.admin-layout select,
+.admin-layout input[type="text"],
+.admin-layout input[type="number"],
+.admin-layout input[type="date"],
+.admin-layout textarea {
+  background-color: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 8px !important;
+  color: #0f172a !important;
+  padding: 0.5rem 0.75rem !important;
+  font-size: 0.875rem !important;
+  transition: all 0.2s !important;
+}
+
+.admin-layout .form-input:focus,
+.admin-layout select:focus,
+.admin-layout input:focus,
+.admin-layout textarea:focus {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1) !important;
+  outline: none !important;
 }
 </style>

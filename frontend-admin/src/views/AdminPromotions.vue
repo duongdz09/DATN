@@ -354,10 +354,13 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import AdminLayout from '../components/AdminLayout.vue';
 import * as promotionService from '../services/promotionService';
 import * as productService from '../services/productService';
+
+const route = useRoute();
 
 // State variables
 const promotions = ref([]);
@@ -400,8 +403,17 @@ const productSearch = ref('');
 let searchTimeout = null;
 
 onMounted(() => {
+  if (route.query.keyword) {
+    filters.value.keyword = route.query.keyword;
+  }
   fetchPromotions();
   fetchProducts();
+});
+
+watch(() => route.query.keyword, (newKeyword) => {
+  filters.value.keyword = newKeyword || '';
+  pageIndex.value = 0;
+  fetchPromotions();
 });
 
 // Fetch Promotions List from API
@@ -623,7 +635,7 @@ function openCreateModal() {
   isEdit.value = false;
   selectedPromoId.value = null;
   modalError.value = '';
-  productSearch.value = '';
+  productSearch.value = filters.value.keyword || '';
   
   // Set default times: start is today, end is today + 30 days
   const now = new Date();

@@ -7,6 +7,7 @@ import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
@@ -24,7 +25,9 @@ public class EmailServiceImpl implements EmailService {
     private JavaMailSender mailSender;
 
     private static final String SENDER_NAME = "ShoesShop Gofit";
-    private static final String DEFAULT_FROM = "shoeshop.gofit@gmail.com";
+
+    @Value("${spring.mail.username:shoeshop.gofit@gmail.com}")
+    private String fromEmail;
 
     private String formatPrice(BigDecimal val) {
         if (val == null) return "0 đ";
@@ -64,7 +67,7 @@ public class EmailServiceImpl implements EmailService {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
 
-            helper.setFrom(DEFAULT_FROM, SENDER_NAME);
+            helper.setFrom(fromEmail, SENDER_NAME);
             helper.setTo(toEmail);
             helper.setSubject("Đặt hàng thành công - Đơn hàng #" + order.getMaHoaDon());
 
@@ -100,7 +103,7 @@ public class EmailServiceImpl implements EmailService {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
 
-            helper.setFrom(DEFAULT_FROM, SENDER_NAME);
+            helper.setFrom(fromEmail, SENDER_NAME);
             helper.setTo(toEmail);
             helper.setSubject("Cập nhật trạng thái đơn hàng #" + order.getMaHoaDon() + " - " + getStatusText(newStatus));
 

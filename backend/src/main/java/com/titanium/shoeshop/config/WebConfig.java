@@ -23,11 +23,21 @@ public class WebConfig implements WebMvcConfigurer {
         String resourceLocation = "file:" + absolutePath.replace("\\", "/");
         registry.addResourceHandler("/uploads/images/**")
                 .addResourceLocations(resourceLocation);
+
+        // Map E:/DATN_SU26/datnSu26_trienKhai/ai-results/ to /ai-results/**
+        String aiResultsPath = "E:/DATN_SU26/datnSu26_trienKhai/ai-results/";
+        registry.addResourceHandler("/ai-results/**")
+                .addResourceLocations("file:" + aiResultsPath);
     }
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/uploads/images/**")
+                .allowedOrigins("http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:5174", "http://127.0.0.1:5174")
+                .allowedMethods("GET", "OPTIONS")
+                .allowCredentials(true);
+
+        registry.addMapping("/ai-results/**")
                 .allowedOrigins("http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:5174", "http://127.0.0.1:5174")
                 .allowedMethods("GET", "OPTIONS")
                 .allowCredentials(true);

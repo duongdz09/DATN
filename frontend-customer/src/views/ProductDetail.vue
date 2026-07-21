@@ -249,6 +249,234 @@
           </div>
         </div>
       </div>
+
+      <!-- ============================================== -->
+      <!-- SECTION 1: SẢN PHẨM TƯƠNG TỰ (SIMILAR PRODUCTS) -->
+      <!-- ============================================== -->
+      <div class="related-products-section-gofit" v-if="relatedProducts.length > 0">
+        <h3 class="section-title-gofit">👟 SẢN PHẨM TƯƠNG TỰ</h3>
+        <div class="grid-products-gofit">
+          <div 
+            v-for="p in relatedProducts" 
+            :key="p.id" 
+            class="product-card-gofit"
+            @click="router.push(`/products/${p.id}`)"
+          >
+            <div class="prod-img-wrapper">
+              <div class="prod-badges-stack">
+                <span v-if="getProductPriceInfo(p).hasDiscount" class="prod-tag-sale">
+                  -{{ getProductPriceInfo(p).discountPercent }}%
+                </span>
+              </div>
+              <img 
+                :src="getProductImage(p)" 
+                alt="Product image" 
+                class="prod-image-main" 
+                @error="handleImageError"
+              />
+            </div>
+            
+            <div class="prod-details">
+              <div class="brand-rating-row">
+                <span class="prod-brand">{{ p.tenThuongHieu || 'GOFIT' }}</span>
+                <div class="mini-stars">
+                  <span class="star-active">★</span>
+                  <span class="rating-val-mini">4.8</span>
+                </div>
+              </div>
+              
+              <h3 class="prod-title-name">{{ p.tenSanPham }}</h3>
+              
+              <p class="specs-gofit">
+                {{ p.tenChatLieu || 'Vải Mesh' }} • {{ p.tenDeGiay || 'Cao su' }}
+              </p>
+
+              <div class="price-display-box">
+                <span class="price-discounted">{{ formatPrice(getProductPriceInfo(p).currentPrice) }}</span>
+                <span v-if="getProductPriceInfo(p).hasDiscount" class="price-original-mini">
+                  {{ formatPrice(getProductPriceInfo(p).originalPrice) }}
+                </span>
+              </div>
+
+              <div class="prod-sizes-row">
+                <span 
+                  v-for="sz in getUniqueSizes(p)" 
+                  :key="sz" 
+                  class="size-mini-badge"
+                >
+                  {{ sz }}
+                </span>
+              </div>
+
+              <div class="prod-footer-row">
+                <span :class="['stock-status-tag-mini', getProductStockStatus(p).class]">
+                  {{ getProductStockStatus(p).text }}
+                </span>
+                <button 
+                  class="btn-add-cart-gofit"
+                  title="Xem chi tiết & chọn kích cỡ"
+                  @click.stop="router.push(`/products/${p.id}`)"
+                >
+                  ›
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================== -->
+      <!-- SECTION 2: COMBO THƯỜNG MUA CÙNG (BUY TOGETHER) -->
+      <!-- ============================================== -->
+      <div class="frequently-bought-section-gofit" v-if="frequentlyBoughtTogether.length > 0">
+        <h3 class="section-title-gofit">🛍️ THƯỜNG MUA CÙNG</h3>
+        <p class="section-subtitle-gofit">Tiết kiệm thời gian phối đồ. Đang có sẵn trọn bộ combo sản phẩm tối ưu:</p>
+        
+        <div class="combo-builder-container">
+          <div class="combo-items-list-vertical">
+            <!-- Item 1: Main Product -->
+            <div class="combo-item-row-vertical active-item">
+              <div class="combo-checkbox-col">
+                <input type="checkbox" v-model="currentProductChecked" class="combo-item-checkbox" />
+              </div>
+              <div class="combo-thumb-col">
+                <img :src="galleryImages[0] || '/gofit_default_shoe.png'" alt="Current item" class="combo-item-thumb-vertical" />
+              </div>
+              <div class="combo-info-col">
+                <div class="combo-info-header">
+                  <span class="combo-item-badge">Sản phẩm này</span>
+                  <span class="combo-item-brand">{{ product.tenThuongHieu || 'GOFIT' }}</span>
+                </div>
+                <h4 class="combo-item-title-vertical">{{ product.tenSanPham }}</h4>
+                <div class="combo-item-price-vertical">
+                  <span class="current-price">{{ formatPrice(priceInfo.currentPrice) }}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Item 2 & 3: Related Products -->
+            <div 
+              v-for="item in frequentlyBoughtTogether" 
+              :key="item.id" 
+              class="combo-item-row-vertical"
+              :class="{ 'item-unchecked': !item.checked }"
+            >
+              <div class="combo-checkbox-col">
+                <input type="checkbox" v-model="item.checked" class="combo-item-checkbox" />
+              </div>
+              <div class="combo-thumb-col">
+                <img :src="getProductImage(item.productObj)" alt="Combo item" class="combo-item-thumb-vertical" @error="handleImageError" />
+              </div>
+              <div class="combo-info-col">
+                <div class="combo-info-header">
+                  <span class="combo-item-brand">{{ item.tenThuongHieu || 'GOFIT' }}</span>
+                </div>
+                <h4 class="combo-item-title-vertical">{{ item.tenSanPham }}</h4>
+                <div class="combo-item-price-vertical">
+                  <span class="current-price">{{ formatPrice(item.price) }}</span>
+                  <span class="original-price" v-if="item.originalPrice > item.price">
+                    {{ formatPrice(item.originalPrice) }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="combo-action-box">
+            <div class="combo-summary-details">
+              <p class="combo-total-label">Tổng cộng ({{ comboTotalCount }} món):</p>
+              <p class="combo-total-price-val">{{ formatPrice(comboTotalPrice) }}</p>
+              <p class="combo-saving-notice" v-if="currentProductChecked && comboTotalCount > 1">
+                ⚡ Đặt mua ngay để nhận ưu đãi combo từ thương hiệu.
+              </p>
+            </div>
+            <button 
+              @click="addComboToCart" 
+              class="btn-buy-combo-gofit"
+              :disabled="comboTotalCount === 0"
+            >
+              🛍️ THÊM COMBO VÀO GIỎ HÀNG
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================== -->
+      <!-- SECTION 3: KHÁCH HÀNG THƯỜNG XEM THÊM          -->
+      <!-- ============================================== -->
+      <div class="customers-also-viewed-section-gofit" v-if="rotatedProducts.length > 0">
+        <h3 class="section-title-gofit">🔥 KHÁCH HÀNG THƯỜNG XEM THÊM</h3>
+        <p class="section-subtitle-gofit">Gợi ý các sản phẩm bán chạy được người dùng đánh giá cao nhất:</p>
+        <div class="grid-products-gofit">
+          <div 
+            v-for="p in rotatedProducts" 
+            :key="p.id" 
+            class="product-card-gofit"
+            @click="router.push(`/products/${p.id}`)"
+          >
+            <div class="prod-img-wrapper">
+              <div class="prod-badges-stack">
+                <span v-if="getProductPriceInfo(p).hasDiscount" class="prod-tag-sale">
+                  -{{ getProductPriceInfo(p).discountPercent }}%
+                </span>
+                <span class="prod-tag-bestseller">🔥 Hot</span>
+              </div>
+              <img 
+                :src="getProductImage(p)" 
+                alt="Product image" 
+                class="prod-image-main" 
+                @error="handleImageError"
+              />
+            </div>
+            
+            <div class="prod-details">
+              <div class="brand-rating-row">
+                <span class="prod-brand">{{ p.tenThuongHieu || 'GOFIT' }}</span>
+                <div class="mini-stars">
+                  <span class="star-active">★</span>
+                  <span class="rating-val-mini">4.9</span>
+                </div>
+              </div>
+              
+              <h3 class="prod-title-name">{{ p.tenSanPham }}</h3>
+              
+              <p class="specs-gofit">
+                {{ p.tenChatLieu || 'Vải Mesh' }} • {{ p.tenDeGiay || 'Cao su' }}
+              </p>
+
+              <div class="price-display-box">
+                <span class="price-discounted">{{ formatPrice(getProductPriceInfo(p).currentPrice) }}</span>
+                <span v-if="getProductPriceInfo(p).hasDiscount" class="price-original-mini">
+                  {{ formatPrice(getProductPriceInfo(p).originalPrice) }}
+                </span>
+              </div>
+
+              <div class="prod-sizes-row">
+                <span 
+                  v-for="sz in getUniqueSizes(p)" 
+                  :key="sz" 
+                  class="size-mini-badge"
+                >
+                  {{ sz }}
+                </span>
+              </div>
+
+              <div class="prod-footer-row">
+                <span :class="['stock-status-tag-mini', getProductStockStatus(p).class]">
+                  {{ getProductStockStatus(p).text }}
+                </span>
+                <button 
+                  class="btn-add-cart-gofit"
+                  title="Xem chi tiết & chọn kích cỡ"
+                  @click.stop="router.push(`/products/${p.id}`)"
+                >
+                  ›
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div v-else class="not-found">
@@ -709,6 +937,202 @@ watch(() => route.params.id, async () => {
   await fetchProductDetail();
 });
 
+const allProducts = ref([]);
+const relatedProducts = ref([]);
+const frequentlyBoughtTogether = ref([]);
+const currentProductChecked = ref(true);
+
+const rotatedProducts = computed(() => {
+  if (!allProducts.value || allProducts.value.length === 0) return [];
+  let filtered = allProducts.value.filter(p => p.id !== product.value?.id);
+  return filtered.reverse().slice(0, 4);
+});
+
+function getProductPriceInfo(p) {
+  if (!p || !p.bienTheList || p.bienTheList.length === 0) {
+    return { hasDiscount: false, currentPrice: 0, originalPrice: 0, discountPercent: 0 };
+  }
+  let minVar = p.bienTheList[0];
+  for (const v of p.bienTheList) {
+    if (v.giaBan < minVar.giaBan) {
+      minVar = v;
+    }
+  }
+  const currentPrice = minVar.giaBan;
+  const originalPrice = minVar.giaNiemYet && minVar.giaNiemYet > minVar.giaBan ? minVar.giaNiemYet : minVar.giaBan;
+  const hasDiscount = originalPrice > currentPrice;
+  const discountPercent = hasDiscount ? Math.round((1 - currentPrice / originalPrice) * 100) : 0;
+  return { hasDiscount, currentPrice, originalPrice, discountPercent };
+}
+
+function getUniqueSizes(p) {
+  if (!p || !p.bienTheList) return [];
+  const sizes = new Set();
+  p.bienTheList.forEach(v => {
+    if (v.giaTriKichCo) sizes.add(v.giaTriKichCo);
+  });
+  return Array.from(sizes).sort((a, b) => a - b).slice(0, 4);
+}
+
+function getProductColors(p) {
+  if (!p || !p.bienTheList) return [];
+  const colorMap = new Map();
+  p.bienTheList.forEach(v => {
+    if (v.tenMauSac) {
+      colorMap.set(v.tenMauSac, v.maHexMauSac || '#cccccc');
+    }
+  });
+  return Array.from(colorMap.entries()).map(([name, hex]) => ({ name, hex }));
+}
+
+function getProductStockStatus(p) {
+  if (!p || !p.bienTheList) return { text: 'Hết hàng', class: 'outofstock' };
+  const totalStock = p.bienTheList.reduce((sum, v) => sum + (v.soLuongTon || 0), 0);
+  if (totalStock === 0) return { text: 'Hết hàng', class: 'outofstock' };
+  if (totalStock <= 5) return { text: 'Sắp hết hàng', class: 'lowstock' };
+  return { text: 'Còn hàng', class: 'instock' };
+}
+
+const comboTotalPrice = computed(() => {
+  let total = 0;
+  if (currentProductChecked.value) {
+    total += priceInfo.value.currentPrice;
+  }
+  frequentlyBoughtTogether.value.forEach(item => {
+    if (item.checked) {
+      total += item.price;
+    }
+  });
+  return total;
+});
+
+const comboTotalCount = computed(() => {
+  let count = 0;
+  if (currentProductChecked.value) {
+    count++;
+  }
+  frequentlyBoughtTogether.value.forEach(item => {
+    if (item.checked) {
+      count++;
+    }
+  });
+  return count;
+});
+
+async function addComboToCart() {
+  let addedCount = 0;
+  
+  if (currentProductChecked.value) {
+    if (!selectedSize.value) {
+      sizeValidationError.value = true;
+      document.querySelector('.option-section-layout')?.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    if (product.value && activeVariant.value) {
+      const maxVal = maxSelectableQty.value;
+      if (maxVal > 0) {
+        cartStore.addToCart({
+          id: product.value.id,
+          variantId: activeVariant.value.id,
+          tenSanPham: `${product.value.tenSanPham} (Size: ${selectedSize.value} - Màu: ${selectedColor.value})`,
+          giaBan: activeVariant.value.giaBan,
+          giaNiemYet: activeVariant.value.giaNiemYet || activeVariant.value.giaBan,
+          maSku: activeVariant.value.maSku,
+          anhChinh: (galleryImages.value && galleryImages.value.length > 0) ? galleryImages.value[0] : getProductImage(product.value),
+          soLuongTon: activeVariant.value.soLuongTon
+        }, quantity.value);
+        addedCount++;
+      }
+    }
+  }
+
+  frequentlyBoughtTogether.value.forEach(item => {
+    if (item.checked) {
+      const p = item.productObj;
+      const variant = p.bienTheList?.find(v => v.soLuongTon > 0) || p.bienTheList?.[0];
+      if (variant) {
+        let imgUrl = '/gofit_default_shoe.png';
+        if (p.hinhAnhList && p.hinhAnhList.length > 0) {
+          const main = p.hinhAnhList[0];
+          const rawUrl = typeof main === 'object' ? (main.duongDanAnh || main.url) : main;
+          imgUrl = resolveImageUrl(rawUrl);
+        }
+        cartStore.addToCart({
+          id: p.id,
+          variantId: variant.id,
+          tenSanPham: `${p.tenSanPham} (Size: ${variant.giaTriKichCo || 'N/A'} - Màu: ${variant.tenMauSac || 'N/A'})`,
+          giaBan: variant.giaBan,
+          giaNiemYet: variant.giaNiemYet || variant.giaBan,
+          maSku: variant.maSku,
+          anhChinh: imgUrl,
+          soLuongTon: variant.soLuongTon
+        }, 1);
+        addedCount++;
+      }
+    }
+  });
+
+  if (addedCount > 0) {
+    showMiniCart.value = true;
+  }
+}
+
+async function fetchRelatedAndComboProducts() {
+  try {
+    const res = await productService.getProducts({ page: 0, size: 100, status: 1 });
+    const dataObj = res.value ? res.value : (res.data ? res.data : null);
+    const list = dataObj && dataObj.content ? dataObj.content : [];
+    
+    allProducts.value = list;
+
+    if (product.value) {
+      let filtered = list.filter(p => p.id !== product.value.id);
+      
+      let categoryMatches = filtered.filter(p => p.idDanhMuc === product.value.idDanhMuc);
+      let brandMatches = filtered.filter(p => p.idThuongHieu === product.value.idThuongHieu);
+      
+      let merged = [...categoryMatches];
+      brandMatches.forEach(p => {
+        if (!merged.some(m => m.id === p.id)) {
+          merged.push(p);
+        }
+      });
+      
+      if (merged.length < 4) {
+        filtered.forEach(p => {
+          if (!merged.some(m => m.id === p.id)) {
+            merged.push(p);
+          }
+        });
+      }
+      
+      relatedProducts.value = merged.slice(0, 4);
+
+      let comboCandidates = list.filter(p => p.id !== product.value.id);
+      let diffCategory = comboCandidates.filter(p => p.idDanhMuc !== product.value.idDanhMuc);
+      if (diffCategory.length < 2) {
+        diffCategory = comboCandidates;
+      }
+      frequentlyBoughtTogether.value = diffCategory.slice(0, 2).map(p => {
+        const firstVar = p.bienTheList?.find(v => v.soLuongTon > 0) || p.bienTheList?.[0] || { giaBan: 150000 };
+        return {
+          id: p.id,
+          tenSanPham: p.tenSanPham,
+          hinhAnhList: p.hinhAnhList,
+          tenThuongHieu: p.tenThuongHieu,
+          price: firstVar.giaBan,
+          originalPrice: firstVar.giaNiemYet || firstVar.giaBan,
+          variantId: firstVar.id,
+          checked: true,
+          productObj: p
+        };
+      });
+    }
+  } catch (err) {
+    console.error("Lỗi khi tải sản phẩm liên quan:", err);
+  }
+}
+
 async function fetchProductDetail() {
   loading.value = true;
   try {
@@ -721,6 +1145,9 @@ async function fetchProductDetail() {
       });
     }
     product.value = data;
+    
+    // Load related & combo
+    await fetchRelatedAndComboProducts();
     
     // Auto select first variant with stock > 0
     if (product.value && product.value.bienTheList && product.value.bienTheList.length > 0) {
@@ -2339,6 +2766,576 @@ function handleChangeVariantFromAR(variant) {
   background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
   box-shadow: 0 6px 20px rgba(245, 158, 11, 0.5);
   transform: translateY(-1px);
+}
+
+/* Similar Products & Frequently Bought Together Sections */
+.related-products-section-gofit,
+.frequently-bought-section-gofit {
+  margin-top: 4rem;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 3rem;
+  text-align: left;
+}
+
+.section-title-gofit {
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: #002d62;
+  margin-bottom: 0.5rem;
+  letter-spacing: -0.5px;
+}
+
+.section-subtitle-gofit {
+  font-size: 0.95rem;
+  color: #64748b;
+  margin-bottom: 2rem;
+}
+
+/* Products Grid */
+.grid-products-gofit {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.5rem;
+}
+
+@media (max-width: 1024px) {
+  .grid-products-gofit {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .grid-products-gofit {
+    grid-template-columns: 1fr;
+  }
+}
+
+.product-card-gofit {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  position: relative;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+}
+
+.product-card-gofit:hover {
+  border-color: #0082c3;
+  box-shadow: 0 4px 20px rgba(0, 130, 195, 0.1);
+  transform: translateY(-2px);
+}
+
+.prod-img-wrapper {
+  background-color: #f8fafc;
+  height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  margin: 0.35rem;
+  border-radius: 6px;
+}
+
+.prod-image-main {
+  max-width: 80%;
+  max-height: 80%;
+  object-fit: contain;
+  transition: transform 0.3s ease;
+}
+
+.product-card-gofit:hover .prod-image-main {
+  transform: scale(1.08);
+}
+
+.prod-badges-stack {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 10;
+}
+
+.prod-tag-sale {
+  background-color: #ffea00;
+  color: #0f1e36;
+  font-size: 0.68rem;
+  font-weight: 850;
+  padding: 0.25rem 0.5rem;
+  border-radius: 3px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+.prod-details {
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+
+.brand-rating-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.4rem;
+}
+
+.prod-brand {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #0082c3;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.mini-stars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.mini-stars .star-active {
+  color: #f59e0b;
+  font-size: 0.85rem;
+}
+
+.rating-val-mini {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.prod-title-name {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #002d62;
+  margin-bottom: 0.6rem;
+  line-height: 1.35;
+  height: 2.5rem;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.specs-gofit {
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-bottom: 0.75rem;
+}
+
+.price-display-box {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.price-discounted {
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #002d62;
+}
+
+.price-original-mini {
+  font-size: 0.82rem;
+  color: #94a3b8;
+  text-decoration: line-through;
+}
+
+.prod-sizes-row {
+  display: flex;
+  gap: 0.3rem;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.size-mini-badge {
+  background-color: #f8fafc;
+  color: #475569;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.15rem 0.45rem;
+  border-radius: 3px;
+  border: 1px solid #e2e8f0;
+}
+
+.prod-footer-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: auto;
+  border-top: 1px solid #f1f5f9;
+  padding-top: 0.75rem;
+}
+
+.stock-status-tag-mini {
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+}
+
+.stock-status-tag-mini.instock {
+  color: #10b981;
+}
+.stock-status-tag-mini.lowstock {
+  color: #f59e0b;
+}
+.stock-status-tag-mini.outofstock {
+  color: #ef4444;
+}
+
+.btn-add-cart-gofit {
+  background-color: #002d62;
+  color: #ffffff;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  font-weight: 700;
+  border: none;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 6px rgba(0, 45, 98, 0.15);
+  cursor: pointer;
+}
+
+.btn-add-cart-gofit:hover {
+  background-color: #0082c3;
+  transform: scale(1.08);
+}
+
+
+/* Frequently Bought Together Combo Builder */
+.combo-builder-container {
+  display: flex;
+  gap: 2rem;
+  background-color: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  padding: 2rem;
+}
+
+@media (max-width: 1024px) {
+  .combo-builder-container {
+    flex-direction: column;
+  }
+}
+
+.combo-items-grid {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  flex-grow: 1;
+}
+
+@media (max-width: 640px) {
+  .combo-items-grid {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .combo-connector {
+    text-align: center;
+    margin: -0.5rem 0;
+  }
+}
+
+.combo-item-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 1rem;
+  min-width: 280px;
+  flex: 1;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.combo-item-card.active-item {
+  border-color: #0082c3;
+  background-color: #f0f9ff;
+}
+
+.combo-checkbox-wrapper {
+  display: flex;
+  align-items: center;
+}
+
+.combo-item-checkbox {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  accent-color: #0082c3;
+}
+
+.combo-item-thumb {
+  width: 70px;
+  height: 70px;
+  object-fit: contain;
+  background-color: #f8fafc;
+  border-radius: 6px;
+  border: 1px solid #f1f5f9;
+}
+
+.combo-item-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  text-align: left;
+  flex-grow: 1;
+}
+
+.combo-item-badge {
+  font-size: 0.65rem;
+  font-weight: 800;
+  background-color: #0082c3;
+  color: #ffffff;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  align-self: flex-start;
+  text-transform: uppercase;
+}
+
+.combo-item-brand {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+}
+
+.combo-item-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.3;
+  max-height: 2.2rem;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.combo-item-price-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.combo-item-price-row .current-price {
+  font-size: 0.95rem;
+  font-weight: 850;
+  color: #002d62;
+}
+
+.combo-item-price-row .original-price {
+  font-size: 0.78rem;
+  color: #94a3b8;
+  text-decoration: line-through;
+}
+
+.combo-connector {
+  font-size: 1.8rem;
+  font-weight: 300;
+  color: #94a3b8;
+  user-select: none;
+}
+
+.combo-action-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.25rem;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 1.5rem;
+  min-width: 260px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+}
+
+.combo-summary-details {
+  text-align: left;
+}
+
+.combo-total-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #475569;
+  margin-bottom: 0.25rem;
+}
+
+.combo-total-price-val {
+  font-size: 1.6rem;
+  font-weight: 900;
+  color: #002d62;
+  line-height: 1;
+  margin-bottom: 0.5rem;
+}
+
+.combo-saving-notice {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #10b981;
+}
+
+.btn-buy-combo-gofit {
+  background-color: #0082c3;
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 800;
+  padding: 1rem;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(0, 130, 195, 0.2);
+  width: 100%;
+}
+
+.btn-buy-combo-gofit:hover:not(:disabled) {
+  background-color: #006da5;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(0, 130, 195, 0.3);
+}
+
+.btn-buy-combo-gofit:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-buy-combo-gofit:disabled {
+  background-color: #cbd5e1;
+  color: #94a3b8;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* Customers Also Viewed Section */
+.customers-also-viewed-section-gofit {
+  margin-top: 4rem;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 3rem;
+  text-align: left;
+}
+
+/* Frequently Bought Together Vertical Layout */
+.combo-items-list-vertical {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  flex-grow: 1;
+}
+
+.combo-item-row-vertical {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.85rem 1.25rem;
+  transition: all 0.2s ease;
+}
+
+.combo-item-row-vertical.active-item {
+  border-color: #0082c3;
+  background-color: #f0f9ff;
+}
+
+.combo-item-row-vertical.item-unchecked {
+  opacity: 0.65;
+  background-color: #f8fafc;
+}
+
+.combo-checkbox-col {
+  display: flex;
+  align-items: center;
+}
+
+.combo-thumb-col {
+  flex-shrink: 0;
+}
+
+.combo-item-thumb-vertical {
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
+  background-color: #f8fafc;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+}
+
+.combo-info-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  flex-grow: 1;
+  gap: 0.2rem;
+}
+
+.combo-info-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.combo-item-badge {
+  font-size: 0.62rem;
+  font-weight: 800;
+  background-color: #0082c3;
+  color: #ffffff;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
+.combo-item-brand {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #0082c3;
+  text-transform: uppercase;
+}
+
+.combo-item-title-vertical {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+  line-height: 1.3;
+}
+
+.combo-item-price-vertical {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.combo-item-price-vertical .current-price {
+  font-size: 0.95rem;
+  font-weight: 850;
+  color: #002d62;
+}
+
+.combo-item-price-vertical .original-price {
+  font-size: 0.78rem;
+  color: #94a3b8;
+  text-decoration: line-through;
 }
 </style>
 

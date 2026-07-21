@@ -116,6 +116,9 @@
                   <router-link :to="`/admin/invoices?keyword=${c.soDienThoai}`" class="btn-action view" title="Xem lịch sử hóa đơn">
                     📄
                   </router-link>
+                  <router-link :to="`/admin/orders?keyword=${c.soDienThoai}`" class="btn-action orders" title="Xem lịch sử đơn hàng">
+                    🛒
+                  </router-link>
                   <button @click="openPointModal(c)" class="btn-action point" title="Tích lũy & lịch sử điểm">
                     ⭐️
                   </button>
@@ -361,7 +364,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue';
+import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import AdminLayout from '../components/AdminLayout.vue';
 import * as customerService from '../services/customerService';
@@ -410,12 +413,31 @@ const pointModalError = ref('');
 const pointSaving = ref(false);
 
 let searchTimeout = null;
+let adminDataBcChannel = null;
 
 onMounted(() => {
+  try {
+    adminDataBcChannel = new BroadcastChannel('admin_data_channel');
+    adminDataBcChannel.onmessage = async (event) => {
+      if (event.data.type === 'CUSTOMER_UPDATED' || event.data.type === 'ORDER_UPDATED') {
+        console.log('[Customers] Data changed broadcast received. Refreshing...');
+        await fetchCustomers();
+      }
+    };
+  } catch (err) {
+    console.error('Lỗi khi thiết lập BroadcastChannel cho Admin Customers:', err);
+  }
+
   if (route.query.keyword) {
     filters.value.keyword = route.query.keyword;
   }
   fetchCustomers();
+});
+
+onBeforeUnmount(() => {
+  if (adminDataBcChannel) {
+    adminDataBcChannel.close();
+  }
 });
 
 watch(() => route.query.keyword, (newKeyword) => {
@@ -487,6 +509,10 @@ async function toggleCustomerStatus(customer) {
       diemTichLuy: customer.diemTichLuy,
       trangThaiHoatDong: customer.trangThaiHoatDong
     });
+    
+    if (adminDataBcChannel) {
+      adminDataBcChannel.postMessage({ type: 'CUSTOMER_UPDATED' });
+    }
     
 
   } catch (error) {
@@ -624,6 +650,10 @@ async function submitForm() {
       alert('Thêm mới khách hàng thành công!');
     }
     
+    if (adminDataBcChannel) {
+      adminDataBcChannel.postMessage({ type: 'CUSTOMER_UPDATED' });
+    }
+    
     closeModal();
     fetchCustomers();
   } catch (error) {
@@ -643,6 +673,9 @@ async function deleteCustomer(id) {
   if (confirm('Bạn có chắc chắn muốn xóa khách hàng này không? Hành động này sẽ xóa dữ liệu vĩnh viễn.')) {
     try {
       await customerService.deleteCustomer(id);
+      if (adminDataBcChannel) {
+        adminDataBcChannel.postMessage({ type: 'CUSTOMER_UPDATED' });
+      }
       fetchCustomers();
       alert('Đã xóa tài khoản khách hàng thành công.');
     } catch (error) {
@@ -758,6 +791,10 @@ async function submitPointAdjustment() {
       diemTichLuy: newPoints,
       trangThaiHoatDong: c.trangThaiHoatDong
     });
+    
+    if (adminDataBcChannel) {
+      adminDataBcChannel.postMessage({ type: 'CUSTOMER_UPDATED' });
+    }
     
     closePointModal();
     fetchCustomers();
@@ -1193,6 +1230,26 @@ input:checked + .slider:before {
 
 .btn-action.point:hover {
   background-color: #f59e0b;
+  color: white;
+}
+
+.btn-action.view {
+  background-color: rgba(16, 185, 129, 0.1);
+  color: #10b981;
+}
+
+.btn-action.view:hover {
+  background-color: #10b981;
+  color: white;
+}
+
+.btn-action.orders {
+  background-color: rgba(37, 99, 235, 0.1);
+  color: #2563eb;
+}
+
+.btn-action.orders:hover {
+  background-color: #2563eb;
   color: white;
 }
 

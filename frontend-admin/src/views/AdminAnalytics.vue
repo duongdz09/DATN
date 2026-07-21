@@ -432,7 +432,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue';
+import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue';
 import AdminLayout from '../components/AdminLayout.vue';
 import * as analyticsService from '../services/analyticsService';
 import * as orderService from '../services/orderService';
@@ -477,8 +477,28 @@ const shippingStats = ref({
   averageFee: 0
 });
 
+let adminDataBcChannel = null;
+
 onMounted(() => {
+  try {
+    adminDataBcChannel = new BroadcastChannel('admin_data_channel');
+    adminDataBcChannel.onmessage = async (event) => {
+      if (event.data.type === 'ORDER_UPDATED' || event.data.type === 'INVOICE_UPDATED' || event.data.type === 'CUSTOMER_UPDATED') {
+        console.log('[Analytics] Data changed broadcast received. Refreshing...');
+        await fetchAnalytics();
+      }
+    };
+  } catch (err) {
+    console.error('Lỗi khi thiết lập BroadcastChannel cho Admin Analytics:', err);
+  }
+
   fetchAnalytics();
+});
+
+onBeforeUnmount(() => {
+  if (adminDataBcChannel) {
+    adminDataBcChannel.close();
+  }
 });
 
 // Fetch analytics report
@@ -604,7 +624,7 @@ const categoryBars = computed(() => {
   const data = analyticsData.value.categoryData || {};
   const cats = Object.entries(data);
   const total = cats.reduce((sum, [_, val]) => sum + val, 0) || 1;
-  const colors = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#ef4444'];
+  const colors = ['#2563eb', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#ef4444'];
   
   return cats.map(([name, count], index) => {
     const percentage = Math.round((count / total) * 100);
@@ -890,7 +910,7 @@ import { formatPrice } from '../utils/format';
 }
 
 .stat-icon-wrapper.indigo { background-color: rgba(78, 115, 223, 0.1); color: var(--accent-color); font-weight: 800; }
-.stat-icon-wrapper.blue { background-color: rgba(59, 130, 246, 0.1); color: #3b82f6; }
+.stat-icon-wrapper.blue { background-color: rgba(37, 99, 235, 0.1); color: #2563eb; }
 .stat-icon-wrapper.green { background-color: rgba(28, 200, 138, 0.1); color: var(--color-success); }
 .stat-icon-wrapper.yellow { background-color: rgba(246, 194, 62, 0.1); color: var(--color-warning); }
 .stat-icon-wrapper.red { background-color: rgba(231, 74, 59, 0.1); color: var(--color-error); }

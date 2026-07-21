@@ -132,7 +132,12 @@
               <div class="details-left">
                 <h4 class="details-section-title">Thông tin giao nhận & Thanh toán</h4>
                 <div class="info-block">
-                  <div class="info-row"><span class="info-lbl">Họ tên người nhận:</span> {{ selectedOrder.customerName }}</div>
+                  <div class="info-row">
+                    <span class="info-lbl">Họ tên người nhận:</span>
+                    <span class="clickable-link font-bold" @click="viewCustomerDetails(selectedOrder.customerPhone || selectedOrder.customerName)" style="color: #2563eb; text-decoration: underline; cursor: pointer;">
+                      {{ selectedOrder.customerName }}
+                    </span>
+                  </div>
                   <div class="info-row"><span class="info-lbl">Số điện thoại:</span> {{ selectedOrder.customerPhone || 'Chưa cập nhật' }}</div>
                   <div class="info-row"><span class="info-lbl">Địa chỉ nhận hàng:</span> {{ selectedOrder.deliveryAddress || 'Mua trực tiếp tại quầy' }}</div>
                   <div class="info-row"><span class="info-lbl">Thanh toán bằng:</span> {{ selectedOrder.paymentMethod }}</div>
@@ -423,6 +428,9 @@
           </div>
           
           <div class="modal-footer print-hide">
+            <button type="button" class="btn-modal-view-invoice" v-if="selectedOrder.status === 3" @click="viewInvoice(selectedOrder.orderCode)" style="background-color: #0284c7; color: white; padding: 0.5rem 1rem; border-radius: 6px; border: none; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem; margin-right: auto;">
+              Xem hóa đơn 📄
+            </button>
             <button type="button" class="btn-modal-cancel" @click="closeModal">Đóng</button>
             <button type="button" class="btn-modal-submit" @click="printInvoice">In hóa đơn 🖨️</button>
           </div>
@@ -433,7 +441,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AdminLayout from '../components/AdminLayout.vue';
 import * as orderService from '../services/orderService';
@@ -468,8 +476,21 @@ const showModal = ref(false);
 const selectedOrder = ref({});
 
 let searchTimeout = null;
+let adminDataBcChannel = null;
 
 onMounted(async () => {
+  try {
+    adminDataBcChannel = new BroadcastChannel('admin_data_channel');
+    adminDataBcChannel.onmessage = async (event) => {
+      if (event.data.type === 'ORDER_UPDATED' || event.data.type === 'INVOICE_UPDATED' || event.data.type === 'CUSTOMER_UPDATED') {
+        console.log('[Orders] Data changed broadcast received. Refreshing...');
+        await fetchOrders();
+      }
+    };
+  } catch (err) {
+    console.error('Lỗi khi thiết lập BroadcastChannel cho Admin Orders:', err);
+  }
+
   if (route.query.keyword) {
     filters.value.keyword = route.query.keyword;
   }
@@ -482,6 +503,25 @@ onMounted(async () => {
       openDetailModal(target);
     }
   }
+});
+
+onBeforeUnmount(() => {
+  if (adminDataBcChannel) {
+    adminDataBcChannel.close();
+  }
+});
+
+watch(() => route.query.keyword, (newVal) => {
+  filters.value.keyword = newVal || '';
+  pageIndex.value = 0;
+  fetchOrders().then(() => {
+    if (route.query.orderCode) {
+      const target = orders.value.find(o => o.orderCode === route.query.orderCode);
+      if (target) {
+        openDetailModal(target);
+      }
+    }
+  });
 });
 
 // Fetch Order List from API
@@ -674,6 +714,12 @@ function closeModal() {
   selectedOrder.value = {};
 }
 
+function viewInvoice(code) {
+  if (!code) return;
+  closeModal();
+  router.push('/admin/invoices?keyword=' + code);
+}
+
 // Update Order status
 async function updateStatus(newStatus) {
   const statusTexts = {
@@ -690,6 +736,11 @@ async function updateStatus(newStatus) {
   try {
     const response = await orderService.updateOrderStatus(selectedOrder.value.id, { status: newStatus });
     selectedOrder.value = response.value ? response.value : (response.data ? response.data : selectedOrder.value);
+    
+    if (adminDataBcChannel) {
+      adminDataBcChannel.postMessage({ type: 'ORDER_UPDATED' });
+    }
+    
     alert('Cập nhật trạng thái đơn hàng thành công!');
     // Refresh lists
     fetchOrders();
@@ -848,7 +899,7 @@ function extractShippingFee(deliveryAddress) {
 
 .stat-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(59, 130, 246, 0.25);
+  border-color: rgba(37, 99, 235, 0.25);
   box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.05);
 }
 
@@ -874,7 +925,7 @@ function extractShippingFee(deliveryAddress) {
 
 .text-success { color: #10b981 !important; }
 .text-danger { color: #ef4444 !important; }
-.text-indigo { color: #3b82f6 !important; }
+.text-indigo { color: #2563eb !important; }
 .text-warning { color: #f59e0b !important; }
 
 .stat-icon-wrapper {
@@ -887,7 +938,7 @@ function extractShippingFee(deliveryAddress) {
   font-size: 1.2rem;
 }
 
-.stat-icon-wrapper.blue { background-color: rgba(59, 130, 246, 0.08); color: #3b82f6; }
+.stat-icon-wrapper.blue { background-color: rgba(37, 99, 235, 0.08); color: #2563eb; }
 .stat-icon-wrapper.indigo { background-color: rgba(99, 102, 241, 0.08); color: #6366f1; }
 .stat-icon-wrapper.yellow { background-color: rgba(245, 158, 11, 0.08); color: #f59e0b; }
 .stat-icon-wrapper.green { background-color: rgba(16, 185, 129, 0.08); color: #10b981; }
@@ -939,9 +990,9 @@ function extractShippingFee(deliveryAddress) {
 }
 
 .filter-input-search:focus {
-  border-color: #3b82f6;
+  border-color: #2563eb;
   background-color: #ffffff;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
 .filter-actions {
@@ -973,7 +1024,7 @@ function extractShippingFee(deliveryAddress) {
 }
 
 .filter-select:focus {
-  border-color: #3b82f6;
+  border-color: #2563eb;
 }
 
 /* Orders Table Panel styling */
@@ -995,7 +1046,7 @@ function extractShippingFee(deliveryAddress) {
   width: 32px;
   height: 32px;
   border: 3px solid #f1f5f9;
-  border-top-color: #3b82f6;
+  border-top-color: #2563eb;
   border-radius: 50%;
   animation: spin 1s linear infinite;
   margin: 0 auto 1rem;
@@ -1065,8 +1116,8 @@ function extractShippingFee(deliveryAddress) {
 }
 
 .status-badge-inline.pending {
-  background-color: rgba(59, 130, 246, 0.08);
-  color: #3b82f6;
+  background-color: rgba(37, 99, 235, 0.08);
+  color: #2563eb;
 }
 
 .status-badge-inline.confirmed {
@@ -1106,12 +1157,12 @@ function extractShippingFee(deliveryAddress) {
 }
 
 .btn-action.edit {
-  background-color: rgba(59, 130, 246, 0.08);
-  color: #3b82f6;
+  background-color: rgba(37, 99, 235, 0.08);
+  color: #2563eb;
 }
 
 .btn-action.edit:hover {
-  background-color: #3b82f6;
+  background-color: #2563eb;
   color: white;
 }
 
@@ -1262,7 +1313,7 @@ function extractShippingFee(deliveryAddress) {
   text-transform: uppercase;
   letter-spacing: 0.5px;
   margin: 0 0 0.85rem 0;
-  border-left: 3px solid #3b82f6;
+  border-left: 3px solid #2563eb;
   padding-left: 0.5rem;
 }
 
@@ -1366,16 +1417,16 @@ function extractShippingFee(deliveryAddress) {
 }
 
 .timeline-step.active .step-icon {
-  background-color: rgba(59, 130, 246, 0.08);
-  color: #3b82f6;
-  border-color: rgba(59, 130, 246, 0.2);
+  background-color: rgba(37, 99, 235, 0.08);
+  color: #2563eb;
+  border-color: rgba(37, 99, 235, 0.2);
 }
 
 .timeline-step.current .step-icon {
-  background-color: #3b82f6;
+  background-color: #2563eb;
   color: white;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
 }
 
 .timeline-step.cancelled.active .step-icon {
@@ -1499,7 +1550,7 @@ function extractShippingFee(deliveryAddress) {
   transition: color 0.15s;
 }
 .clickable-customer:hover .cust-name {
-  color: #3b82f6;
+  color: #2563eb;
   text-decoration: underline;
 }
 

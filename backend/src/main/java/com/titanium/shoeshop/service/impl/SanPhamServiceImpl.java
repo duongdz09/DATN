@@ -41,16 +41,14 @@ public class SanPhamServiceImpl implements SanPhamService {
         String trimmedKeyword = keyword != null ? keyword.trim() : null;
         Page<SanPham> productsPage = sanPhamRepository.searchProducts(trimmedKeyword, brandId, categoryId, status, pageable);
         Map<Long, DotGiamGia> variantPromoMap = getActivePromotionsEntityMap();
-        java.util.Set<Long> allPromoVariantIds = getPromotionVariantIds();
-        return productsPage.map(sp -> this.mapToResponseSimple(sp, variantPromoMap, allPromoVariantIds));
+        return productsPage.map(sp -> this.mapToResponseSimple(sp, variantPromoMap));
     }
 
     public SanPhamResponse getProductById(Long id) {
         SanPham sanPham = sanPhamRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm với ID: " + id));
         Map<Long, DotGiamGia> variantPromoMap = getActivePromotionsEntityMap();
-        java.util.Set<Long> allPromoVariantIds = getPromotionVariantIds();
-        return mapToResponseDetailed(sanPham, variantPromoMap, allPromoVariantIds);
+        return mapToResponseDetailed(sanPham, variantPromoMap);
     }
 
     @Transactional
@@ -153,8 +151,7 @@ public class SanPhamServiceImpl implements SanPhamService {
         productStreamService.broadcastChange();
 
         Map<Long, DotGiamGia> variantPromoMap = getActivePromotionsEntityMap();
-        java.util.Set<Long> allPromoVariantIds = getPromotionVariantIds();
-        return mapToResponseDetailed(sanPham, variantPromoMap, allPromoVariantIds);
+        return mapToResponseDetailed(sanPham, variantPromoMap);
     }
 
     @Transactional
@@ -295,8 +292,7 @@ public class SanPhamServiceImpl implements SanPhamService {
         productStreamService.broadcastChange();
 
         Map<Long, DotGiamGia> variantPromoMap = getActivePromotionsEntityMap();
-        java.util.Set<Long> allPromoVariantIds = getPromotionVariantIds();
-        return mapToResponseDetailed(sanPham, variantPromoMap, allPromoVariantIds);
+        return mapToResponseDetailed(sanPham, variantPromoMap);
     }
 
     @Transactional
@@ -323,7 +319,7 @@ public class SanPhamServiceImpl implements SanPhamService {
         hinhAnhSanPhamRepository.deleteAll(list);
     }
 
-    private SanPhamResponse mapToResponseSimple(SanPham sp, Map<Long, DotGiamGia> variantPromoMap, java.util.Set<Long> allPromoVariantIds) {
+    private SanPhamResponse mapToResponseSimple(SanPham sp, Map<Long, DotGiamGia> variantPromoMap) {
         List<HinhAnhSanPham> images = hinhAnhSanPhamRepository.findBySanPhamId(sp.getId());
         List<SanPhamResponse.HinhAnhResponse> imgResponses = images.stream().map(img -> 
             SanPhamResponse.HinhAnhResponse.builder()
@@ -347,8 +343,6 @@ public class SanPhamServiceImpl implements SanPhamService {
                 java.math.BigDecimal promoPrice = originalPrice.multiply(java.math.BigDecimal.valueOf(100 - discountPercent))
                         .divide(java.math.BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
                 sellingPrice = basePrice.min(promoPrice);
-            } else if (allPromoVariantIds.contains(v.getId())) {
-                sellingPrice = originalPrice;
             }
 
             return SanPhamChiTietResponse.builder()
@@ -396,7 +390,7 @@ public class SanPhamServiceImpl implements SanPhamService {
                 .build();
     }
 
-    private SanPhamResponse mapToResponseDetailed(SanPham sp, Map<Long, DotGiamGia> variantPromoMap, java.util.Set<Long> allPromoVariantIds) {
+    private SanPhamResponse mapToResponseDetailed(SanPham sp, Map<Long, DotGiamGia> variantPromoMap) {
         List<HinhAnhSanPham> images = hinhAnhSanPhamRepository.findBySanPhamId(sp.getId());
         List<SanPhamResponse.HinhAnhResponse> imgResponses = images.stream().map(img -> 
             SanPhamResponse.HinhAnhResponse.builder()
@@ -420,8 +414,6 @@ public class SanPhamServiceImpl implements SanPhamService {
                 java.math.BigDecimal promoPrice = originalPrice.multiply(java.math.BigDecimal.valueOf(100 - discountPercent))
                         .divide(java.math.BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
                 sellingPrice = basePrice.min(promoPrice);
-            } else if (allPromoVariantIds.contains(v.getId())) {
-                sellingPrice = originalPrice;
             }
 
             return SanPhamChiTietResponse.builder()
@@ -530,9 +522,7 @@ public class SanPhamServiceImpl implements SanPhamService {
         return variantDiscountMap;
     }
 
-    private java.util.Set<Long> getPromotionVariantIds() {
-        return new java.util.HashSet<>(dotGiamGiaRepository.findAllPromotionVariantIds());
-    }
+
 
     public Map<Long, DotGiamGia> getActivePromotionsEntityMap() {
         LocalDateTime now = LocalDateTime.now();

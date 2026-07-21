@@ -49,7 +49,7 @@
               </template>
               <!-- If real AI result, render directly -->
               <template v-else-if="activeResult">
-                <img :src="activeResult.resultImage" alt="Kết quả thử giày AI" class="result-img" />
+                <img :src="formatImageUrl(activeResult.resultImage)" alt="Kết quả thử giày AI" class="result-img" />
               </template>
               <div class="result-success-badge">✓ {{ isMockResult ? 'Tổng hợp giả lập' : 'AI Rendered' }}</div>
             </div>
@@ -774,10 +774,13 @@ const handleStartTryOn = async () => {
         const response = await api.post('/customer/ai-try-on/generate', {
           shoeImageUrl: combo.shoeImageUrl,
           modelPoseImageUrl: combo.modelPoseImageUrl
+        }, {
+          timeout: 60000
         });
         return {
           ...combo,
           predictionId: response.data.predictionId,
+          transparentShoeImageUrl: response.data.transparentShoeImageUrl,
           status: 'pending'
         };
       } catch (err) {
@@ -786,6 +789,7 @@ const handleStartTryOn = async () => {
           predictionId: `mock-${Math.random().toString(36).substr(2, 9)}`,
           status: 'succeeded',
           resultImage: combo.shoeImageUrl,
+          transparentShoeImageUrl: null,
           isMock: true
         };
       }
@@ -796,18 +800,12 @@ const handleStartTryOn = async () => {
     
     if (allMock) {
       setTimeout(async () => {
-        const processedResults = await Promise.all(results.map(async (item) => {
-          try {
-            const transparentUrl = await processImageBackground(item.shoeImageUrl);
-            return {
-              ...item,
-              transparentShoeImageUrl: transparentUrl
-            };
-          } catch (e) {
-            console.error('Error processing background for shoe:', item.shoeImageUrl, e);
-            return item;
-          }
-        }));
+        const processedResults = results.map(item => {
+          return {
+            ...item,
+            transparentShoeImageUrl: item.transparentShoeImageUrl ? formatImageUrl(item.transparentShoeImageUrl) : item.shoeImageUrl
+          };
+        });
 
         tryOnResults.value = processedResults;
         isMockResult.value = true;
@@ -841,10 +839,12 @@ const pollResultsBatch = (resultsList) => {
             if (response.data.status === 'succeeded') {
               item.status = 'succeeded';
               item.resultImage = response.data.outputImageUrl;
+              item.transparentShoeImageUrl = response.data.transparentShoeImageUrl;
               item.isMock = item.predictionId.startsWith('mock-');
             } else if (response.data.status === 'failed') {
               item.status = 'failed';
               item.resultImage = item.shoeImageUrl;
+              item.transparentShoeImageUrl = response.data.transparentShoeImageUrl;
               item.isMock = true;
             }
           } catch (err) {
@@ -856,19 +856,12 @@ const pollResultsBatch = (resultsList) => {
       if (allFinished) {
         clearInterval(checkInterval);
         
-        // Process background transparency in parallel for all results
-        const processedResults = await Promise.all(resultsList.map(async (item) => {
-          try {
-            const transparentUrl = await processImageBackground(item.shoeImageUrl);
-            return {
-              ...item,
-              transparentShoeImageUrl: transparentUrl
-            };
-          } catch (e) {
-            console.error('Error processing background for shoe:', item.shoeImageUrl, e);
-            return item;
-          }
-        }));
+        const processedResults = resultsList.map(item => {
+          return {
+            ...item,
+            transparentShoeImageUrl: item.transparentShoeImageUrl ? formatImageUrl(item.transparentShoeImageUrl) : item.shoeImageUrl
+          };
+        });
 
         tryOnResults.value = processedResults;
         isMockResult.value = processedResults.some(r => r.isMock);

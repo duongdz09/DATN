@@ -16,7 +16,7 @@
           <div class="stat-card">
             <div class="stat-card-top">
               <div class="stat-icon bg-blue">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#3b82f6" stroke-width="2.5">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#2563eb" stroke-width="2.5">
                   <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4H6z" />
                   <line x1="3" y1="6" x2="21" y2="6" />
                   <path d="M16 10a4 4 0 01-8 0" />
@@ -112,10 +112,12 @@
                       </router-link>
                     </td>
                     <td>
-                      <div class="customer-cell">
-                        <span class="customer-name">{{ order.customerName }}</span>
-                        <span class="customer-username">@{{ order.customerUsername || 'Khách lẻ' }}</span>
-                      </div>
+                      <router-link :to="`/admin/customers?keyword=${order.customerPhone || order.customerName}`" class="customer-link-dash" style="text-decoration: none; color: inherit;">
+                        <div class="customer-cell">
+                          <span class="customer-name" style="color: #2563eb; text-decoration: underline; cursor: pointer;">{{ order.customerName }}</span>
+                          <span class="customer-username">@{{ order.customerUsername || 'Khách lẻ' }}</span>
+                        </div>
+                      </router-link>
                     </td>
                     <td>{{ order.customerPhone || 'Không có' }}</td>
                     <td>{{ order.paymentMethod }}</td>
@@ -140,7 +142,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onBeforeUnmount } from 'vue';
 import AdminLayout from '../components/AdminLayout.vue';
 import * as analyticsService from '../services/analyticsService';
 import * as orderService from '../services/orderService';
@@ -154,8 +156,28 @@ const stats = ref({
 });
 const orders = ref([]);
 
+let adminDataBcChannel = null;
+
 onMounted(async () => {
+  try {
+    adminDataBcChannel = new BroadcastChannel('admin_data_channel');
+    adminDataBcChannel.onmessage = async (event) => {
+      if (event.data.type === 'ORDER_UPDATED' || event.data.type === 'INVOICE_UPDATED' || event.data.type === 'CUSTOMER_UPDATED') {
+        console.log('[Dashboard] Data changed broadcast received. Refreshing...');
+        await loadDashboardData();
+      }
+    };
+  } catch (err) {
+    console.error('Lỗi khi thiết lập BroadcastChannel cho Admin Dashboard:', err);
+  }
+
   await loadDashboardData();
+});
+
+onBeforeUnmount(() => {
+  if (adminDataBcChannel) {
+    adminDataBcChannel.close();
+  }
 });
 
 async function loadDashboardData() {
@@ -239,7 +261,7 @@ function getStatusClass(status) {
   width: 32px;
   height: 32px;
   border: 3px solid #f1f5f9;
-  border-top-color: #3b82f6;
+  border-top-color: #2563eb;
   border-radius: 50%;
   animation: spin 1s linear infinite;
   margin: 0 auto 1rem;
@@ -276,8 +298,8 @@ function getStatusClass(status) {
 
 .stat-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 20px -8px rgba(59, 130, 246, 0.15);
-  border-color: rgba(59, 130, 246, 0.25);
+  box-shadow: 0 12px 20px -8px rgba(37, 99, 235, 0.15);
+  border-color: rgba(37, 99, 235, 0.25);
 }
 
 .stat-card-top {
@@ -297,7 +319,7 @@ function getStatusClass(status) {
 }
 
 .stat-icon.bg-blue {
-  background-color: rgba(59, 130, 246, 0.08);
+  background-color: rgba(37, 99, 235, 0.08);
 }
 
 .stat-icon.bg-green {
@@ -319,7 +341,7 @@ function getStatusClass(status) {
   letter-spacing: 0.5px;
 }
 
-.text-blue { color: #3b82f6; }
+.text-blue { color: #2563eb; }
 .text-green { color: #10b981; }
 .text-purple { color: #8b5cf6; }
 .text-orange { color: #f97316; }
@@ -373,7 +395,7 @@ function getStatusClass(status) {
 .view-all-link {
   font-size: 0.85rem;
   font-weight: 600;
-  color: #3b82f6;
+  color: #2563eb;
   text-decoration: none;
   transition: color 0.15s ease;
 }
@@ -433,7 +455,7 @@ function getStatusClass(status) {
 }
 
 .col-price {
-  color: #3b82f6;
+  color: #2563eb;
 }
 
 .font-bold {
@@ -451,8 +473,8 @@ function getStatusClass(status) {
 }
 
 .status-badge.pending {
-  background-color: rgba(59, 130, 246, 0.08);
-  color: #3b82f6;
+  background-color: rgba(37, 99, 235, 0.08);
+  color: #2563eb;
 }
 
 .status-badge.confirmed {
@@ -492,7 +514,7 @@ function getStatusClass(status) {
 }
 
 .code-link-dash {
-  color: #3b82f6;
+  color: #2563eb;
   text-decoration: none;
   font-weight: 800;
   font-family: monospace;

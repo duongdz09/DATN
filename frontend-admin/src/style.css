@@ -424,95 +424,141 @@ button {
 
 /* Global MODERN Icon-based CRUD buttons */
 .btn-action, .action-btn {
-  width: 34px !important;
-  height: 34px !important;
-  min-width: 34px !important;
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
   padding: 0 !important;
-  border-radius: 8px !important;
+  border-radius: 50% !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  font-size: 1.05rem !important;
-  font-weight: normal !important;
+  font-size: 0 !important; /* Hide emoji/text */
+  color: transparent !important; /* Hide emoji/text */
   cursor: pointer !important;
-  border: none !important;
+  border: 1px solid #e2e8f0 !important;
+  background-color: #ffffff !important;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02) !important;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.02) !important;
   margin-right: 0.25rem !important;
   text-decoration: none !important;
+  position: relative !important;
+}
+
+.btn-action::before, .action-btn::before {
+  content: '';
+  width: 15px;
+  height: 15px;
+  background-color: #64748b !important; /* Slate 500 default icon color */
+  transition: all 0.2s;
+  display: block;
 }
 
 .btn-action:hover, .action-btn:hover {
-  transform: translateY(-2px) !important;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08) !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05) !important;
 }
 
 /* Edit / Update style */
-.btn-action.edit, .action-btn.edit {
-  background-color: rgba(59, 130, 246, 0.1) !important;
-  color: #3b82f6 !important;
+.btn-action.edit::before, .action-btn.edit::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125'/%3E%3C/svg%3E") no-repeat center;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125'/%3E%3C/svg%3E") no-repeat center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
 }
 .btn-action.edit:hover, .action-btn.edit:hover {
-  background-color: #3b82f6 !important;
-  color: #ffffff !important;
+  background-color: #eff6ff !important;
+  border-color: #bfdbfe !important;
+}
+.btn-action.edit:hover::before, .action-btn.edit:hover::before {
+  background-color: #2563eb !important;
 }
 
 /* Delete / Hide style */
-.btn-action.delete, .action-btn.delete {
-  background-color: rgba(239, 68, 68, 0.1) !important;
-  color: #ef4444 !important;
+.btn-action.delete::before, .action-btn.delete::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16'/%3E%3C/svg%3E") no-repeat center;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16'/%3E%3C/svg%3E") no-repeat center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
 }
 .btn-action.delete:hover, .action-btn.delete:hover {
+  background-color: #fef2f2 !important;
+  border-color: #fca5a5 !important;
+}
+.btn-action.delete:hover::before, .action-btn.delete:hover::before {
   background-color: #ef4444 !important;
-  color: #ffffff !important;
 }
 
 /* Restore / Activate style */
-.btn-action.restore, .action-btn.restore, .btn-action.approve, .action-btn.approve {
-  background-color: rgba(16, 185, 129, 0.1) !important;
-  color: #10b981 !important;
+.btn-action.restore::before, .action-btn.restore::before, .btn-action.approve::before, .action-btn.approve::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M5 13l4 4L19 7'/%3E%3C/svg%3E") no-repeat center;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M5 13l4 4L19 7'/%3E%3C/svg%3E") no-repeat center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
 }
 .btn-action.restore:hover, .action-btn.restore:hover, .btn-action.approve:hover, .action-btn.approve:hover {
+  background-color: #f0fdf4 !important;
+  border-color: #bbf7d0 !important;
+}
+.btn-action.restore:hover::before, .action-btn.restore:hover::before, .btn-action.approve:hover::before, .action-btn.approve:hover::before {
   background-color: #10b981 !important;
-  color: #ffffff !important;
 }
 
 /* View Details style */
-.btn-action.view, .action-btn.view {
-  background-color: rgba(99, 102, 241, 0.1) !important;
-  color: #6366f1 !important;
+.btn-action.view::before, .action-btn.view::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z'/%3E%3Ccircle cx='12' cy='12' r='3' stroke='currentColor' stroke-width='2.5'/%3E%3C/svg%3E") no-repeat center;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z'/%3E%3Ccircle cx='12' cy='12' r='3' stroke='currentColor' stroke-width='2.5'/%3E%3C/svg%3E") no-repeat center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
 }
 .btn-action.view:hover, .action-btn.view:hover {
-  background-color: #6366f1 !important;
-  color: #ffffff !important;
+  background-color: #eff6ff !important;
+  border-color: #bfdbfe !important;
+}
+.btn-action.view:hover::before, .action-btn.view:hover::before {
+  background-color: #2563eb !important;
 }
 
 /* Points / Star style */
-.btn-action.point, .action-btn.point {
-  background-color: rgba(245, 158, 11, 0.1) !important;
-  color: #f59e0b !important;
+.btn-action.point::before, .action-btn.point::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M11.049 2.927c.3-.9 1.543-.9 1.843 0l1.862 5.587a1 1 0 00.95.69h5.875c.95 0 1.34 1.22.57 1.82l-4.757 3.456a1 1 0 00-.364 1.118l1.862 5.588c.3.9-.755 1.66-1.574 1.08l-4.757-3.457a1 1 0 00-1.17 0l-4.757 3.457c-.818.58-1.874-.18-1.574-1.08l1.862-5.588a1 1 0 00-.364-1.118L2.05 11.027c-.77-.6-.38-1.82.57-1.82h5.875a1 1 0 00.95-.69l1.862-5.587z'/%3E%3C/svg%3E") no-repeat center;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M11.049 2.927c.3-.9 1.543-.9 1.843 0l1.862 5.587a1 1 0 00.95.69h5.875c.95 0 1.34 1.22.57 1.82l-4.757 3.456a1 1 0 00-.364 1.118l1.862 5.588c.3.9-.755 1.66-1.574 1.08l-4.757-3.457a1 1 0 00-1.17 0l-4.757 3.457c-.818.58-1.874-.18-1.574-1.08l1.862-5.588a1 1 0 00-.364-1.118L2.05 11.027c-.77-.6-.38-1.82.57-1.82h5.875a1 1 0 00.95-.69l1.862-5.587z'/%3E%3C/svg%3E") no-repeat center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
 }
 .btn-action.point:hover, .action-btn.point:hover {
-  background-color: #f59e0b !important;
-  color: #ffffff !important;
+  background-color: #fef9c3 !important;
+  border-color: #fef08a !important;
+}
+.btn-action.point:hover::before, .action-btn.point:hover::before {
+  background-color: #ca8a04 !important;
 }
 
 /* Print style */
-.btn-action.print, .action-btn.print {
-  background-color: rgba(100, 116, 139, 0.1) !important;
-  color: #64748b !important;
+.btn-action.print::before, .action-btn.print::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4'/%3E%3C/svg%3E") no-repeat center;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4'/%3E%3C/svg%3E") no-repeat center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
 }
 .btn-action.print:hover, .action-btn.print:hover {
-  background-color: #64748b !important;
-  color: #ffffff !important;
+  background-color: #eff6ff !important;
+  border-color: #bfdbfe !important;
+}
+.btn-action.print:hover::before, .action-btn.print:hover::before {
+  background-color: #2563eb !important;
 }
 
-/* Cancel style */
-.btn-action.cancel, .action-btn.cancel {
-  background-color: rgba(239, 68, 68, 0.1) !important;
-  color: #ef4444 !important;
+/* Cancel / Close style */
+.btn-action.cancel::before, .action-btn.cancel::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M6 18L18 6M6 6l12 12'/%3E%3C/svg%3E") no-repeat center;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M6 18L18 6M6 6l12 12'/%3E%3C/svg%3E") no-repeat center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
 }
 .btn-action.cancel:hover, .action-btn.cancel:hover {
+  background-color: #fef2f2 !important;
+  border-color: #fca5a5 !important;
+}
+.btn-action.cancel:hover::before, .action-btn.cancel:hover::before {
   background-color: #ef4444 !important;
-  color: #ffffff !important;
 }

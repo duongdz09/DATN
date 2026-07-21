@@ -135,7 +135,7 @@
                   </td>
                   <td>
                     <span :class="['badge-status', product.trangThai === 1 ? 'active' : 'inactive']">
-                      {{ product.trangThai === 1 ? 'Đang bán' : 'Tạm ẩn' }}
+                      {{ product.trangThai === 1 ? 'Đang bán' : 'Ngừng kinh doanh' }}
                     </span>
                   </td>
                   <td class="col-actions" v-if="authStore.isAdmin">
@@ -143,7 +143,7 @@
                     <button 
                       @click="toggleStatus(product)" 
                       :class="['action-btn', product.trangThai === 1 ? 'delete' : 'restore']"
-                      :title="product.trangThai === 1 ? 'Ẩn sản phẩm' : 'Hiện sản phẩm'"
+                      :title="product.trangThai === 1 ? 'Ngừng kinh doanh' : 'Kinh doanh lại'"
                     >
                       {{ product.trangThai === 1 ? '❌' : '✅' }}
                     </button>
@@ -422,7 +422,7 @@ function editProduct(id) {
 // Enable/Disable Status toggle helper
 async function toggleStatus(product) {
   const isCurrentlyActive = product.trangThai === 1;
-  const actionName = isCurrentlyActive ? 'ẩn' : 'kích hoạt lại';
+  const actionName = isCurrentlyActive ? 'ngừng kinh doanh' : 'kinh doanh lại';
   
   if (confirm(`Bạn có chắc chắn muốn ${actionName} sản phẩm này không?`)) {
     try {
@@ -1261,23 +1261,47 @@ function printSelectedBarcodes(product) {
 }
 
 .action-btn.delete {
-  background-color: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
+  background-color: rgba(239, 68, 68, 0.1) !important;
+  color: #ef4444 !important;
+  border-color: rgba(239, 68, 68, 0.2) !important;
 }
 
 .action-btn.delete:hover {
-  background-color: #ef4444;
-  color: white;
+  background-color: #ef4444 !important;
+  color: white !important;
+  border-color: #ef4444 !important;
+}
+
+.action-btn.delete::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M5.636 5.636a9 9 0 1012.728 0M12 3v9'/%3E%3C/svg%3E") no-repeat center !important;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M5.636 5.636a9 9 0 1012.728 0M12 3v9'/%3E%3C/svg%3E") no-repeat center !important;
+  background-color: #ef4444 !important;
+}
+
+.action-btn.delete:hover::before {
+  background-color: white !important;
 }
 
 .action-btn.restore {
-  background-color: rgba(16, 185, 129, 0.1);
-  color: #10b981;
+  background-color: rgba(16, 185, 129, 0.1) !important;
+  color: #10b981 !important;
+  border-color: rgba(16, 185, 129, 0.2) !important;
 }
 
 .action-btn.restore:hover {
-  background-color: #10b981;
-  color: white;
+  background-color: #10b981 !important;
+  color: white !important;
+  border-color: #10b981 !important;
+}
+
+.action-btn.restore::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M5.636 5.636a9 9 0 1012.728 0M12 3v9'/%3E%3C/svg%3E") no-repeat center !important;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M5.636 5.636a9 9 0 1012.728 0M12 3v9'/%3E%3C/svg%3E") no-repeat center !important;
+  background-color: #10b981 !important;
+}
+
+.action-btn.restore:hover::before {
+  background-color: white !important;
 }
 
 /* Expanded Detail Row card styling */

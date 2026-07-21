@@ -1232,10 +1232,7 @@ onMounted(async () => {
     voucherSseSource.addEventListener('voucher-update', async (event) => {
       console.log('[Checkout] Voucher changed SSE received. Updating...');
       
-      // 1. Alert/notify user
-      alert('📢 THÔNG BÁO: Chương trình mã giảm giá (voucher) vừa được cập nhật thay đổi. Hệ thống sẽ tự động cập nhật lại danh sách và các điều kiện áp dụng voucher!');
-      
-      // 2. Fetch updated available vouchers from database
+      // 1. Fetch updated available vouchers from database
       const response = await voucherService.getAvailableVouchers({
         orderAmount: cartStore.totalPrice
       });

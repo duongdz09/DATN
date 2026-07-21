@@ -7,7 +7,9 @@
         <!-- Left Section: Grouped Products & Attribute Selection -->
         <div class="pos-left-panel">
           <div class="panel-header-pos">
-            <h2 class="panel-title-pos">👟 Chọn sản phẩm giày</h2>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.8rem;">
+              <h2 class="panel-title-pos" style="margin: 0; display: flex; align-items: center; gap: 0.5rem;"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m12 22 8-4.5V9.5L12 14l-8-4.5v8Z" /><path d="m12 14 8-4.5-8-4.5L4 9.5Z" /></svg>Chọn sản phẩm giày</h2>
+            </div>
             <div class="pos-search-filters">
               <input 
                 type="text" 
@@ -25,9 +27,13 @@
                   @keyup.enter="handleBarcodeScan"
                   placeholder="Quét mã vạch (SKU) tại đây... (F2)" 
                   class="form-input barcode-pos"
-                  style="width: 100%; padding-left: 2.2rem;" 
+                  style="width: 100%; padding-left: 2.6rem !important;" 
                 />
-                <span style="position: absolute; left: 10px; color: #94a3b8; font-size: 0.95rem;">🏷️</span>
+                <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; color: #94a3b8; pointer-events: none;">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 5v14M6 5v14M10 5v14M14 5v14M17 5v14M21 5v14" />
+                  </svg>
+                </span>
               </div>
               
               <button 
@@ -35,10 +41,17 @@
                 @click="toggleCameraScanner" 
                 class="btn-camera-scan-pos"
                 :class="{ scanning: showCamera }"
-                style="padding: 0.55rem 1rem; font-size: 0.85rem; font-weight: 600; border-radius: 8px; border: none; cursor: pointer; transition: all 0.15s ease; color: white; display: flex; align-items: center; gap: 0.25rem; white-space: nowrap;"
-                :style="{ backgroundColor: showCamera ? '#ef4444' : '#10b981' }"
+                style="padding: 0.55rem 1rem; font-size: 0.85rem; font-weight: 600; border-radius: 8px; border: none; cursor: pointer; transition: all 0.15s ease; color: white; display: flex; align-items: center; justify-content: center; gap: 0.25rem; white-space: nowrap;"
+                :style="{ backgroundColor: showCamera ? '#ef4444' : '#2563eb' }"
               >
-                {{ showCamera ? '⏹️ Dừng quét' : '📷 Quét Camera' }}
+                <svg v-if="showCamera" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="4" width="16" height="16" rx="2" />
+                </svg>
+                <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                  <circle cx="12" cy="13" r="4" />
+                </svg>
+                <span>{{ showCamera ? 'Dừng quét' : 'Quét Camera' }}</span>
               </button>
 
               <select v-model="selectedBrand" class="filter-select-pos">
@@ -60,8 +73,13 @@
             
             <!-- Beautiful instructions list for staff -->
             <div class="scanner-guide-card" style="width: 100%; max-width: 450px; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.85rem 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-              <h4 style="margin: 0 0 0.5rem; font-size: 0.82rem; color: #1e293b; font-weight: 700; display: flex; align-items: center; gap: 0.25rem;">
-                💡 Hướng dẫn quét camera cho nhân viên:
+              <h4 style="margin: 0 0 0.5rem; font-size: 0.82rem; color: #1e293b; font-weight: 700; display: flex; align-items: center; gap: 0.35rem;">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #2563eb;">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" x2="12" y1="16" y2="12" />
+                  <line x1="12" x2="12" y1="8" y2="8" />
+                </svg>
+                Hướng dẫn quét camera cho nhân viên:
               </h4>
               <ul style="margin: 0; padding-left: 1.2rem; font-size: 0.75rem; color: #475569; line-height: 1.5; display: flex; flex-direction: column; gap: 0.35rem; text-align: left;">
                 <li><strong>Căn đúng khung quét:</strong> Đưa <strong>mã QR (phía bên phải nhãn)</strong> hoặc <strong>mã vạch (phía bên trái nhãn)</strong> vào chính giữa ô vuông quét màu xanh.</li>
@@ -87,7 +105,20 @@
               >
                 <!-- Card Header -->
                 <div class="prod-card-header">
-                  <div class="prod-img-placeholder">👟</div>
+                  <div class="prod-img-placeholder" style="overflow: hidden; border: 1px solid #e2e8f0; background: #ffffff;">
+                    <img 
+                      v-if="p.hinhAnhList && p.hinhAnhList.length > 0" 
+                      :src="resolveImageUrl(typeof p.hinhAnhList[0] === 'object' ? (p.hinhAnhList[0].duongDanAnh || p.hinhAnhList[0].url) : p.hinhAnhList[0])" 
+                      alt="Product" 
+                      style="width: 100%; height: 100%; object-fit: cover;"
+                      @error="handleImageError"
+                    />
+                    <svg v-else viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: #94a3b8;">
+                      <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+                      <path d="m12 22 8-4.5V9.5L12 14l-8-4.5v8Z" />
+                      <path d="m12 14 8-4.5-8-4.5L4 9.5Z" />
+                    </svg>
+                  </div>
                   <div class="prod-brand-tag">{{ p.tenThuongHieu || 'Không thương hiệu' }}</div>
                   <div v-if="getSelectedVariant(p)?.giaNiemYet && getSelectedVariant(p).giaNiemYet > getSelectedVariant(p).giaBan" class="card-discount-tag">
                     GIẢM {{ Math.round((1 - getSelectedVariant(p).giaBan / getSelectedVariant(p).giaNiemYet) * 100) }}%
@@ -185,7 +216,12 @@
                 @click="switchTab(t.id)"
                 :class="['pos-tab-button', { active: activeTabId === t.id }]"
               >
-                <span class="tab-icon">📄</span>
+                <span class="tab-icon" style="display: inline-flex; align-items: center;">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+                    <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+                  </svg>
+                </span>
                 <span class="tab-label">{{ getTabLabel(t) }}</span>
                 <span 
                   class="tab-close-btn" 
@@ -205,11 +241,18 @@
               + Thêm
             </button>
           </div>
-
+ 
           <!-- Active Tab Cart list -->
           <div class="pos-cart-list-area">
             <div class="cart-header-row">
-              <span class="font-bold text-dark text-sm">🛒 Giỏ hàng ({{ cart.length }} món)</span>
+              <span class="font-bold text-dark text-sm" style="display: flex; align-items: center; gap: 0.35rem;">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="8" cy="21" r="1" />
+                  <circle cx="19" cy="21" r="1" />
+                  <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+                </svg>
+                Giỏ hàng ({{ cart.length }} món)
+              </span>
               <button 
                 v-if="cart.length > 0" 
                 @click="clearCart" 
@@ -218,9 +261,16 @@
                 Xóa sạch
               </button>
             </div>
-            
+             
             <div v-if="cart.length === 0" class="empty-pos-cart text-center text-muted">
-              🛒 Giỏ hàng trống. Chọn sản phẩm bên trái để tính tiền.
+              <div style="margin-bottom: 0.5rem; display: flex; justify-content: center;">
+                <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="8" cy="21" r="1" />
+                  <circle cx="19" cy="21" r="1" />
+                  <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+                </svg>
+              </div>
+              Giỏ hàng trống. Chọn sản phẩm bên trái để tính tiền.
             </div>
 
             <div v-else class="cart-items-stack">
@@ -231,14 +281,26 @@
                     SKU: {{ item.sku }} | Size: {{ item.size }} | Màu: {{ item.color }}
                   </div>
                   <div v-if="item.originalPrice && item.originalPrice > item.price" class="cart-item-promo-detail">
-                    <span class="promo-icon">🏷️</span> Khuyến mãi: <span class="font-bold text-success">-{{ formatPrice((item.originalPrice - item.price) * item.quantity) }}</span>
+                    <span class="promo-icon" style="display: inline-flex; align-items: center; vertical-align: middle; margin-right: 0.15rem;">
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l5.58-5.58c.94-.94.94-2.48 0-3.42L12 2Z" />
+                        <path d="M7 7h.01" />
+                      </svg>
+                    </span> Khuyến mãi: <span class="font-bold text-success">-{{ formatPrice((item.originalPrice - item.price) * item.quantity) }}</span>
                   </div>
                 </div>
-
+ 
                 <div class="cart-item-price-qty">
                   <div class="qty-control-pos">
                     <button @click="decreaseQty(item)" class="btn-qty-pos">-</button>
-                    <input type="number" v-model.number="item.quantity" @focus="saveOldQty(item)" @change="updateQty(item)" class="input-qty-pos" />
+                    <input 
+                      type="text" 
+                      v-model.number="item.quantity" 
+                      @focus="saveOldQty(item)" 
+                      @change="updateQty(item)" 
+                      onkeypress="return event.charCode >= 48 && event.charCode <= 57"
+                      class="input-qty-pos" 
+                    />
                     <button @click="increaseQty(item)" class="btn-qty-pos">+</button>
                   </div>
                   <div class="cart-item-price text-indigo font-bold">
@@ -248,12 +310,12 @@
                     {{ formatPrice(item.price * item.quantity) }}
                   </div>
                 </div>
-
+ 
                 <button @click="removeFromCart(item)" class="btn-remove-item-pos">&times;</button>
               </div>
             </div>
           </div>
-
+ 
           <!-- Billing Info Panel -->
           <div class="pos-billing-area">
             <!-- Scrollable Inputs Area to prevent overflow -->
@@ -266,15 +328,25 @@
                     type="button"
                     :class="['cust-type-btn', { active: customerType === 'guest' }]" 
                     @click="customerType = 'guest'"
+                    style="display: inline-flex; align-items: center; justify-content: center;"
                   >
-                    👤 Khách lẻ
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.25rem;">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                    <span>Khách lẻ</span>
                   </button>
                   <button 
                     type="button"
                     :class="['cust-type-btn', { active: customerType === 'member' }]" 
                     @click="customerType = 'member'"
+                    style="display: inline-flex; align-items: center; justify-content: center;"
                   >
-                    💳 Thành viên
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.25rem;">
+                      <rect x="2" y="5" width="20" height="14" rx="2" />
+                      <line x1="2" x2="22" y1="10" y2="10" />
+                    </svg>
+                    <span>Thành viên</span>
                   </button>
                 </div>
               </div>
@@ -364,23 +436,38 @@
                 
                 <!-- Applied voucher display -->
                 <div v-if="billingForm.appliedVoucher" class="applied-voucher-badge">
-                  <span class="v-tag">🎟️ {{ billingForm.appliedVoucher.maVoucher }}</span>
+                  <span class="v-tag" style="display: inline-flex; align-items: center; gap: 0.25rem;">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+                      <path d="M13 5v14" />
+                    </svg>
+                    {{ billingForm.appliedVoucher.maVoucher }}
+                  </span>
                   <span class="v-desc text-xs text-muted">{{ billingForm.appliedVoucher.tenVoucher }}</span>
                   <button @click="removeAppliedVoucher" class="btn-remove-v-pos">&times;</button>
                 </div>
               </div>
-
+ 
               <!-- Payment Method & Manual discount -->
               <div class="billing-form-group">
                 <label class="billing-label">Phương thức thanh toán</label>
                 <div class="payment-radios-pos">
-                  <label :class="['pay-radio-card', { active: billingForm.paymentMethod === 'Tiền mặt' }]">
+                  <label :class="['pay-radio-card', { active: billingForm.paymentMethod === 'Tiền mặt' }]" style="display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem;">
                     <input type="radio" v-model="billingForm.paymentMethod" value="Tiền mặt" />
-                    💵 Tiền mặt
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <rect width="20" height="12" x="2" y="6" rx="2" />
+                      <circle cx="12" cy="12" r="2" />
+                      <path d="M6 12h.01M18 12h.01" />
+                    </svg>
+                    <span>Tiền mặt</span>
                   </label>
-                  <label :class="['pay-radio-card', { active: billingForm.paymentMethod === 'Chuyển khoản VietQR' }]">
+                  <label :class="['pay-radio-card', { active: billingForm.paymentMethod === 'Chuyển khoản VietQR' }]" style="display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem;">
                     <input type="radio" v-model="billingForm.paymentMethod" value="Chuyển khoản VietQR" />
-                    📱 VietQR
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
+                      <path d="M12 18h.01" />
+                    </svg>
+                    <span>VietQR</span>
                   </label>
                 </div>
               </div>
@@ -396,7 +483,13 @@
               <!-- Totals calculation -->
               <div class="billing-summary-box-modern">
                 <div class="summary-box-header">
-                  <span class="header-icon">📊</span>
+                  <span class="header-icon" style="display: inline-flex; align-items: center;">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="18" x2="18" y1="20" y2="10" />
+                      <line x1="12" x2="12" y1="20" y2="4" />
+                      <line x1="6" x2="6" y1="20" y2="14" />
+                    </svg>
+                  </span>
                   <span class="header-title">Thông tin chi tiết chiết khấu</span>
                 </div>
 
@@ -630,7 +723,7 @@
                   <rect x="12" y="77" width="11" height="11" fill="#0f172a" />
                   
                   <path d="M40 10h10v10H40zm10 20h10v10H50zm10-20h10v10H60zm0 20h10v10H60zM40 50h10v10H40zm20 10h10v10H60zm-10 10h10v10H50zm20 10h10v10H70z" fill="#0f172a" />
-                  <circle cx="50" cy="50" r="10" fill="#3b82f6" opacity="0.3" />
+                  <circle cx="50" cy="50" r="10" fill="#2563eb" opacity="0.3" />
                 </svg>
                 <div class="qr-logo-centered">VietQR</div>
               </div>
@@ -942,7 +1035,11 @@
     <Transition name="fade">
       <div v-if="showPromoToast" class="promo-rt-toast">
         <div class="toast-content-pos">
-          <span class="toast-icon">⚡</span>
+          <span class="toast-icon" style="display: inline-flex; align-items: center;">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+            </svg>
+          </span>
           <div class="toast-text-pos">
             <div class="toast-title font-bold text-sm">Cập nhật giảm giá</div>
             <div class="toast-desc text-xs mt-0.5">{{ promoToastMessage }}</div>
@@ -968,6 +1065,34 @@ import { useAuthStore } from '../stores/auth';
 const route = useRoute();
 const posStore = usePosStore();
 const authStore = useAuthStore();
+
+const posZoom = ref(1);
+
+function decreaseZoom() {
+  if (posZoom.value > 0.6) {
+    posZoom.value = parseFloat((posZoom.value - 0.05).toFixed(2));
+    localStorage.setItem('pos-zoom', posZoom.value.toString());
+  }
+}
+
+function increaseZoom() {
+  if (posZoom.value < 1.4) {
+    posZoom.value = parseFloat((posZoom.value + 0.05).toFixed(2));
+    localStorage.setItem('pos-zoom', posZoom.value.toString());
+  }
+}
+
+function resetZoom() {
+  const width = window.innerWidth;
+  if (width <= 1280) {
+    posZoom.value = 0.82;
+  } else if (width <= 1440) {
+    posZoom.value = 0.9;
+  } else {
+    posZoom.value = 1.0;
+  }
+  localStorage.setItem('pos-zoom', posZoom.value.toString());
+}
 
 // State variables
 const productsList = ref([]);
@@ -1054,10 +1179,19 @@ async function syncReservationsWithDb() {
 
 let promoBcChannel = null;
 let voucherBcChannel = null;
+let adminDataBcChannel = null;
 let productSseSource = null;
 let voucherSseSource = null;
 
 onMounted(async () => {
+  // Restore saved zoom or auto-detect based on screen size
+  const saved = localStorage.getItem('pos-zoom');
+  if (saved) {
+    posZoom.value = parseFloat(saved);
+  } else {
+    resetZoom();
+  }
+
   fetchProducts();
   fetchCustomers();
   await fetchVouchers();
@@ -1121,9 +1255,6 @@ onMounted(async () => {
       if (event.data && event.data.type === 'PROMOTION_CHANGED') {
         console.log('[POS] Promotion changed broadcast received. Refreshing product prices...');
         
-        // Show a clear, loud native browser alert to block and notify cashier
-        alert('📢 THÔNG BÁO: Chương trình giảm giá sản phẩm vừa được cập nhật thay đổi. Hệ thống sẽ tự động cập nhật lại đơn giá mới nhất cho sản phẩm trong giỏ hàng và danh mục bán hàng!');
-        
         // 1. Fetch updated products from backend (which will compute the new promo prices and update cart item prices)
         await fetchProducts();
         
@@ -1144,9 +1275,6 @@ onMounted(async () => {
     voucherBcChannel.onmessage = async (event) => {
       if (event.data && event.data.type === 'VOUCHER_CHANGED') {
         console.log('[POS] Voucher changed broadcast received. Refreshing active vouchers list...');
-        
-        // Show a clear, loud native browser alert to block and notify cashier
-        alert('📢 THÔNG BÁO: Chương trình mã giảm giá (voucher) vừa được cập nhật thay đổi. Hệ thống sẽ tự động cập nhật lại danh sách và các điều kiện áp dụng voucher!');
         
         // 1. Fetch updated vouchers from database
         await fetchVouchers();
@@ -1197,6 +1325,19 @@ onMounted(async () => {
     console.error('Lỗi khi thiết lập BroadcastChannel cho Voucher POS:', err);
   }
 
+  try {
+    adminDataBcChannel = new BroadcastChannel('admin_data_channel');
+    adminDataBcChannel.onmessage = async (event) => {
+      if (event.data.type === 'CUSTOMER_UPDATED' || event.data.type === 'ORDER_UPDATED' || event.data.type === 'INVOICE_UPDATED') {
+        console.log('[POS] Data changed broadcast received. Refreshing...');
+        await fetchCustomers();
+        await fetchProducts();
+      }
+    };
+  } catch (err) {
+    console.error('Lỗi khi thiết lập BroadcastChannel cho Admin Data POS:', err);
+  }
+
   // Đồng bộ tồn kho tạm giữ với CSDL thực tế để dọn dẹp rác/rò rỉ kho ảo
   await syncReservationsWithDb();
   
@@ -1232,6 +1373,9 @@ onUnmounted(() => {
   }
   if (voucherBcChannel) {
     voucherBcChannel.close();
+  }
+  if (adminDataBcChannel) {
+    adminDataBcChannel.close();
   }
   if (productSseSource) {
     productSseSource.close();
@@ -1754,7 +1898,7 @@ async function updateQty(item) {
   const oldQty = item.lastQuantity !== undefined ? item.lastQuantity : 1;
   const newQty = item.quantity;
   
-  if (newQty < 1) {
+  if (!newQty || isNaN(newQty) || newQty < 1) {
     item.quantity = oldQty;
     await removeFromCart(item);
     return;
@@ -2070,6 +2214,10 @@ async function submitCheckout() {
     const response = await orderService.createOrder(checkoutPayload);
     const savedOrder = response.value ? response.value : (response.data ? response.data : {});
     
+    if (adminDataBcChannel) {
+      adminDataBcChannel.postMessage({ type: 'ORDER_UPDATED' });
+    }
+    
     // Save context for receipt display
     checkoutOrder.value = {
       ...savedOrder,
@@ -2128,6 +2276,9 @@ async function cancelVietQROrder() {
   
   try {
     await orderService.updateOrderStatus(checkoutOrder.value.id, { status: 4 });
+    if (adminDataBcChannel) {
+      adminDataBcChannel.postMessage({ type: 'ORDER_UPDATED' });
+    }
     alert("Đã hủy giao dịch chuyển khoản. Hóa đơn gốc đã được chuyển trạng thái hủy và khôi phục số lượng tồn kho sản phẩm.");
   } catch (error) {
     console.error("Lỗi khi hủy đơn hàng:", error);
@@ -2150,6 +2301,9 @@ async function confirmSwitchToCash() {
   try {
     // Update payment method to Cash
     await orderService.updateOrderPaymentMethod(checkoutOrder.value.id, { paymentMethod: 'Tiền mặt' });
+    if (adminDataBcChannel) {
+      adminDataBcChannel.postMessage({ type: 'ORDER_UPDATED' });
+    }
     
     // Update local print state variables
     checkoutOrder.value.paymentMethod = 'Tiền mặt';
@@ -2334,6 +2488,19 @@ function amountInWords(value) {
 }
 
 import { formatPrice, formatPriceSimple, formatDateTime } from '../utils/format';
+
+function resolveImageUrl(url) {
+  if (!url) return 'https://placehold.co/50?text=Giay';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
+    return url;
+  }
+  const cleanPath = url.startsWith('/') ? url : '/' + url;
+  return 'http://localhost:8080' + cleanPath;
+}
+
+function handleImageError(e) {
+  e.target.src = 'https://placehold.co/50?text=Giay';
+}
 
 // Web Audio API beep sound generator
 function playBeepSound(type = 'success') {
@@ -2587,6 +2754,19 @@ function stopCamera() {
 .pos-search-filters {
   display: flex;
   gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1400px) {
+  .search-pos, .barcode-scan-box-pos {
+    flex: 1 1 calc(50% - 0.5rem) !important;
+    min-width: 200px;
+  }
+  .btn-camera-scan-pos, .filter-select-pos {
+    flex: 1 1 calc(50% - 0.5rem) !important;
+    min-width: 150px;
+    width: auto !important;
+  }
 }
 
 .search-pos {
@@ -2601,9 +2781,9 @@ function stopCamera() {
 }
 
 .search-pos:focus {
-  border-color: #3b82f6;
+  border-color: #2563eb;
   background-color: #ffffff;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
 .filter-select-pos {
@@ -2632,7 +2812,7 @@ function stopCamera() {
   width: 32px;
   height: 32px;
   border: 3px solid #f1f5f9;
-  border-top-color: #3b82f6;
+  border-top-color: #2563eb;
   border-radius: 50%;
   animation: spin 1s linear infinite;
   margin: 0 auto 1rem;
@@ -2645,14 +2825,8 @@ function stopCamera() {
 /* Products grid - nested structure */
 .products-grid-pos {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 1.25rem;
-}
-
-@media (max-width: 1300px) {
-  .products-grid-pos {
-    grid-template-columns: 1fr;
-  }
 }
 
 .product-card-pos {
@@ -2683,18 +2857,18 @@ function stopCamera() {
 .prod-img-placeholder {
   width: 50px;
   height: 50px;
-  background-color: rgba(59, 130, 246, 0.05);
+  background-color: rgba(37, 99, 235, 0.05);
   border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 1.4rem;
-  border: 1px dashed rgba(59, 130, 246, 0.1);
+  border: 1px dashed rgba(37, 99, 235, 0.1);
 }
 
 .prod-brand-tag {
-  background-color: rgba(59, 130, 246, 0.08);
-  color: #3b82f6;
+  background-color: rgba(37, 99, 235, 0.08);
+  color: #2563eb;
   font-size: 0.72rem;
   font-weight: 700;
   padding: 0.2rem 0.6rem;
@@ -2742,7 +2916,7 @@ function stopCamera() {
 
 .sel-price {
   font-size: 0.95rem;
-  color: #3b82f6;
+  color: #2563eb;
 }
 
 .stock-badge {
@@ -2835,13 +3009,13 @@ function stopCamera() {
 }
 
 .attr-pill.active {
-  background-color: #3b82f6;
-  border-color: #3b82f6;
+  background-color: #2563eb;
+  border-color: #2563eb;
   color: #ffffff;
 }
 
 .btn-add-to-cart-pos {
-  background-color: #3b82f6;
+  background-color: #2563eb;
   color: white;
   border: none;
   padding: 0.65rem;
@@ -2916,9 +3090,9 @@ function stopCamera() {
 }
 
 .pos-tab-button.active {
-  background-color: rgba(59, 130, 246, 0.08);
-  border-color: #3b82f6;
-  color: #3b82f6;
+  background-color: rgba(37, 99, 235, 0.08);
+  border-color: #2563eb;
+  color: #2563eb;
 }
 
 .tab-close-btn {
@@ -3068,6 +3242,7 @@ function stopCamera() {
 
 .qty-control-pos {
   display: flex;
+  align-items: center;
   border: 1px solid #cbd5e1;
   background-color: #ffffff;
   border-radius: 6px;
@@ -3077,11 +3252,16 @@ function stopCamera() {
 
 .btn-qty-pos {
   width: 22px;
+  height: 100%;
   border: none;
   background-color: #f1f5f9;
   font-weight: bold;
   cursor: pointer;
   font-size: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
 }
 
 .btn-qty-pos:hover {
@@ -3089,20 +3269,24 @@ function stopCamera() {
 }
 
 .input-qty-pos {
-  width: 28px;
-  border: none;
-  border-left: 1px solid #cbd5e1;
-  border-right: 1px solid #cbd5e1;
-  text-align: center;
-  font-size: 0.75rem;
-  font-weight: 700;
-  outline: none;
-}
-
-.input-qty-pos::-webkit-outer-spin-button,
-.input-qty-pos::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
+  width: 44px !important;
+  height: 22px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  border-left: 1px solid #cbd5e1 !important;
+  border-right: 1px solid #cbd5e1 !important;
+  background-color: #ffffff !important;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  text-align: center !important;
+  font-size: 0.85rem !important;
+  font-weight: 700 !important;
+  outline: none !important;
+  line-height: 22px !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  box-sizing: border-box !important;
 }
 
 .cart-item-price {
@@ -3147,7 +3331,7 @@ function stopCamera() {
 .btn-link-action-pos {
   background: transparent;
   border: none;
-  color: #3b82f6;
+  color: #2563eb;
   font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
@@ -3182,7 +3366,7 @@ function stopCamera() {
 }
 
 .billing-input:focus {
-  border-color: #3b82f6;
+  border-color: #2563eb;
 }
 
 .text-lg-input {
@@ -3287,8 +3471,8 @@ function stopCamera() {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background-color: rgba(59, 130, 246, 0.05);
-  border: 1px solid rgba(59, 130, 246, 0.2);
+  background-color: rgba(37, 99, 235, 0.05);
+  border: 1px solid rgba(37, 99, 235, 0.2);
   border-radius: 6px;
   padding: 0.4rem 0.65rem;
   margin-top: 0.35rem;
@@ -3297,8 +3481,8 @@ function stopCamera() {
 .v-tag {
   font-weight: 700;
   font-size: 0.72rem;
-  color: #3b82f6;
-  background-color: rgba(59, 130, 246, 0.1);
+  color: #2563eb;
+  background-color: rgba(37, 99, 235, 0.1);
   padding: 0.15rem 0.4rem;
   border-radius: 4px;
 }
@@ -3347,9 +3531,9 @@ function stopCamera() {
 }
 
 .pay-radio-card.active {
-  border-color: #3b82f6;
-  background-color: rgba(59, 130, 246, 0.05);
-  color: #3b82f6;
+  border-color: #2563eb;
+  background-color: rgba(37, 99, 235, 0.05);
+  color: #2563eb;
 }
 
 /* Summary breakdown */
@@ -3404,7 +3588,7 @@ function stopCamera() {
   font-size: 0.92rem;
 }
 
-.text-indigo { color: #3b82f6; }
+.text-indigo { color: #2563eb; }
 .text-lg { font-size: 1.1rem; }
 
 .original-price-strike-receipt {
@@ -3551,7 +3735,7 @@ function stopCamera() {
 }
 
 .voucher-code-badge {
-  background-color: #3b82f6;
+  background-color: #2563eb;
   color: #ffffff;
   padding: 0.1rem 0.35rem;
   border-radius: 4px;
@@ -3581,8 +3765,8 @@ function stopCamera() {
 }
 
 .manual-discount-input-wrapper-modern:focus-within {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
 .input-discount-pos-modern {
@@ -3824,7 +4008,7 @@ function stopCamera() {
 }
 
 .btn-save-pos {
-  background-color: #3b82f6;
+  background-color: #2563eb;
   border: none;
   color: #ffffff;
   padding: 0.55rem 1rem;
@@ -3865,7 +4049,7 @@ function stopCamera() {
 }
 
 .voucher-item-card-pos:hover:not(.disabled) {
-  border-color: #3b82f6;
+  border-color: #2563eb;
 }
 
 .voucher-item-card-pos.disabled {
@@ -3874,7 +4058,7 @@ function stopCamera() {
 }
 
 .v-card-left {
-  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
   color: white;
   width: 120px;
   display: flex;
@@ -3980,8 +4164,8 @@ function stopCamera() {
   left: 50%;
   transform: translate(-50%, -50%);
   background-color: #ffffff;
-  border: 2px solid #3b82f6;
-  color: #3b82f6;
+  border: 2px solid #2563eb;
+  color: #2563eb;
   font-size: 0.65rem;
   font-weight: 800;
   padding: 2px 4px;

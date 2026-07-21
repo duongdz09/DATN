@@ -13,5 +13,6 @@ public class AiTryOnResponse {
     private String predictionId;
     private String status;
     private String outputImageUrl;
+    private String transparentShoeImageUrl;
     private String message;
 }

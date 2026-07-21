@@ -396,7 +396,7 @@ onUnmounted(() => {
 }
 
 .sidebar-search-input:focus {
-  border-color: #3b82f6;
+  border-color: #2563eb;
 }
 
 .channels-list {
@@ -539,7 +539,7 @@ onUnmounted(() => {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: #3b82f6;
+  background: #2563eb;
   color: white;
   font-size: 22px;
   display: flex;
@@ -576,7 +576,7 @@ onUnmounted(() => {
 }
 
 .btn-action.take-over {
-  background: #3b82f6;
+  background: #2563eb;
   color: white;
 }
 
@@ -680,7 +680,7 @@ onUnmounted(() => {
   justify-content: flex-end;
 }
 .row-staff .admin-message-bubble {
-  background: #3b82f6;
+  background: #2563eb;
   color: white;
   border-bottom-right-radius: 2px;
 }
@@ -736,12 +736,12 @@ onUnmounted(() => {
 }
 
 .admin-chat-input:focus {
-  border-color: #3b82f6;
+  border-color: #2563eb;
 }
 
 .admin-send-btn {
   padding: 0 20px;
-  background: #3b82f6;
+  background: #2563eb;
   color: white;
   border: none;
   border-radius: 6px;

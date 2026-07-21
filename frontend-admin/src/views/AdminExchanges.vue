@@ -846,7 +846,7 @@ function getStatusClass(status) {
   font-weight: 600;
   font-size: 0.9rem;
   cursor: pointer;
-  box-shadow: 0 4px 10px rgba(59, 130, 246, 0.2);
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.2);
   transition: all 0.2s ease;
   display: inline-flex;
   align-items: center;
@@ -855,7 +855,7 @@ function getStatusClass(status) {
 
 .btn-primary-admin:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 6px 14px rgba(59, 130, 246, 0.3);
+  box-shadow: 0 6px 14px rgba(37, 99, 235, 0.3);
 }
 
 .btn-primary-admin:disabled {
@@ -924,7 +924,7 @@ function getStatusClass(status) {
   font-size: 1.5rem;
 }
 
-.return-all { background: rgba(59, 130, 246, 0.1); color: #3b82f6; }
+.return-all { background: rgba(37, 99, 235, 0.1); color: #2563eb; }
 .return-pending { background: rgba(245, 158, 11, 0.1); color: #f59e0b; }
 .return-completed { background: rgba(16, 185, 129, 0.1); color: #10b981; }
 .return-rejected { background: rgba(239, 68, 68, 0.1); color: #ef4444; }

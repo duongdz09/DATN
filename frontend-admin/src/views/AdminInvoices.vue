@@ -69,7 +69,11 @@
             </thead>
             <tbody>
               <tr v-for="inv in invoices" :key="inv.id">
-                <td class="col-code-val">#{{ inv.orderCode }}</td>
+                <td class="col-code-val">
+                  <span class="code-link clickable-badge" @click="viewOrderDetails(inv.orderCode)" style="cursor: pointer; color: #2563eb; text-decoration: underline;">
+                    #{{ inv.orderCode }}
+                  </span>
+                </td>
                 <td>
                   <div class="customer-info-cell clickable-customer" @click="viewCustomerDetails(inv.customerPhone || inv.customerName)">
                     <div class="cust-name font-bold text-dark">{{ inv.customerName }}</div>
@@ -251,7 +255,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AdminLayout from '../components/AdminLayout.vue';
 import * as orderService from '../services/orderService';
@@ -283,11 +287,36 @@ const filters = ref({
 });
 
 let searchTimeout = null;
+let adminDataBcChannel = null;
 
 onMounted(() => {
+  try {
+    adminDataBcChannel = new BroadcastChannel('admin_data_channel');
+    adminDataBcChannel.onmessage = async (event) => {
+      if (event.data.type === 'ORDER_UPDATED' || event.data.type === 'INVOICE_UPDATED' || event.data.type === 'CUSTOMER_UPDATED') {
+        console.log('[Invoices] Data changed broadcast received. Refreshing...');
+        await fetchInvoices();
+      }
+    };
+  } catch (err) {
+    console.error('Lỗi khi thiết lập BroadcastChannel cho Admin Invoices:', err);
+  }
+
   if (route.query.keyword) {
     filters.value.keyword = route.query.keyword;
   }
+  fetchInvoices();
+});
+
+onBeforeUnmount(() => {
+  if (adminDataBcChannel) {
+    adminDataBcChannel.close();
+  }
+});
+
+watch(() => route.query.keyword, (newVal) => {
+  filters.value.keyword = newVal || '';
+  pageIndex.value = 0;
   fetchInvoices();
 });
 
@@ -332,6 +361,11 @@ function viewCustomerDetails(keyword) {
 function viewVoucherDetails(code) {
   if (!code) return;
   router.push('/admin/vouchers?keyword=' + code);
+}
+
+function viewOrderDetails(code) {
+  if (!code) return;
+  router.push(`/admin/orders?keyword=${code}&orderCode=${code}`);
 }
 
 // Handle debounced search input
@@ -610,7 +644,7 @@ function getMemberRankPercent(rank) {
 
 .stat-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(59, 130, 246, 0.25);
+  border-color: rgba(37, 99, 235, 0.25);
   box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.05);
 }
 
@@ -635,7 +669,7 @@ function getMemberRankPercent(rank) {
 }
 
 .text-success { color: #10b981 !important; }
-.text-indigo { color: #3b82f6 !important; }
+.text-indigo { color: #2563eb !important; }
 .text-warning { color: #f59e0b !important; }
 
 .stat-icon-wrapper {
@@ -648,7 +682,7 @@ function getMemberRankPercent(rank) {
   font-size: 1.2rem;
 }
 
-.stat-icon-wrapper.blue { background-color: rgba(59, 130, 246, 0.08); color: #3b82f6; }
+.stat-icon-wrapper.blue { background-color: rgba(37, 99, 235, 0.08); color: #2563eb; }
 .stat-icon-wrapper.indigo { background-color: rgba(99, 102, 241, 0.08); color: #6366f1; }
 .stat-icon-wrapper.green { background-color: rgba(16, 185, 129, 0.08); color: #10b981; }
 .stat-icon-wrapper.yellow { background-color: rgba(245, 158, 11, 0.08); color: #f59e0b; }
@@ -699,9 +733,9 @@ function getMemberRankPercent(rank) {
 }
 
 .filter-input-search:focus {
-  border-color: #3b82f6;
+  border-color: #2563eb;
   background-color: #ffffff;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
 .filter-actions {
@@ -733,7 +767,7 @@ function getMemberRankPercent(rank) {
 }
 
 .filter-select:focus {
-  border-color: #3b82f6;
+  border-color: #2563eb;
 }
 
 /* Invoices Panel */
@@ -755,7 +789,7 @@ function getMemberRankPercent(rank) {
   width: 32px;
   height: 32px;
   border: 3px solid #f1f5f9;
-  border-top-color: #3b82f6;
+  border-top-color: #2563eb;
   border-radius: 50%;
   animation: spin 1s linear infinite;
   margin: 0 auto 1rem;
@@ -822,8 +856,8 @@ function getMemberRankPercent(rank) {
 }
 
 .channel-badge.web {
-  background-color: rgba(59, 130, 246, 0.08);
-  color: #3b82f6;
+  background-color: rgba(37, 99, 235, 0.08);
+  color: #2563eb;
 }
 
 .text-dark { color: #0f172a; }
@@ -848,12 +882,12 @@ function getMemberRankPercent(rank) {
 }
 
 .btn-action.view {
-  background-color: rgba(59, 130, 246, 0.08);
-  color: #3b82f6;
+  background-color: rgba(37, 99, 235, 0.08);
+  color: #2563eb;
 }
 
 .btn-action.view:hover {
-  background-color: #3b82f6;
+  background-color: #2563eb;
   color: white;
 }
 
