@@ -2,7 +2,7 @@ import axios from 'axios';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api',
-  timeout: 10000,
+  timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -28,8 +28,8 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const config = error.config;
-    // Tự động kích hoạt Mock Data nếu backend offline (ERR_NETWORK / lỗi kết nối)
-    const isNetworkError = !error.response || error.code === 'ERR_NETWORK';
+    // Tự động kích hoạt Mock Data CHỈ khi backend thực sự không thể kết nối (ERR_NETWORK)
+    const isNetworkError = error.code === 'ERR_NETWORK' || error.message === 'Network Error';
     
     if (isNetworkError && config && config.url) {
       console.warn(`[API Mock Fallback] Backend offline. Sử dụng dữ liệu giả lập cho: ${config.url}`);
@@ -611,6 +611,27 @@ api.interceptors.response.use(
       // 1.98 Endpoint hóa đơn (Orders CRUD)
       if (url.includes('/admin/orders')) {
         if (method === 'GET') {
+          // Tra cứu đơn hàng cho guest: /admin/orders/guest-track
+          if (url.includes('/admin/orders/guest-track')) {
+            const email = (config.params?.email || '').toLowerCase().trim();
+            const orderCode = (config.params?.orderCode || '').toLowerCase().trim();
+            const list = initializeMockOrders();
+            const matched = list.filter(o => {
+              const ordEmail = (o.email || o.customerEmail || '').toLowerCase();
+              const matchEmail = email && ordEmail === email;
+              const ordCode = (o.orderCode || o.maHoaDon || '').toLowerCase();
+              const matchCode = orderCode ? ordCode === orderCode : true;
+              return matchEmail && matchCode;
+            });
+            return {
+              data: matched,
+              status: 200,
+              statusText: 'OK',
+              headers: {},
+              config
+            };
+          }
+
           // Lấy chi tiết đơn hàng: /admin/orders/:id
           const matchDetail = url.match(/\/admin\/orders\/(\d+)/);
           if (matchDetail) {
@@ -691,104 +712,7 @@ api.interceptors.response.use(
         }
       }
 
-      // 1.99 Endpoint đổi trả hàng (Returns & Exchanges CRUD)
-      if (url.includes('/admin/returns')) {
-        if (method === 'GET') {
-          const matchDetail = url.match(/\/admin\/returns\/(\d+)/);
-          if (matchDetail) {
-            const id = parseInt(matchDetail[1]);
-            const list = initializeMockReturns();
-            const ret = list.find(r => r.id === id);
-            if (ret) {
-              return {
-                data: ret,
-                status: 200,
-                statusText: 'OK',
-                headers: {},
-                config
-              };
-            } else {
-              return Promise.reject({
-                response: {
-                  status: 404,
-                  data: { message: 'Không tìm thấy phiếu đổi trả với ID: ' + id }
-                }
-              });
-            }
-          }
-          
-          const keyword = config.params?.keyword || '';
-          const status = config.params?.status !== undefined ? (config.params.status !== null ? parseInt(config.params.status) : null) : null;
-          const requestType = config.params?.requestType !== undefined ? (config.params.requestType !== null ? parseInt(config.params.requestType) : null) : null;
-          const page = config.params?.page || 0;
-          const size = config.params?.size || 10;
-          
-          const result = getMockReturnsList(keyword, status, requestType, page, size);
-          return {
-            data: result,
-            status: 200,
-            statusText: 'OK',
-            headers: {},
-            config
-          };
-        }
-        
-        if (method === 'POST') {
-          const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
-          try {
-            const newReturn = createMockReturn(payload);
-            return {
-              data: newReturn,
-              status: 201,
-              statusText: 'Created',
-              headers: {},
-              config
-            };
-          } catch (err) {
-            return Promise.reject(err);
-          }
-        }
-        
-        if (method === 'PUT') {
-          const matchStatus = url.match(/\/admin\/returns\/(\d+)\/status/);
-          if (matchStatus) {
-            const id = parseInt(matchStatus[1]);
-            const status = config.params?.status !== undefined ? parseInt(config.params.status) : null;
-            const note = config.params?.note || null;
-            const staffUserId = config.params?.staffUserId || null;
-            try {
-              const updated = updateMockReturnStatus(id, status, note, staffUserId);
-              return {
-                data: updated,
-                status: 200,
-                statusText: 'OK',
-                headers: {},
-                config
-              };
-            } catch (err) {
-              return Promise.reject(err);
-            }
-          }
-        }
-        
-        if (method === 'DELETE') {
-          const matchDetail = url.match(/\/admin\/returns\/(\d+)/);
-          if (matchDetail) {
-            const id = parseInt(matchDetail[1]);
-            try {
-              deleteMockReturn(id);
-              return {
-                status: 204,
-                statusText: 'No Content',
-                headers: {},
-                config
-              };
-            } catch (err) {
-              return Promise.reject(err);
-            }
-          }
-        }
-      }
+
 
       // 1.93 Endpoint nhà cung cấp (Suppliers CRUD)
       if (url.includes('/admin/suppliers')) {
@@ -963,15 +887,35 @@ api.interceptors.response.use(
         if (method === 'GET') {
           const products = initializeMockProducts();
           const customers = initializeMockCustomers();
+          const orders = initializeMockOrders();
           
           let lowStockProducts = [];
           let lowStockCount = 0;
+          let outOfStockCount = 0;
+          let totalInventoryQuantity = 0;
+          let totalInventoryValue = 0;
           
           products.forEach(p => {
             (p.bienTheList || []).forEach(v => {
               const stock = v.soLuongTon || 0;
               const minStock = v.mucTonKhoToiThieu || 5;
-              if (stock <= minStock) {
+              const cost = v.giaNhap || (v.giaBan ? v.giaBan * 0.6 : 0);
+              totalInventoryQuantity += stock;
+              totalInventoryValue += stock * cost;
+
+              if (stock === 0) {
+                outOfStockCount++;
+                lowStockCount++;
+                lowStockProducts.push({
+                  variantId: v.id,
+                  sku: v.maSku,
+                  productName: p.tenSanPham,
+                  size: v.giaTriKichCo || 40,
+                  color: v.tenMauSac || 'Trắng',
+                  stock: 0,
+                  minStock: minStock
+                });
+              } else if (stock <= minStock) {
                 lowStockCount++;
                 lowStockProducts.push({
                   variantId: v.id,
@@ -997,90 +941,218 @@ api.interceptors.response.use(
             const category = p.tenDanhMuc || 'Khác';
             categoryData[category] = (categoryData[category] || 0) + 1;
           });
-          
-          const monthlyRevenue = [
-            45000000.0, 52400000.0, 60100000.0, 48900000.0, 
-            58200000.0, 65000000.0, 72100000.0, 80400000.0, 
-            75200000.0, 85000000.0, 92500000.0, 105000000.0
-          ];
 
-          const monthlyProfit = monthlyRevenue.map(rev => rev * 0.4);
-          
-          const monthlyOrders = [
-            150, 180, 210, 160, 195, 230, 250, 280, 260, 290, 320, 380
-          ];
-          
-          const totalOrders = monthlyOrders.reduce((sum, val) => sum + val, 0);
-          const totalRevenue = monthlyRevenue.reduce((sum, val) => sum + val, 0);
-          const totalProfit = monthlyProfit.reduce((sum, val) => sum + val, 0);
-          
+          // Order status breakdown
+          const orderStatusBreakdown = {
+            CHO_XAC_NHAN: orders.filter(o => o.status === 0).length,
+            DA_XAC_NHAN: orders.filter(o => o.status === 1).length,
+            DANG_GIAO: orders.filter(o => o.status === 2).length,
+            HOAN_THANH: orders.filter(o => o.status === 3).length,
+            DA_HUY: orders.filter(o => o.status === 4).length
+          };
+
+          const periodParam = (config.params && config.params.period) ? config.params.period : 'today';
+          const now = new Date();
+          let startPeriod = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+          let endPeriod = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
+
+          if (periodParam === 'yesterday') {
+            startPeriod = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 0, 0, 0);
+            endPeriod = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 23, 59, 59);
+          } else if (periodParam === '7days') {
+            startPeriod = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0);
+          } else if (periodParam === '30days') {
+            startPeriod = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29, 0, 0, 0);
+          } else if (periodParam === 'month') {
+            startPeriod = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0);
+          } else if (periodParam === 'last_month') {
+            startPeriod = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0);
+            endPeriod = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
+          } else if (periodParam === 'year') {
+            startPeriod = new Date(now.getFullYear(), 0, 1, 0, 0, 0);
+          } else if (periodParam === 'custom' && config.params && config.params.startDate && config.params.endDate) {
+            startPeriod = new Date(config.params.startDate + 'T00:00:00');
+            endPeriod = new Date(config.params.endDate + 'T23:59:59');
+          }
+
+          function computeStatsForDateRange(startDate, endDate) {
+            const inRangeOrders = orders.filter(o => {
+              const d = new Date(o.createdAt || o.ngayTao);
+              return d >= startDate && d <= endDate;
+            });
+            const completed = inRangeOrders.filter(o => o.status === 3 || o.trangThai === 3);
+
+            let rev = 0;
+            let cash = 0;
+            let transfer = 0;
+            let posRev = 0;
+            let onlineRev = 0;
+            let posCount = 0;
+            let onlineCount = 0;
+            let shipFee = 0;
+            let cogs = 0;
+            let shoes = 0;
+
+            completed.forEach(o => {
+              const amt = Number(o.totalAmount || o.tongTien || 0);
+              rev += amt;
+              const pm = (o.paymentMethod || o.phuongThucThanhToan || '').toLowerCase();
+              if (pm.includes('chuyển khoản') || pm.includes('vnpay') || pm.includes('transfer')) {
+                transfer += amt;
+              } else {
+                cash += amt;
+              }
+
+              const isPOS = (o.code || o.maHoaDon || '').toUpperCase().includes('POS') || (o.deliveryAddress || '').toLowerCase().includes('quầy');
+              if (isPOS) {
+                posRev += amt;
+                posCount++;
+              } else {
+                onlineRev += amt;
+                onlineCount++;
+                if (o.phiShip) shipFee += Number(o.phiShip);
+                else shipFee += 30000;
+              }
+
+              (o.items || o.chiTietHoaDons || []).forEach(it => {
+                const qty = Number(it.quantity || it.soLuong || 1);
+                shoes += qty;
+                const cost = Number(it.giaNhap || (it.price ? it.price * 0.6 : 0));
+                cogs += cost * qty;
+              });
+            });
+
+            const profit = rev - cogs;
+            const margin = rev > 0 ? (profit / rev) * 100 : 0;
+
+            return {
+              revenue: rev,
+              profit: profit,
+              orders: inRangeOrders.length,
+              customers: 0,
+              shoesSold: shoes,
+              cashRevenue: cash,
+              transferRevenue: transfer,
+              posRevenue: posRev,
+              onlineRevenue: onlineRev,
+              posOrders: posCount,
+              onlineOrders: onlineCount,
+              shippingFee: shipFee,
+              costOfGoodsSold: cogs,
+              profitMarginPercent: Math.round(margin * 10) / 10
+            };
+          }
+
+          const currentPeriodStats = computeStatsForDateRange(startPeriod, endPeriod);
+
+          // Shipping stats in period
+          const inRangeOrders = orders.filter(o => {
+            const d = new Date(o.createdAt || o.ngayTao);
+            return d >= startPeriod && d <= endPeriod;
+          });
+          let periodShipFee = 0;
+          let carrierCounts = {};
+          let carrierFees = {};
+          let activeShip = inRangeOrders.filter(o => o.status === 2).length;
+
+          inRangeOrders.forEach(o => {
+            const isPOS = (o.code || o.maHoaDon || '').toUpperCase().includes('POS') || (o.deliveryAddress || '').toLowerCase().includes('quầy');
+            if (!isPOS && (o.deliveryAddress || o.phiShip)) {
+              const fee = Number(o.phiShip || 30000);
+              periodShipFee += fee;
+              const carrier = (o.deliveryAddress || '').includes('GHTK') ? 'Giao Hàng Tiết Kiệm (GHTK)' : 'Giao Hàng Nhanh (GHN)';
+              carrierCounts[carrier] = (carrierCounts[carrier] || 0) + 1;
+              carrierFees[carrier] = (carrierFees[carrier] || 0) + fee;
+            }
+          });
+
+          const periodShippingStats = {
+            totalShippingFee: periodShipFee,
+            carrierCounts,
+            carrierFees,
+            activeShipments: activeShip,
+            averageFee: Object.values(carrierCounts).reduce((s, v) => s + v, 0) > 0 ? Math.round(periodShipFee / Object.values(carrierCounts).reduce((s, v) => s + v, 0)) : 0
+          };
+
+          // Generate dynamic time series
+          let timeSeriesLabels = [];
+          let timeSeriesRevenue = [];
+          let timeSeriesProfit = [];
+          let timeSeriesOrders = [];
+
+          if (periodParam === 'today' || periodParam === 'yesterday') {
+            for (let h = 0; h < 24; h++) {
+              timeSeriesLabels.push(String(h).padStart(2, '0') + ':00');
+              timeSeriesRevenue.push(0);
+              timeSeriesProfit.push(0);
+              timeSeriesOrders.push(0);
+            }
+            orders.filter(o => {
+              const d = new Date(o.createdAt || o.ngayTao);
+              return d >= startPeriod && d <= endPeriod;
+            }).forEach(o => {
+              const d = new Date(o.createdAt || o.ngayTao);
+              const hr = d.getHours();
+              if (o.status === 3) {
+                const amt = Number(o.totalAmount || o.tongTien || 0);
+                timeSeriesRevenue[hr] += amt;
+                timeSeriesProfit[hr] += amt * 0.4;
+              }
+              timeSeriesOrders[hr] += 1;
+            });
+          } else {
+            // Default 7 or 12 points
+            timeSeriesLabels = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12'];
+            timeSeriesRevenue = [45000000, 52400000, 60100000, 48900000, 58200000, 65000000, 72100000, 80400000, 75200000, 85000000, 92500000, 105000000];
+            timeSeriesProfit = timeSeriesRevenue.map(v => v * 0.4);
+            timeSeriesOrders = [150, 180, 210, 160, 195, 230, 250, 280, 260, 290, 320, 380];
+          }
+
           let topProducts = [];
           const activeProducts = products.filter(p => p.trangThai === 1).slice(0, 5);
-          const mockQuantities = [120, 95, 80, 65, 50];
-          const mockRevenues = [300000000.0, 237500000.0, 192000000.0, 149500000.0, 115000000.0];
-          
           activeProducts.forEach((p, idx) => {
             topProducts.push({
               productId: p.id,
               productName: p.tenSanPham,
               brandName: p.tenThuongHieu || 'Khác',
-              quantitySold: mockQuantities[idx % mockQuantities.length],
-              revenue: mockRevenues[idx % mockRevenues.length]
+              quantitySold: 20 - idx * 3,
+              revenue: (20 - idx * 3) * (p.giaBan || 1500000)
             });
           });
-          
-          if (topProducts.length === 0) {
-            topProducts.push({
-              productId: 1,
-              productName: "Giày Thể Thao Nike Air Max 90",
-              brandName: "Nike",
-              quantitySold: 150,
-              revenue: 375000000.0
-            });
-          }
-          
+
           const result = {
             totalProducts: products.length,
-            totalOrders,
+            totalOrders: orders.length,
             totalCustomers: customers.length,
-            totalRevenue,
-            totalProfit,
+            totalRevenue: currentPeriodStats.revenue,
+            totalProfit: currentPeriodStats.profit,
             lowStockCount,
+            outOfStockCount,
+            totalInventoryQuantity,
+            totalInventoryValue,
             brandData,
             categoryData,
-            monthlyRevenue,
-            monthlyProfit,
-            monthlyOrders,
+            orderStatusBreakdown,
+            sizeSalesData: { "Size 39": 5, "Size 40": 12, "Size 41": 15, "Size 42": 8, "Size 43": 3 },
+            colorSalesData: { "Trắng": 18, "Đen": 15, "Đỏ": 6, "Xanh": 4 },
+            timeSeriesLabels,
+            timeSeriesRevenue,
+            timeSeriesProfit,
+            timeSeriesOrders,
+            monthlyRevenue: timeSeriesRevenue,
+            monthlyProfit: timeSeriesProfit,
+            monthlyOrders: timeSeriesOrders,
             topProducts,
             lowStockProducts,
-            todayStats: {
-              revenue: totalRevenue * 0.008,
-              profit: totalProfit * 0.008,
-              orders: Math.round(totalOrders * 0.008) || 1,
-              customers: Math.round(customers.length * 0.05) || 1,
-              shoesSold: Math.round(totalOrders * 1.25 * 0.008) || 1
-            },
-            last7DaysStats: {
-              revenue: totalRevenue * 0.058,
-              profit: totalProfit * 0.058,
-              orders: Math.round(totalOrders * 0.058) || 10,
-              customers: Math.round(customers.length * 0.15) || 1,
-              shoesSold: Math.round(totalOrders * 1.25 * 0.058) || 12
-            },
-            thisMonthStats: {
-              revenue: totalRevenue * 0.145,
-              profit: totalProfit * 0.145,
-              orders: Math.round(totalOrders * 0.145) || 40,
-              customers: Math.round(customers.length * 0.45) || 2,
-              shoesSold: Math.round(totalOrders * 1.25 * 0.145) || 50
-            },
-            thisYearStats: {
-              revenue: totalRevenue,
-              profit: totalProfit,
-              orders: totalOrders,
-              customers: customers.length,
-              shoesSold: Math.round(totalOrders * 1.25)
-            }
+            topCustomers: [],
+            topStaffs: [],
+            recentShifts: [],
+            periodShippingStats,
+            currentPeriodStats,
+            todayStats: computeStatsForDateRange(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0), new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59)),
+            last7DaysStats: computeStatsForDateRange(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0), new Date()),
+            thisMonthStats: computeStatsForDateRange(new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0), new Date()),
+            thisYearStats: computeStatsForDateRange(new Date(now.getFullYear(), 0, 1, 0, 0, 0), new Date())
           };
           
           return {
@@ -1262,10 +1334,21 @@ api.interceptors.response.use(
     
     // Xử lý lỗi hệ thống thông thường
     const status = error.response ? error.response.status : null;
-    if (status === 401) {
-      console.warn('Phiên đăng nhập hết hạn hoặc không có quyền truy cập.');
+    const errorMsg = (error.response?.data?.message || '').toLowerCase();
+    
+    if (status === 401 || status === 403 || errorMsg.includes('khóa') || errorMsg.includes('ngừng hoạt động')) {
+      if (status === 403 || errorMsg.includes('khóa') || errorMsg.includes('ngừng hoạt động')) {
+        console.warn('Tài khoản nhân viên/quản trị đã bị khóa:', error.response?.data?.message);
+        alert(error.response?.data?.message || '⚠️ Tài khoản của bạn đã bị KHÓA hoặc NGỪNG HOẠT ĐỘNG. Hệ thống sẽ đăng xuất.');
+      } else {
+        console.warn('Phiên đăng nhập hết hạn hoặc không có quyền truy cập.');
+      }
       localStorage.removeItem('token');
       localStorage.removeItem('user');
+      localStorage.setItem('logged_out', 'true');
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
     }
     return Promise.reject(error);
   }
@@ -1284,7 +1367,7 @@ const defaultAttributes = {
     { id: 1, tenDanhMuc: 'Giày Chạy Bộ', duongDanTinh: 'giay-chay-bo' },
     { id: 2, tenDanhMuc: 'Giày Bóng Rổ', duongDanTinh: 'giay-bong-ro' },
     { id: 3, tenDanhMuc: 'Giày Sneaker', duongDanTinh: 'giay-sneaker' },
-    { id: 4, tenDanhMuc: 'Giày Lười', duongDanTinh: 'giay-luoi' }
+    { id: 4, tenDanhMuc: 'Giày Tập Luyện', duongDanTinh: 'giay-tap-luyen' }
   ],
   soles: [
     { id: 1, tenDeGiay: 'Đế Cao Su' },
@@ -3120,22 +3203,22 @@ function initializeMockProducts() {
     },
     {
       id: 29,
-      tenSanPham: 'Giày Lười Biti\'s Hunter Slip-on',
-      duongDanTinh: 'giay-luoi-bitis-hunter-slip-on',
+      tenSanPham: 'Giày Slip-On Biti\'s Hunter',
+      duongDanTinh: 'giay-slip-on-bitis-hunter',
       idThuongHieu: 4,
       tenThuongHieu: 'Biti\'s Hunter',
-      idDanhMuc: 4,
-      tenDanhMuc: 'Giày Lười',
+      idDanhMuc: 3,
+      tenDanhMuc: 'Giày Sneaker',
       idDeGiay: 2,
       tenDeGiay: 'Đế Phylon',
       idChatLieu: 2,
       tenChatLieu: 'Vải Lưới (Mesh)',
       idCoGiay: 1,
       tenCoGiay: 'Cổ Thấp (Low-top)',
-      moTaChiTiet: 'Giày lười vải dệt co giãn Liteknit siêu nhẹ từ Biti\'s Hunter, thông thoáng khí tối đa, tháo sỏ cực nhanh thích hợp mùa hè năng động.',
+      moTaChiTiet: 'Giày Slip-On vải dệt co giãn Liteknit siêu nhẹ từ Biti\'s Hunter, thông thoáng khí tối đa, tháo xỏ cực nhanh thích hợp mùa hè năng động.',
       khoiLuongGram: 330,
-      tieuDeSeo: 'Giày Lười Biti\'s Hunter Slip-on - ShoesShop',
-      moTaSeo: 'Giày Lười Biti\'s Hunter Slip-on chính hãng giá tốt nhất tại ShoesShop.',
+      tieuDeSeo: 'Giày Slip-On Biti\'s Hunter - ShoesShop',
+      moTaSeo: 'Giày Slip-On Biti\'s Hunter chính hãng giá tốt nhất tại ShoesShop.',
       trangThai: 1,
       hinhAnhList: [
         'https://images.unsplash.com/photo-1544152763-79617a8f70e5?w=800',
@@ -3534,22 +3617,22 @@ function initializeMockProducts() {
     },
     {
       id: 35,
-      tenSanPham: 'Giày Lười Puma El Rey Slip-on',
-      duongDanTinh: 'giay-luoi-puma-el-rey-slip-on',
+      tenSanPham: 'Giày Slip-On Puma El Rey',
+      duongDanTinh: 'giay-slip-on-puma-el-rey',
       idThuongHieu: 3,
       tenThuongHieu: 'Puma',
-      idDanhMuc: 4,
-      tenDanhMuc: 'Giày Lười',
+      idDanhMuc: 3,
+      tenDanhMuc: 'Giày Sneaker',
       idDeGiay: 1,
       tenDeGiay: 'Đế Cao Su',
       idChatLieu: 4,
       tenChatLieu: 'Canvas',
       idCoGiay: 1,
       tenCoGiay: 'Cổ Thấp (Low-top)',
-      moTaChiTiet: 'Mẫu giày lười không dây Puma El Rey phong cách tối giản gọn nhẹ, chất vải Canvas thoáng khí dễ dàng mang đi học hay đi làm.',
+      moTaChiTiet: 'Mẫu giày Slip-On không dây Puma El Rey phong cách tối giản gọn nhẹ, chất vải Canvas thoáng khí dễ dàng mang đi học hay đi làm.',
       khoiLuongGram: 330,
-      tieuDeSeo: 'Giày Lười Puma El Rey Slip-on - ShoesShop',
-      moTaSeo: 'Giày Lười Puma El Rey Slip-on chính hãng giá tốt nhất tại ShoesShop.',
+      tieuDeSeo: 'Giày Slip-On Puma El Rey - ShoesShop',
+      moTaSeo: 'Giày Slip-On Puma El Rey chính hãng giá tốt nhất tại ShoesShop.',
       trangThai: 1,
       hinhAnhList: [
         'https://images.unsplash.com/photo-1544152763-79617a8f70e5?w=800',
@@ -5049,310 +5132,6 @@ function applyMockVoucher(code, orderAmount) {
     throw { response: { status: 400, data: { message: `Giá trị đơn hàng chưa đạt tối thiểu để áp dụng mã này (Tối thiểu: ${voucher.donToiThieu.toLocaleString()}đ)` } } };
   }
   return voucher;
-}
-
-// --- RETURNS & EXCHANGES MOCK DB IMPLEMENTATION ---
-const defaultReturns = [
-  {
-    id: 1,
-    maYeuCau: 'DT-00000001',
-    orderId: 1,
-    orderCode: 'HD-POS-001',
-    customerName: 'Nguyễn Văn Khiêm',
-    customerPhone: '0912345678',
-    orderDetailId: 101,
-    productName: 'Giày Thể Thao Nike Air Max 90',
-    sku: 'NKE-AM90-RED-40',
-    size: 40,
-    color: 'Đỏ',
-    quantity: 1,
-    unitPrice: 2500000,
-    requestType: 1, // Đổi hàng
-    reason: 'Size 40 hơi chật, đổi sang size 41',
-    createdDate: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
-    processedDate: new Date().toISOString(),
-    status: 2, // Đã hoàn thành
-    newProductVariantId: 13,
-    newProductName: 'Giày Thể Thao Nike Air Max 90',
-    newSku: 'NKE-AM90-RED-41',
-    newSize: 41,
-    newColor: 'Đỏ',
-    newUnitPrice: 2500000,
-    phiDoiTra: 0,
-    tienHoanTra: 0,
-    note: 'Đã đổi hàng thành công tại quầy',
-    staffName: 'Nguyễn Văn Nhân'
-  },
-  {
-    id: 2,
-    maYeuCau: 'DT-00000002',
-    orderId: 5,
-    orderCode: 'HD-WEB-005',
-    customerName: 'Lê Thị Thanh Phương',
-    customerPhone: '0934567890',
-    orderDetailId: 105,
-    productName: "Giày Đi Học Biti's Hunter Street",
-    sku: 'BTS-HTS-BLK-40',
-    size: 40,
-    color: 'Đen',
-    quantity: 1,
-    unitPrice: 850000,
-    requestType: 0, // Trả hàng hoàn tiền
-    reason: 'Đế giày bị bong keo nhẹ',
-    createdDate: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
-    processedDate: null,
-    status: 0, // Chờ xử lý
-    newProductVariantId: null,
-    newProductName: null,
-    newSku: null,
-    newSize: null,
-    newColor: null,
-    phiDoiTra: 0,
-    tienHoanTra: 850000,
-    note: 'Khách gửi bưu điện yêu cầu hoàn tiền',
-    staffName: 'Hệ thống'
-  }
-];
-
-function initializeMockReturns() {
-  const existing = localStorage.getItem('mock_returns_db');
-  if (existing) {
-    try {
-      const list = JSON.parse(existing);
-      if (list && list.length > 0) return list;
-    } catch (e) {}
-  }
-  localStorage.setItem('mock_returns_db', JSON.stringify(defaultReturns));
-  return defaultReturns;
-}
-
-function getMockReturnsList(keyword, status, requestType, page, size) {
-  let list = initializeMockReturns();
-  if (requestType !== null && requestType !== undefined) {
-    list = list.filter(r => r.requestType === requestType);
-  }
-  if (keyword) {
-    const kw = keyword.toLowerCase();
-    list = list.filter(r => 
-      r.maYeuCau.toLowerCase().includes(kw) || 
-      r.orderCode.toLowerCase().includes(kw) ||
-      r.customerName.toLowerCase().includes(kw) ||
-      (r.customerPhone && r.customerPhone.includes(kw))
-    );
-  }
-  if (status !== null && status !== undefined) {
-    list = list.filter(r => r.status === status);
-  }
-  
-  list.sort((a, b) => new Date(b.createdDate) - new Date(a.createdDate));
-  
-  const start = page * size;
-  const end = start + size;
-  const content = list.slice(start, end);
-  const totalPages = Math.ceil(list.length / size);
-  return {
-    content,
-    totalPages,
-    totalElements: list.length,
-    size,
-    number: page
-  };
-}
-
-function createMockReturn(data) {
-  const list = initializeMockReturns();
-  const orders = initializeMockOrders();
-  const products = initializeMockProducts();
-  const staffs = initializeMockStaffs();
-
-  const order = orders.find(o => o.id === data.orderId);
-  if (!order) {
-    throw { response: { status: 404, data: { message: 'Không tìm thấy hóa đơn ID: ' + data.orderId } } };
-  }
-  if (order.status !== 3) {
-    throw { response: { status: 400, data: { message: 'Chỉ đơn hàng đã hoàn thành mới được phép thực hiện đổi trả!' } } };
-  }
-
-  const detail = order.orderDetails.find(d => d.id === data.orderDetailId);
-  if (!detail) {
-    throw { response: { status: 404, data: { message: 'Không tìm thấy chi tiết hóa đơn ID: ' + data.orderDetailId } } };
-  }
-
-  if (data.quantity > detail.quantity) {
-    throw { response: { status: 400, data: { message: 'Số lượng đổi trả không được vượt quá số lượng đã mua (' + detail.quantity + ')!' } } };
-  }
-
-  let newProductVariantId = null;
-  let newProductName = null;
-  let newSku = null;
-  let newSize = null;
-  let newColor = null;
-  let newUnitPrice = null;
-
-  if (data.requestType === 1) { // Đổi hàng
-    if (!data.newProductVariantId) {
-      throw { response: { status: 400, data: { message: 'Vui lòng chọn sản phẩm biến thể mới để đổi!' } } };
-    }
-    let foundVar = null;
-    let foundProd = null;
-    for (const p of products) {
-      const v = (p.bienTheList || []).find(x => x.id === data.newProductVariantId);
-      if (v) {
-        foundVar = v;
-        foundProd = p;
-        break;
-      }
-    }
-
-    if (!foundVar) {
-      throw { response: { status: 404, data: { message: 'Không tìm thấy sản phẩm chi tiết mới ID: ' + data.newProductVariantId } } };
-    }
-    if (foundVar.soLuongTon < data.quantity) {
-      throw { response: { status: 400, data: { message: `Sản phẩm đổi mới '${foundProd.tenSanPham}' chỉ còn ${foundVar.soLuongTon} đôi trong kho, không đủ để đổi!` } } };
-    }
-
-    newProductVariantId = foundVar.id;
-    newProductName = foundProd.tenSanPham;
-    newSku = foundVar.maSku;
-    newSize = foundVar.giaTriKichCo || 40;
-    newColor = foundVar.tenMauSac || 'Màu';
-    newUnitPrice = foundVar.giaBan;
-  }
-
-  let staffName = 'Hệ thống';
-  if (data.staffUserId) {
-    const staff = staffs.find(s => s.id === data.staffUserId);
-    if (staff) staffName = staff.hoTen;
-  }
-
-  const phiDoiTra = data.phiDoiTra !== undefined ? parseFloat(data.phiDoiTra) : 0;
-  let tienHoanTra = 0;
-
-  if (data.tienHoanTra !== undefined) {
-    tienHoanTra = parseFloat(data.tienHoanTra);
-  } else {
-    const originalAmount = detail.unitPrice * data.quantity;
-    if (data.requestType === 0) { // Trả hàng - Hoàn tiền
-      const totalOrderAmount = order.totalAmount + (order.tienGiamGia || 0);
-      const voucherDiscountProportion = totalOrderAmount > 0 && order.tienGiamGia ? (order.tienGiamGia * originalAmount) / totalOrderAmount : 0;
-      tienHoanTra = originalAmount - voucherDiscountProportion;
-    } else { // Đổi hàng
-      const newAmount = newUnitPrice * data.quantity;
-      tienHoanTra = originalAmount - newAmount - phiDoiTra;
-    }
-  }
-
-  const newReturn = {
-    id: Math.floor(100 + Math.random() * 900),
-    maYeuCau: 'DT-' + Math.floor(10000000 + Math.random() * 90000000),
-    orderId: data.orderId,
-    orderCode: order.orderCode,
-    customerName: order.customerName,
-    customerPhone: order.customerPhone,
-    orderDetailId: data.orderDetailId,
-    productName: detail.productName,
-    sku: detail.sku,
-    size: detail.size,
-    color: detail.color,
-    quantity: data.quantity,
-    unitPrice: detail.unitPrice,
-    requestType: data.requestType,
-    reason: data.reason,
-    createdDate: new Date().toISOString(),
-    processedDate: null,
-    status: 0,
-    newProductVariantId,
-    newProductName,
-    newSku,
-    newSize,
-    newColor,
-    newUnitPrice,
-    phiDoiTra,
-    tienHoanTra,
-    note: data.note || '',
-    staffName
-  };
-
-  list.push(newReturn);
-  localStorage.setItem('mock_returns_db', JSON.stringify(list));
-  return newReturn;
-}
-
-function updateMockReturnStatus(id, newStatus, note, staffUserId) {
-  const list = initializeMockReturns();
-  const idx = list.findIndex(r => r.id === id);
-  if (idx === -1) {
-    throw { response: { status: 404, data: { message: 'Không tìm thấy yêu cầu đổi trả' } } };
-  }
-
-  const request = list[idx];
-  const oldStatus = request.status;
-
-  if (oldStatus === newStatus) return request;
-
-  if (oldStatus === 2) {
-    throw { response: { status: 400, data: { message: 'Không thể cập nhật yêu cầu đổi trả đã hoàn thành!' } } };
-  }
-  if (oldStatus === 3) {
-    throw { response: { status: 400, data: { message: 'Không thể cập nhật yêu cầu đổi trả đã từ chối!' } } };
-  }
-
-  const staffs = initializeMockStaffs();
-  if (staffUserId) {
-    const staff = staffs.find(s => s.id === parseInt(staffUserId));
-    if (staff) request.staffName = staff.hoTen;
-  }
-
-  if (newStatus === 2) {
-    const products = initializeMockProducts();
-
-    // 1. Hoàn trả sản phẩm cũ về kho
-    for (const p of products) {
-      const v = (p.bienTheList || []).find(x => x.maSku === request.sku);
-      if (v) {
-        v.soLuongTon += request.quantity;
-        break;
-      }
-    }
-
-    // 2. Nếu là đổi hàng -> Trừ sản phẩm mới khỏi kho
-    if (request.requestType === 1) {
-      for (const p of products) {
-        const v = (p.bienTheList || []).find(x => x.id === request.newProductVariantId);
-        if (v) {
-          if (v.soLuongTon < request.quantity) {
-            throw { response: { status: 400, data: { message: 'Không thể hoàn thành! Sản phẩm mới không đủ tồn kho.' } } };
-          }
-          v.soLuongTon -= request.quantity;
-          break;
-        }
-      }
-    }
-
-    localStorage.setItem('mock_products_db', JSON.stringify(products));
-    request.processedDate = new Date().toISOString();
-  } else if (newStatus === 3) {
-    request.processedDate = new Date().toISOString();
-  }
-
-  request.status = newStatus;
-  if (note) request.note = note;
-
-  list[idx] = request;
-  localStorage.setItem('mock_returns_db', JSON.stringify(list));
-  return request;
-}
-
-function deleteMockReturn(id) {
-  const list = initializeMockReturns();
-  const idx = list.findIndex(r => r.id === id);
-  if (idx !== -1) {
-    if (list[idx].status === 2) {
-      throw { response: { status: 400, data: { message: 'Không thể xóa yêu cầu đổi trả đã hoàn thành!' } } };
-    }
-    list.splice(idx, 1);
-    localStorage.setItem('mock_returns_db', JSON.stringify(list));
-  }
 }
 
 // --- MOCK SUPPLIERS & IMPORTS DB IMPLEMENTATION ---

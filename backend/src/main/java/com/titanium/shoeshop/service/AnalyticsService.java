@@ -9,6 +9,6 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 public interface AnalyticsService {
-    public AnalyticsResponse getAnalyticsData();
-
+    AnalyticsResponse getAnalyticsData();
+    AnalyticsResponse getAnalyticsData(String period, String startDate, String endDate);
 }

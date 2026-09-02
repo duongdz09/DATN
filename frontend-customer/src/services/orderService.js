@@ -41,3 +41,12 @@ export const updateOrderStatus = (id, data) => {
 export const updateOrderPaymentMethod = (id, data) => {
   return api.put(`/admin/orders/${id}/payment-method`, data);
 };
+
+/**
+ * Tra cứu đơn hàng dành cho khách không đăng nhập qua Email & Mã đơn hàng
+ * @param {Object} params { email, orderCode }
+ */
+export const trackGuestOrder = (params) => {
+  return api.get('/admin/orders/guest-track', { params });
+};
+

@@ -6,22 +6,32 @@ import AdminAttributes from '../views/AdminAttributes.vue';
 import AdminCustomers from '../views/AdminCustomers.vue';
 import AdminStaffs from '../views/AdminStaffs.vue';
 import AdminPromotions from '../views/AdminPromotions.vue';
+import AdminPromotionForm from '../views/AdminPromotionForm.vue';
 import AdminAnalytics from '../views/AdminAnalytics.vue';
 import AdminOrders from '../views/AdminOrders.vue';
 import AdminInvoices from '../views/AdminInvoices.vue';
 import AdminPOS from '../views/AdminPOS.vue';
 import AdminVouchers from '../views/AdminVouchers.vue';
-import AdminReturns from '../views/AdminReturns.vue';
-import AdminExchanges from '../views/AdminExchanges.vue';
 // import AdminSuppliers from '../views/AdminSuppliers.vue';
 // import AdminImports from '../views/AdminImports.vue';
 import AdminChat from '../views/AdminChat.vue';
+import AdminSchedule from '../views/AdminSchedule.vue';
+import AdminShiftHandover from '../views/AdminShiftHandover.vue';
+import AdminOpenShift from '../views/AdminOpenShift.vue';
+import AdminReviews from '../views/AdminReviews.vue';
+import POSCustomerDisplay from '../views/POSCustomerDisplay.vue';
 import Auth from '../views/Auth.vue';
 
 const routes = [
   {
     path: '/',
     redirect: '/admin'
+  },
+  {
+    path: '/customer-display',
+    name: 'POSCustomerDisplay',
+    component: POSCustomerDisplay,
+    meta: { public: true }
   },
   {
     path: '/login',
@@ -76,6 +86,19 @@ const routes = [
     meta: { requiresAdmin: true },
   },
   {
+    path: '/admin/promotions/new',
+    name: 'AdminPromotionCreate',
+    component: AdminPromotionForm,
+    meta: { requiresAdmin: true },
+  },
+  {
+    path: '/admin/promotions/:id/edit',
+    name: 'AdminPromotionEdit',
+    component: AdminPromotionForm,
+    props: true,
+    meta: { requiresAdmin: true },
+  },
+  {
     path: '/admin/vouchers',
     name: 'AdminVouchers',
     component: AdminVouchers,
@@ -103,33 +126,28 @@ const routes = [
     component: AdminPOS,
   },
   {
-    path: '/admin/returns',
-    name: 'AdminReturns',
-    component: AdminReturns,
-  },
-  {
-    path: '/admin/exchanges',
-    name: 'AdminExchanges',
-    component: AdminExchanges,
-  },
-  /* Commented out as currently not needed:
-  {
-    path: '/admin/suppliers',
-    name: 'AdminSuppliers',
-    component: AdminSuppliers,
-    meta: { requiresAdmin: true },
-  },
-  {
-    path: '/admin/imports',
-    name: 'AdminImports',
-    component: AdminImports,
-    meta: { requiresAdmin: true },
-  },
-  */
-  {
     path: '/admin/chat',
     name: 'AdminChat',
     component: AdminChat,
+  },
+  {
+    path: '/admin/schedule',
+    redirect: '/admin/open-shift',
+  },
+  {
+    path: '/admin/shift-handover',
+    name: 'AdminShiftHandover',
+    component: AdminShiftHandover,
+    meta: { requiresAdmin: true },
+  },
+  {
+    path: '/admin/open-shift',
+    redirect: '/admin/shift-handover'
+  },
+  {
+    path: '/admin/reviews',
+    name: 'AdminReviews',
+    component: AdminReviews,
   }
 ];
 
@@ -141,6 +159,10 @@ const router = createRouter({
 import { useAuthStore } from '../stores/auth';
 
 router.beforeEach((to, from, next) => {
+  if (to.meta && to.meta.public) {
+    return next();
+  }
+  
   const authStore = useAuthStore();
   
   if (!authStore.isAuthenticated && to.name !== 'Auth') {
@@ -154,6 +176,9 @@ router.beforeEach((to, from, next) => {
   } else if (to.meta.requiresAdmin && !authStore.isAdmin) {
     alert('Tài khoản của bạn không có quyền truy cập vào màn hình này!');
     next('/admin/pos');
+  } else if (to.meta.requiresAdminOrStaff && !authStore.isAdmin && !authStore.isStaff) {
+    alert('Chỉ tài khoản Admin hoặc Thu ngân (Nhân viên) mới có quyền quản lý ca bán hàng!');
+    next('/login');
   } else {
     next();
   }

@@ -24,11 +24,13 @@ public class OrderResponse {
     private String note;
     private String customerUsername;
     private String staffName;
+    private String staffCode;
     private String voucherCode;
     private BigDecimal voucherGiaTriGiam;
     private Integer voucherLoaiVoucher;
     private BigDecimal tienGiamGia;
     private String hangThanhVien;
     private BigDecimal tienGiamGiaThanhVien;
+    private BigDecimal phiShip;
     private List<OrderDetailResponse> orderDetails;
 }

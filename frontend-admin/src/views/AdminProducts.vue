@@ -7,40 +7,237 @@
           <h1 class="page-title">Quản lý Sản phẩm</h1>
           <p class="page-subtitle">Xem, thêm mới, quản lý giá bán, tồn kho và các biến thể giày của bạn</p>
         </div>
-        <router-link v-if="authStore.isAdmin" to="/admin/products/new" class="btn-primary-admin">+ Thêm sản phẩm</router-link>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+          <router-link to="/admin/reviews" class="btn-secondary-admin" style="text-decoration: none; padding: 0.5rem 1rem; border-radius: 8px; font-weight: 700; background: #fff7ed; color: #ea580c; border: 1px solid #ffedd5; display: inline-flex; align-items: center; gap: 0.3rem;">⭐ Xem đánh giá</router-link>
+          <router-link v-if="authStore.isAdmin" to="/admin/products/new" class="btn-primary-admin">+ Thêm sản phẩm</router-link>
+        </div>
       </div>
 
 
+      <!-- KPI Stats Summary Row -->
+      <div class="kpi-grid">
+        <div class="kpi-card" @click="quickFilter(null)" style="cursor: pointer;" title="Nhấn để xem tất cả sản phẩm">
+          <div class="kpi-content">
+            <span class="kpi-label">Tổng sản phẩm</span>
+            <span class="kpi-value">{{ kpis.totalProducts }}</span>
+            <span style="font-size: 0.75rem; color: #16a34a; margin-top: 0.25rem; font-weight: 600;">
+              ● {{ kpis.activeProducts }} đang bán | {{ kpis.hiddenProducts }} ẩn
+            </span>
+          </div>
+          <div class="kpi-icon bg-blue">👟</div>
+        </div>
+
+        <div class="kpi-card" @click="quickFilter('status_1')" style="cursor: pointer;" title="Nhấn để lọc sản phẩm đang bán">
+          <div class="kpi-content">
+            <span class="kpi-label">Đang kinh doanh</span>
+            <span class="kpi-value" style="color: #16a34a;">{{ kpis.activeProducts }}</span>
+            <span style="font-size: 0.75rem; color: #64748b; margin-top: 0.25rem;">Hiển thị tại POS & Web</span>
+          </div>
+          <div class="kpi-icon bg-green">🟢</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-content">
+            <span class="kpi-label">Tổng tồn kho toàn shop</span>
+            <span class="kpi-value">{{ (kpis.totalStock || 0).toLocaleString('vi-VN') }} <small style="font-size: 0.8rem; font-weight: normal; color: #64748b;">đôi</small></span>
+            <span style="font-size: 0.75rem; color: #64748b; margin-top: 0.25rem;">Tổng tồn tất cả biến thể</span>
+          </div>
+          <div class="kpi-icon bg-orange">📦</div>
+        </div>
+
+        <div class="kpi-card" @click="quickFilter('stock_low')" style="cursor: pointer;" title="Nhấn để lọc sản phẩm sắp hết hàng (&le;10 đôi)">
+          <div class="kpi-content">
+            <span class="kpi-label">Cảnh báo sắp hết</span>
+            <span class="kpi-value text-warning">{{ kpis.lowStockCount }} <small style="font-size: 0.8rem; font-weight: normal; color: #64748b;">SP</small></span>
+            <span style="font-size: 0.75rem; color: #ea580c; margin-top: 0.25rem; font-weight: 600;">Tồn kho &le; 10 đôi</span>
+          </div>
+          <div class="kpi-icon bg-orange">⚠️</div>
+        </div>
+      </div>
+
       <!-- Filters Panel -->
       <div class="filter-panel">
-        <div class="search-box">
-          <input 
-            type="text" 
-            v-model="filters.keyword" 
-            @input="handleSearch"
-            placeholder="Tìm theo mã, tên, mô tả..." 
-            class="input-search"
-            @keyup.enter="searchProducts"
-          />
-        </div>
-        <div class="filter-dropdowns">
+        <!-- Row 1: Search & Primary Filters -->
+        <div class="filter-main-row" style="display: flex; gap: 0.75rem; width: 100%; align-items: center; flex-wrap: wrap;">
+          <div class="search-box" style="flex: 1; min-width: 250px;">
+            <input 
+              type="text" 
+              v-model="filters.keyword" 
+              @input="handleSearch"
+              placeholder="🔍 Tìm theo mã SP, tên giày, SKU..." 
+              class="input-search"
+              @keyup.enter="searchProducts"
+            />
+          </div>
+
           <select v-model="filters.brandId" class="select-filter" @change="searchProducts">
             <option :value="null">Tất cả thương hiệu</option>
-            <option v-for="b in attributes.brands" :key="b.id" :value="b.id">{{ b.name }}</option>
+            <option v-for="b in attributes.brands" :key="b.id" :value="b.id">{{ b.name || b.tenThuongHieu }}</option>
           </select>
 
           <select v-model="filters.categoryId" class="select-filter" @change="searchProducts">
             <option :value="null">Tất cả danh mục</option>
-            <option v-for="c in attributes.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+            <option v-for="c in attributes.categories" :key="c.id" :value="c.id">{{ c.name || c.tenDanhMuc }}</option>
+          </select>
+
+          <select v-model="filters.stockStatus" class="select-filter" @change="searchProducts">
+            <option :value="null">Tất cả tồn kho</option>
+            <option value="IN_STOCK">🟢 Còn hàng (>0)</option>
+            <option value="LOW_STOCK">⚠️ Sắp hết (&le;10)</option>
+            <option value="OUT_OF_STOCK">🔴 Hết hàng (=0)</option>
           </select>
 
           <select v-model="filters.status" class="select-filter" @change="searchProducts">
             <option :value="null">Tất cả trạng thái</option>
-            <option :value="1">Đang bán (Hiển thị)</option>
-            <option :value="0">Tạm ẩn (Đã ẩn)</option>
+            <option :value="1">Đang kinh doanh</option>
+            <option :value="0">Ngừng kinh doanh</option>
           </select>
-          
+
+          <button 
+            type="button" 
+            @click="showAdvancedFilters = !showAdvancedFilters" 
+            class="btn-advanced-toggle"
+            :style="{
+              padding: '0.6rem 0.9rem',
+              border: showAdvancedFilters ? '1.5px solid #2563eb' : '1px solid #cbd5e1',
+              borderRadius: '8px',
+              fontSize: '0.88rem',
+              fontWeight: '700',
+              background: showAdvancedFilters ? '#eff6ff' : '#f8fafc',
+              color: showAdvancedFilters ? '#2563eb' : '#334155',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.35rem'
+            }"
+          >
+            <span>⚙️ Nâng cao</span>
+            <span v-if="activeAdvancedFilterCount > 0" style="background: #2563eb; color: white; border-radius: 50%; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px;">
+              {{ activeAdvancedFilterCount }}
+            </span>
+          </button>
+
           <button @click="searchProducts" class="btn-search-trigger">Tìm kiếm</button>
+          <button @click="resetFilters" class="btn-reset-filters" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 0.6rem 0.9rem; border-radius: 8px; font-weight: 600; font-size: 0.88rem; cursor: pointer;">
+            🔄 Đặt lại
+          </button>
+        </div>
+
+        <!-- Row 2: Advanced Filters Drawer -->
+        <div v-show="showAdvancedFilters" class="advanced-filter-row" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; width: 100%; margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed #e2e8f0;">
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; color: #475569; display: block; margin-bottom: 0.3rem;">GIỚI TÍNH</label>
+            <select v-model="filters.gender" class="select-filter" style="width: 100%;" @change="searchProducts">
+              <option :value="null">Tất cả giới tính</option>
+              <option value="NAM">Nam</option>
+              <option value="NU">Nữ</option>
+              <option value="UNISEX">Unisex</option>
+            </select>
+          </div>
+
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; color: #475569; display: block; margin-bottom: 0.3rem;">CHẤT LIỆU</label>
+            <select v-model="filters.materialId" class="select-filter" style="width: 100%;" @change="searchProducts">
+              <option :value="null">Tất cả chất liệu</option>
+              <option v-for="m in attributes.materials" :key="m.id" :value="m.id">{{ m.name || m.tenChatLieu }}</option>
+            </select>
+          </div>
+
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; color: #475569; display: block; margin-bottom: 0.3rem;">ĐẾ GIÀY</label>
+            <select v-model="filters.soleId" class="select-filter" style="width: 100%;" @change="searchProducts">
+              <option :value="null">Tất cả đế giày</option>
+              <option v-for="s in attributes.soles" :key="s.id" :value="s.id">{{ s.name || s.tenDeGiay }}</option>
+            </select>
+          </div>
+
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; color: #475569; display: block; margin-bottom: 0.3rem;">CỔ GIÀY</label>
+            <select v-model="filters.collarId" class="select-filter" style="width: 100%;" @change="searchProducts">
+              <option :value="null">Tất cả cổ giày</option>
+              <option v-for="col in attributes.collars" :key="col.id" :value="col.id">{{ col.name || col.tenCoGiay }}</option>
+            </select>
+          </div>
+
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; color: #475569; display: block; margin-bottom: 0.3rem;">KÍCH CỠ (SIZE)</label>
+            <select v-model="filters.sizeId" class="select-filter" style="width: 100%;" @change="searchProducts">
+              <option :value="null">Tất cả size</option>
+              <option v-for="sz in attributes.sizes" :key="sz.id" :value="sz.id">Size {{ sz.name || sz.value }}</option>
+            </select>
+          </div>
+
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; color: #475569; display: block; margin-bottom: 0.3rem;">MÀU SẮC</label>
+            <select v-model="filters.colorId" class="select-filter" style="width: 100%;" @change="searchProducts">
+              <option :value="null">Tất cả màu sắc</option>
+              <option v-for="cl in attributes.colors" :key="cl.id" :value="cl.id">{{ cl.name || cl.tenMau }}</option>
+            </select>
+          </div>
+
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; color: #475569; display: block; margin-bottom: 0.3rem;">GIÁ TỪ (VNĐ)</label>
+            <input 
+              type="number" 
+              v-model.number="filters.minPrice" 
+              placeholder="0" 
+              class="select-filter" 
+              style="width: 100%;"
+              @change="searchProducts"
+            />
+          </div>
+
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; color: #475569; display: block; margin-bottom: 0.3rem;">GIÁ ĐẾN (VNĐ)</label>
+            <input 
+              type="number" 
+              v-model.number="filters.maxPrice" 
+              placeholder="Ví dụ: 3000000" 
+              class="select-filter" 
+              style="width: 100%;"
+              @change="searchProducts"
+            />
+          </div>
+
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; color: #475569; display: block; margin-bottom: 0.3rem;">SẮP XẾP</label>
+            <select v-model="filters.sortBy" class="select-filter" style="width: 100%;" @change="searchProducts">
+              <option value="id_desc">Mới nhất</option>
+              <option value="id_asc">Cũ nhất</option>
+              <option value="name_asc">Tên: A ➔ Z</option>
+              <option value="name_desc">Tên: Z ➔ A</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Table Actions Toolbar -->
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: -0.5rem; flex-wrap: wrap; gap: 0.75rem;">
+        <div style="font-size: 0.9rem; color: #475569; font-weight: 600;">
+          Tìm thấy <strong style="color: #0f172a;">{{ totalElements }}</strong> sản phẩm
+          <span v-if="selectedVariantIds.length > 0" style="margin-left: 0.5rem; color: #2563eb;">
+            (Đã chọn <strong>{{ selectedVariantIds.length }}</strong> biến thể)
+          </span>
+        </div>
+
+        <div style="display: flex; gap: 0.75rem; align-items: center;">
+          <div style="display: flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: #64748b;">
+            <span>Hiển thị:</span>
+            <select v-model.number="filters.pageSize" @change="changePageSize" style="padding: 0.35rem 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 600; font-size: 0.85rem; outline: none; background: white;">
+              <option :value="10">10 SP / trang</option>
+              <option :value="20">20 SP / trang</option>
+              <option :value="50">50 SP / trang</option>
+              <option :value="100">100 SP / trang</option>
+            </select>
+          </div>
+
+          <button 
+            @click="exportToExcel" 
+            style="padding: 0.45rem 0.9rem; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; transition: background 0.15s;"
+            title="Xuất toàn bộ danh sách sản phẩm và các biến thể ra file Excel"
+          >
+            📥 Xuất Excel
+          </button>
         </div>
       </div>
 
@@ -300,14 +497,17 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, onActivated, computed } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
+import * as XLSX from 'xlsx';
 import AdminLayout from '../components/AdminLayout.vue';
 import * as attributeService from '../services/attributeService';
 import * as productService from '../services/productService';
 import { useAuthStore } from '../stores/auth';
+import { useAttributeStore } from '../stores/attributes';
 
 const authStore = useAuthStore();
+const attributeStore = useAttributeStore();
 const isJsBarcodeLoaded = ref(false);
 
 const router = useRouter();
@@ -315,28 +515,61 @@ const route = useRoute();
 const products = ref([]);
 const loading = ref(true);
 const totalPages = ref(0);
+const totalElements = ref(0);
 const currentPage = ref(0);
 
 const expandedProductIds = ref([]);
 const selectedVariantIds = ref([]);
+const showAdvancedFilters = ref(false);
 
 const filters = ref({
   keyword: '',
   brandId: null,
   categoryId: null,
-  status: null
+  soleId: null,
+  materialId: null,
+  collarId: null,
+  gender: null,
+  sizeId: null,
+  colorId: null,
+  minPrice: null,
+  maxPrice: null,
+  stockStatus: null,
+  status: null,
+  sortBy: 'id_desc',
+  pageSize: 10
 });
 
-const attributes = ref({
-  brands: [],
-  categories: []
+const attributes = computed(() => ({
+  brands: attributeStore.brands || [],
+  categories: attributeStore.categories || [],
+  soles: attributeStore.soles || [],
+  materials: attributeStore.materials || [],
+  collars: attributeStore.collars || [],
+  sizes: attributeStore.sizes || [],
+  colors: attributeStore.colors || []
+}));
+
+const activeAdvancedFilterCount = computed(() => {
+  let count = 0;
+  if (filters.value.gender) count++;
+  if (filters.value.materialId) count++;
+  if (filters.value.soleId) count++;
+  if (filters.value.collarId) count++;
+  if (filters.value.sizeId) count++;
+  if (filters.value.colorId) count++;
+  if (filters.value.minPrice !== null && filters.value.minPrice !== '') count++;
+  if (filters.value.maxPrice !== null && filters.value.maxPrice !== '') count++;
+  if (filters.value.sortBy && filters.value.sortBy !== 'id_desc') count++;
+  return count;
 });
 
 const kpis = ref({
   totalProducts: 0,
+  activeProducts: 0,
+  hiddenProducts: 0,
   totalStock: 0,
-  lowStockCount: 0,
-  hiddenProducts: 0
+  lowStockCount: 0
 });
 
 onMounted(() => {
@@ -344,14 +577,34 @@ onMounted(() => {
     filters.value.keyword = route.query.keyword;
   }
   fetchAttributes();
+  fetchStatistics();
   fetchProducts();
 
-  const script = document.createElement('script');
-  script.src = 'https://unpkg.com/jsbarcode@3.11.5/dist/JsBarcode.all.min.js';
-  script.onload = () => {
+  if (!document.getElementById('jsbarcode-script')) {
+    const script = document.createElement('script');
+    script.id = 'jsbarcode-script';
+    script.src = 'https://unpkg.com/jsbarcode@3.11.5/dist/JsBarcode.all.min.js';
+    script.onload = () => {
+      isJsBarcodeLoaded.value = true;
+    };
+    document.head.appendChild(script);
+  } else if (window.JsBarcode) {
     isJsBarcodeLoaded.value = true;
-  };
-  document.head.appendChild(script);
+  }
+});
+
+onActivated(() => {
+  if (route.query.keyword && filters.value.keyword !== route.query.keyword) {
+    filters.value.keyword = route.query.keyword;
+    searchProducts();
+  } else if (products.value.length === 0) {
+    fetchProducts();
+    fetchStatistics();
+  } else {
+    // Background refresh without spinner
+    fetchProducts(true);
+    fetchStatistics();
+  }
 });
 
 // Accordion toggle
@@ -366,35 +619,64 @@ function toggleExpand(id) {
 
 async function fetchAttributes() {
   try {
-    const response = await attributeService.getAllAttributes();
-    attributes.value.brands = response.data.brands;
-    attributes.value.categories = response.data.categories;
+    await attributeStore.fetchAllAttributes();
   } catch (error) {
     console.error('Lỗi tải thuộc tính:', error);
   }
 }
 
-async function fetchProducts() {
-  loading.value = true;
+async function fetchStatistics() {
+  try {
+    const res = await productService.getProductStatistics();
+    if (res && res.data) {
+      kpis.value = {
+        totalProducts: res.data.totalProducts || 0,
+        activeProducts: res.data.activeProducts || 0,
+        hiddenProducts: res.data.hiddenProducts || 0,
+        totalStock: res.data.totalStock || 0,
+        lowStockCount: res.data.lowStockCount || 0
+      };
+    }
+  } catch (err) {
+    console.error('Lỗi tải thống kê:', err);
+  }
+}
+
+async function fetchProducts(isBackground = false) {
+  if (!isBackground && products.value.length === 0) {
+    loading.value = true;
+  }
   try {
     const params = {
       page: currentPage.value,
-      size: 10
+      size: filters.value.pageSize || 10,
+      sortBy: filters.value.sortBy || 'id_desc'
     };
-    if (filters.value.keyword) params.keyword = filters.value.keyword;
+    if (filters.value.keyword && filters.value.keyword.trim()) params.keyword = filters.value.keyword.trim();
     if (filters.value.brandId) params.brandId = filters.value.brandId;
     if (filters.value.categoryId) params.categoryId = filters.value.categoryId;
-    if (filters.value.status !== null) params.status = filters.value.status;
+    if (filters.value.soleId) params.soleId = filters.value.soleId;
+    if (filters.value.materialId) params.materialId = filters.value.materialId;
+    if (filters.value.collarId) params.collarId = filters.value.collarId;
+    if (filters.value.gender) params.gender = filters.value.gender;
+    if (filters.value.sizeId) params.sizeId = filters.value.sizeId;
+    if (filters.value.colorId) params.colorId = filters.value.colorId;
+    if (filters.value.minPrice !== null && filters.value.minPrice !== '') params.minPrice = filters.value.minPrice;
+    if (filters.value.maxPrice !== null && filters.value.maxPrice !== '') params.maxPrice = filters.value.maxPrice;
+    if (filters.value.stockStatus) params.stockStatus = filters.value.stockStatus;
+    if (filters.value.status !== null && filters.value.status !== '') params.status = filters.value.status;
 
     const response = await productService.getProducts(params);
-    products.value = response.data.content;
-    totalPages.value = response.data.totalPages;
+    products.value = response.data.content || [];
+    totalPages.value = response.data.totalPages || 0;
+    totalElements.value = response.data.totalElements || 0;
   } catch (error) {
     console.error('Lỗi tải sản phẩm:', error);
   } finally {
     loading.value = false;
   }
 }
+
 let searchTimeout = null;
 function handleSearch() {
   clearTimeout(searchTimeout);
@@ -413,6 +695,101 @@ function changePage(page) {
   currentPage.value = page;
   expandedProductIds.value = [];
   fetchProducts();
+}
+
+function changePageSize() {
+  currentPage.value = 0;
+  fetchProducts();
+}
+
+function resetFilters() {
+  filters.value = {
+    keyword: '',
+    brandId: null,
+    categoryId: null,
+    soleId: null,
+    materialId: null,
+    collarId: null,
+    gender: null,
+    sizeId: null,
+    colorId: null,
+    minPrice: null,
+    maxPrice: null,
+    stockStatus: null,
+    status: null,
+    sortBy: 'id_desc',
+    pageSize: filters.value.pageSize || 10
+  };
+  searchProducts();
+}
+
+function quickFilter(type) {
+  if (type === 'status_1') {
+    filters.value.status = 1;
+    filters.value.stockStatus = null;
+  } else if (type === 'stock_low') {
+    filters.value.stockStatus = 'LOW_STOCK';
+    filters.value.status = null;
+  } else {
+    resetFilters();
+    return;
+  }
+  searchProducts();
+}
+
+function exportToExcel() {
+  if (!products.value || products.value.length === 0) {
+    alert('Không có dữ liệu sản phẩm để xuất Excel!');
+    return;
+  }
+
+  const exportData = [];
+  products.value.forEach(p => {
+    if (p.bienTheList && p.bienTheList.length > 0) {
+      p.bienTheList.forEach(v => {
+        exportData.push({
+          'Mã Sản Phẩm': p.maSanPham,
+          'Tên Sản Phẩm': p.tenSanPham,
+          'Thương Hiệu': p.tenThuongHieu || '',
+          'Danh Mục': p.tenDanhMuc || '',
+          'Đế Giày': p.tenDeGiay || '',
+          'Chất Liệu': p.tenChatLieu || '',
+          'Cổ Giày': p.tenCoGiay || '',
+          'Mã SKU': v.maSku || '',
+          'Màu Sắc': v.tenMauSac || '',
+          'Kích Cỡ (Size)': v.giaTriKichCo || '',
+          'Giá Nhập (VNĐ)': v.giaNhap || 0,
+          'Giá Niêm Yết (VNĐ)': v.giaNiemYet || 0,
+          'Giá Bán Thực Tế (VNĐ)': v.giaBan || 0,
+          'Tồn Kho Khả Dụng': v.soLuongKhaDung !== undefined ? v.soLuongKhaDung : (v.soLuongTon || 0),
+          'Trạng Thái SP': p.trangThai === 1 ? 'Đang kinh doanh' : 'Ngừng kinh doanh'
+        });
+      });
+    } else {
+      exportData.push({
+        'Mã Sản Phẩm': p.maSanPham,
+        'Tên Sản Phẩm': p.tenSanPham,
+        'Thương Hiệu': p.tenThuongHieu || '',
+        'Danh Mục': p.tenDanhMuc || '',
+        'Đế Giày': p.tenDeGiay || '',
+        'Chất Liệu': p.tenChatLieu || '',
+        'Cổ Giày': p.tenCoGiay || '',
+        'Mã SKU': '',
+        'Màu Sắc': '',
+        'Kích Cỡ (Size)': '',
+        'Giá Nhập (VNĐ)': 0,
+        'Giá Niêm Yết (VNĐ)': 0,
+        'Giá Bán Thực Tế (VNĐ)': 0,
+        'Tồn Kho Khả Dụng': getSumAvailableStock(p),
+        'Trạng Thái SP': p.trangThai === 1 ? 'Đang kinh doanh' : 'Ngừng kinh doanh'
+      });
+    }
+  });
+
+  const worksheet = XLSX.utils.json_to_sheet(exportData);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'DanhSachSanPham');
+  XLSX.writeFile(workbook, `Danh_Sach_San_Pham_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
 function editProduct(id) {

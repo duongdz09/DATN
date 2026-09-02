@@ -14,7 +14,23 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public interface SanPhamService {
-    public Page<SanPhamResponse> getProducts(String keyword, Long brandId, Long categoryId, Byte status, Pageable pageable);
+    public Page<SanPhamResponse> getProducts(
+            String keyword, 
+            Long brandId, 
+            Long categoryId, 
+            Integer soleId,
+            Integer materialId,
+            Integer collarId,
+            String gender,
+            Integer sizeId,
+            Integer colorId,
+            java.math.BigDecimal minPrice,
+            java.math.BigDecimal maxPrice,
+            String stockStatus,
+            Byte status, 
+            Pageable pageable);
+
+    public Map<String, Object> getProductStatistics();
 
     public SanPhamResponse getProductById(Long id);
 

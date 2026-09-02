@@ -37,13 +37,19 @@ public class ChatController {
                 .map(this::mapMessageToResponse)
                 .collect(Collectors.toList());
 
-        String tenNhanVien = channel.getNhanVien() != null ? 
-                (channel.getNhanVien().getHoTen() != null ? channel.getNhanVien().getHoTen() : channel.getNhanVien().getTenDangNhap()) : null;
+        String tenNhanVien = null;
+        Long idNhanVien = null;
+        try {
+            if (channel.getNhanVien() != null) {
+                idNhanVien = channel.getNhanVien().getId();
+                tenNhanVien = channel.getNhanVien().getHoTen() != null ? channel.getNhanVien().getHoTen() : channel.getNhanVien().getTenDangNhap();
+            }
+        } catch (Exception ignored) {}
 
         ChannelInfoResponse response = ChannelInfoResponse.builder()
                 .channelId(channel.getId())
                 .trangThai(channel.getTrangThai())
-                .idNhanVien(channel.getNhanVien() != null ? channel.getNhanVien().getId() : null)
+                .idNhanVien(idNhanVien)
                 .tenNhanVien(tenNhanVien)
                 .tinNhanList(messageResponses)
                 .build();
@@ -82,6 +88,15 @@ public class ChatController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/admin/all-channels")
+    public ResponseEntity<List<ChannelResponse>> getAllChannels() {
+        List<KenhChat> channels = chatService.getAllChannels();
+        List<ChannelResponse> response = channels.stream()
+                .map(this::mapChannelToResponse)
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(response);
+    }
+
     @GetMapping("/admin/channels/{channelId}/messages")
     public ResponseEntity<List<MessageResponse>> getChannelMessagesForAdmin(@PathVariable Long channelId) {
         List<TinNhanChat> messages = chatService.getChannelMessages(channelId);
@@ -100,6 +115,12 @@ public class ChatController {
     @PostMapping("/admin/release")
     public ResponseEntity<ChannelResponse> releaseChannel(@RequestBody ReleaseRequest request) {
         KenhChat channel = chatService.releaseChannel(request.getChannelId());
+        return ResponseEntity.ok(mapChannelToResponse(channel));
+    }
+
+    @PostMapping("/admin/close")
+    public ResponseEntity<ChannelResponse> closeChannel(@RequestBody ReleaseRequest request) {
+        KenhChat channel = chatService.closeChannel(request.getChannelId());
         return ResponseEntity.ok(mapChannelToResponse(channel));
     }
 
@@ -164,9 +185,11 @@ public class ChatController {
         private Long id;
         private Long idKhachHang;
         private String tenKhachHang;
+        private String soDienThoai;
         private Long idNhanVien;
         private String tenNhanVien;
         private String trangThai;
+        private Boolean canHoTro;
         private LocalDateTime ngayTao;
     }
 
@@ -222,10 +245,14 @@ public class ChatController {
 
     private MessageResponse mapMessageToResponse(TinNhanChat msg) {
         String tenNguoiGui = "AI Consultant";
-        if ("KHACH_HANG".equals(msg.getLoaiNguoiGui()) && msg.getNguoiGui() != null) {
-            tenNguoiGui = msg.getNguoiGui().getHoTen() != null ? msg.getNguoiGui().getHoTen() : msg.getNguoiGui().getTenDangNhap();
-        } else if ("NHAN_VIEN".equals(msg.getLoaiNguoiGui()) && msg.getNguoiGui() != null) {
-            tenNguoiGui = msg.getNguoiGui().getHoTen() != null ? msg.getNguoiGui().getHoTen() : msg.getNguoiGui().getTenDangNhap();
+        try {
+            if ("KHACH_HANG".equals(msg.getLoaiNguoiGui()) && msg.getNguoiGui() != null) {
+                tenNguoiGui = msg.getNguoiGui().getHoTen() != null ? msg.getNguoiGui().getHoTen() : msg.getNguoiGui().getTenDangNhap();
+            } else if ("NHAN_VIEN".equals(msg.getLoaiNguoiGui()) && msg.getNguoiGui() != null) {
+                tenNguoiGui = msg.getNguoiGui().getHoTen() != null ? msg.getNguoiGui().getHoTen() : msg.getNguoiGui().getTenDangNhap();
+            }
+        } catch (Exception ignored) {
+            tenNguoiGui = "KHACH_HANG".equals(msg.getLoaiNguoiGui()) ? "Khách Hàng" : ("NHAN_VIEN".equals(msg.getLoaiNguoiGui()) ? "Nhân Viên" : "AI Consultant");
         }
 
         String rawContent = msg.getNoiDungTinNhan();
@@ -314,13 +341,38 @@ public class ChatController {
     }
 
     private ChannelResponse mapChannelToResponse(KenhChat k) {
+        String phone = "";
+        String tenKhachHang = "Khách Hàng";
+        Long idKhachHang = null;
+        try {
+            if (k.getNguoiDung() != null) {
+                idKhachHang = k.getNguoiDung().getId();
+                tenKhachHang = k.getNguoiDung().getHoTen() != null ? k.getNguoiDung().getHoTen() : k.getNguoiDung().getTenDangNhap();
+                phone = k.getNguoiDung().getSoDienThoai() != null ? k.getNguoiDung().getSoDienThoai() : "";
+            }
+        } catch (Exception ignored) {}
+
+        String tenNhanVien = null;
+        Long idNhanVien = null;
+        try {
+            if (k.getNhanVien() != null) {
+                idNhanVien = k.getNhanVien().getId();
+                tenNhanVien = k.getNhanVien().getHoTen() != null ? k.getNhanVien().getHoTen() : k.getNhanVien().getTenDangNhap();
+            }
+        } catch (Exception ignored) {}
+
+        boolean needSupport = "WAITING_STAFF".equalsIgnoreCase(k.getTrangThai()) || 
+                (k.getNhanVien() == null && "OPEN".equalsIgnoreCase(k.getTrangThai()));
+
         return ChannelResponse.builder()
                 .id(k.getId())
-                .idKhachHang(k.getNguoiDung().getId())
-                .tenKhachHang(k.getNguoiDung().getHoTen() != null ? k.getNguoiDung().getHoTen() : k.getNguoiDung().getTenDangNhap())
-                .idNhanVien(k.getNhanVien() != null ? k.getNhanVien().getId() : null)
-                .tenNhanVien(k.getNhanVien() != null ? (k.getNhanVien().getHoTen() != null ? k.getNhanVien().getHoTen() : k.getNhanVien().getTenDangNhap()) : null)
+                .idKhachHang(idKhachHang)
+                .tenKhachHang(tenKhachHang)
+                .soDienThoai(phone)
+                .idNhanVien(idNhanVien)
+                .tenNhanVien(tenNhanVien)
                 .trangThai(k.getTrangThai())
+                .canHoTro(needSupport)
                 .ngayTao(k.getNgayTao())
                 .build();
     }

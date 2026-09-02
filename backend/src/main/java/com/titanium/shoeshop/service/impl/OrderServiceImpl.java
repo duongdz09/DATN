@@ -7,6 +7,7 @@ import com.titanium.shoeshop.service.EmailService;
 
 import com.titanium.shoeshop.dto.*;
 import com.titanium.shoeshop.entity.*;
+import com.titanium.shoeshop.exception.BadRequestException;
 import com.titanium.shoeshop.exception.ResourceNotFoundException;
 import com.titanium.shoeshop.repository.*;
 import lombok.RequiredArgsConstructor;
@@ -41,9 +42,62 @@ public class OrderServiceImpl implements OrderService {
     private final EmailService emailService;
 
     @Transactional(readOnly = true)
-    public Page<OrderResponse> getOrders(String keyword, Integer status, String paymentMethod, String orderType, Pageable pageable) {
-        Page<HoaDon> orders = hoaDonRepository.searchOrders(keyword, status, paymentMethod, orderType, pageable);
+    public Page<OrderResponse> getOrders(String keyword, Integer status, String paymentMethod, String orderType, LocalDateTime startDate, LocalDateTime endDate, Pageable pageable) {
+        Page<HoaDon> orders = hoaDonRepository.searchOrders(keyword, status, paymentMethod, orderType, startDate, endDate, pageable);
         return orders.map(this::mapToResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Long> getStatusCounts(String keyword, String orderType, LocalDateTime startDate, LocalDateTime endDate) {
+        List<Object[]> rawCounts = hoaDonRepository.countOrdersByStatusGrouped(keyword, orderType, startDate, endDate);
+        java.util.Map<String, Long> countsMap = new java.util.HashMap<>();
+        
+        long total = 0;
+        long pendingPos = 0;      // 10 or draft POS
+        long pendingConfirm = 0;  // 0
+        long confirmed = 0;       // 1
+        long waitingPickup = 0;   // 6
+        long shipping = 0;        // 2
+        long delivered = 0;       // 3
+        long failed = 0;          // 5
+        long completed = 0;       // 7 (or 3)
+        long cancelled = 0;       // 4
+        long refund = 0;          // 8
+
+        for (Object[] row : rawCounts) {
+            Integer st = (Integer) row[0];
+            Long count = ((Number) row[1]).longValue();
+            if (st != null) {
+                total += count;
+                switch (st) {
+                    case 0: pendingConfirm += count; break;
+                    case 1: confirmed += count; break;
+                    case 2: shipping += count; break;
+                    case 3: delivered += count; completed += count; break; // Map 3 to both delivered & completed if 7 isn't explicitly used
+                    case 4: cancelled += count; break;
+                    case 5: failed += count; break;
+                    case 6: waitingPickup += count; break;
+                    case 7: completed += count; break;
+                    case 8: refund += count; break;
+                    case 10: pendingPos += count; break;
+                    default: break;
+                }
+            }
+        }
+
+        countsMap.put("all", total);
+        countsMap.put("pendingPos", pendingPos);
+        countsMap.put("pendingConfirm", pendingConfirm);
+        countsMap.put("confirmed", confirmed);
+        countsMap.put("waitingPickup", waitingPickup);
+        countsMap.put("shipping", shipping);
+        countsMap.put("delivered", delivered);
+        countsMap.put("failed", failed);
+        countsMap.put("completed", completed);
+        countsMap.put("cancelled", cancelled);
+        countsMap.put("refund", refund);
+
+        return countsMap;
     }
 
     @Transactional(readOnly = true)
@@ -76,29 +130,58 @@ public class OrderServiceImpl implements OrderService {
         NguoiDung customer = null;
         if (request.getCustomerUserId() != null) {
             customer = nguoiDungRepository.findById(request.getCustomerUserId()).orElse(null);
-            if (customer == null && request.getCustomerPhone() != null && !request.getCustomerPhone().trim().isEmpty()) {
-                String phone = request.getCustomerPhone().trim();
-                customer = nguoiDungRepository.findAll().stream()
-                        .filter(u -> phone.equals(u.getSoDienThoai()))
-                        .findFirst()
-                        .orElse(null);
-            }
+        }
+        if (customer == null && request.getEmail() != null && !request.getEmail().trim().isEmpty()) {
+            customer = nguoiDungRepository.findByEmail(request.getEmail().trim()).orElse(null);
+        }
+        if (customer == null && request.getCustomerPhone() != null && !request.getCustomerPhone().trim().isEmpty()) {
+            String phone = request.getCustomerPhone().trim();
+            customer = nguoiDungRepository.findAll().stream()
+                    .filter(u -> phone.equals(u.getSoDienThoai()))
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        String orderEmail = request.getEmail();
+        if ((orderEmail == null || orderEmail.trim().isEmpty()) && customer != null) {
+            orderEmail = customer.getEmail();
+        }
+
+        if (customer != null && Boolean.FALSE.equals(customer.getTrangThaiHoatDong())) {
+            throw new BadRequestException("Tài khoản của bạn (" + (customer.getHoTen() != null ? customer.getHoTen() : customer.getTenDangNhap()) + ") hiện đang bị KHÓA / NGỪNG HOẠT ĐỘNG. Không thể thực hiện đặt hàng!");
         }
 
         NguoiDung staff = null;
         if (request.getStaffUserId() != null) {
             staff = nguoiDungRepository.findById(request.getStaffUserId())
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhân viên với ID: " + request.getStaffUserId()));
+            if (Boolean.FALSE.equals(staff.getTrangThaiHoatDong())) {
+                throw new BadRequestException("Tài khoản nhân viên (" + (staff.getHoTen() != null ? staff.getHoTen() : staff.getTenDangNhap()) + ") hiện đang bị KHÓA / NGỪNG HOẠT ĐỘNG. Không thể thao tác bán hàng!");
+            }
         }
 
         Integer status = request.getStatus() != null ? request.getStatus() : 3; // Default complete for POS
+
+        BigDecimal fee = BigDecimal.ZERO;
+        if (request.getShippingFee() != null) {
+            fee = request.getShippingFee();
+        } else if (request.getDeliveryAddress() != null) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:Phí:\\s*|Phí ship:\\s*)([\\d,.]+)\\s*đ", java.util.regex.Pattern.CASE_INSENSITIVE)
+                    .matcher(request.getDeliveryAddress());
+            if (m.find()) {
+                String raw = m.group(1).replace(".", "").replace(",", "");
+                try {
+                    fee = new BigDecimal(raw);
+                } catch (Exception ignored) {}
+            }
+        }
 
         HoaDon order = HoaDon.builder()
                 .maHoaDon(orderCode)
                 .hoTenNguoiNhan(request.getCustomerName())
                 .soDienThoaiNhan(request.getCustomerPhone())
                 .diaChiGiao(request.getDeliveryAddress())
-                .email(request.getEmail())
+                .email(orderEmail)
                 .ngayTao(LocalDateTime.now())
                 .phuongThucThanhToan(request.getPaymentMethod())
                 .trangThai(status)
@@ -108,6 +191,7 @@ public class OrderServiceImpl implements OrderService {
                 .chiTietHoaDons(new ArrayList<>())
                 .tongTien(BigDecimal.ZERO)
                 .tienGiamGia(BigDecimal.ZERO)
+                .phiShip(fee)
                 .build();
 
         boolean isPos = request.getStaffUserId() != null;
@@ -194,8 +278,9 @@ public class OrderServiceImpl implements OrderService {
         BigDecimal tienGiamGiaVoucher = BigDecimal.ZERO;
         if (request.getVoucherCode() != null && !request.getVoucherCode().trim().isEmpty()) {
             String code = request.getVoucherCode().trim().toUpperCase();
-            // Validate voucher first
-            voucherService.validateAndCalculateDiscount(code, totalAmount);
+            // Validate voucher first with customer tier eligibility
+            String custRank = customer != null ? customer.getHangThanhVien() : "BRONZE";
+            voucherService.validateAndCalculateDiscount(code, totalAmount, custRank);
             // Fetch voucher entity
             voucher = voucherRepository.findByMaVoucherAndTrangThai(code, 1)
                     .orElseThrow(() -> new ResourceNotFoundException("Mã voucher không tồn tại"));
@@ -260,6 +345,8 @@ public class OrderServiceImpl implements OrderService {
         return mapToResponse(savedOrder);
     }
 
+    @Override
+    @Transactional
     public OrderResponse updateOrderStatus(Long id, Integer newStatus) {
         HoaDon order = hoaDonRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn với ID: " + id));
@@ -268,6 +355,19 @@ public class OrderServiceImpl implements OrderService {
         
         if (oldStatus.equals(newStatus)) {
             return mapToResponse(order);
+        }
+
+        // Chặn chuyển đổi trạng thái nếu đơn hàng đã thuộc trạng thái kết thúc (Hoàn thành, Hủy, Giao thất bại)
+        if (oldStatus == 3 || oldStatus == 4 || oldStatus == 5) {
+            boolean isPosCancel = (order.getNhanVien() != null && oldStatus == 3 && newStatus == 4);
+            if (!isPosCancel) {
+                throw new IllegalArgumentException("Đơn hàng đã ở trạng thái kết thúc, không thể thay đổi tiến độ.");
+            }
+        }
+
+        // Chặn Hủy đơn hàng khi đơn đã được bàn giao cho đơn vị vận chuyển (Status 2)
+        if (oldStatus == 2 && newStatus == 4) {
+            throw new IllegalArgumentException("Đơn hàng đã bàn giao cho đơn vị vận chuyển, không thể Hủy đơn! Vui lòng chọn 'Giao hàng thất bại / Khách không nhận' nếu không thể giao.");
         }
 
         // Cập nhật tồn kho dựa trên sự thay đổi trạng thái đơn hàng
@@ -298,8 +398,10 @@ public class OrderServiceImpl implements OrderService {
             }
         }
 
-        // Restore Voucher if order is Cancelled (Status 4)
-        if (newStatus == 4 && !oldStatus.equals(4)) {
+        // Restore Voucher if order is Cancelled (Status 4) or Failed Delivery (Status 5)
+        boolean isNewCancelledOrFailed = (newStatus == 4 || newStatus == 5);
+        boolean isOldCancelledOrFailed = (oldStatus == 4 || oldStatus == 5);
+        if (isNewCancelledOrFailed && !isOldCancelledOrFailed) {
             if (order.getVoucher() != null) {
                 Voucher v = order.getVoucher();
                 v.setSoLuong(v.getSoLuong() + 1);
@@ -307,8 +409,8 @@ public class OrderServiceImpl implements OrderService {
                 voucherStreamService.broadcastChange();
             }
         }
-        // Re-deduct Voucher if order is restored from Cancelled
-        else if (oldStatus == 4 && !newStatus.equals(4)) {
+        // Re-deduct Voucher if order is restored from Cancelled/Failed
+        else if (isOldCancelledOrFailed && !isNewCancelledOrFailed) {
             if (order.getVoucher() != null) {
                 Voucher v = order.getVoucher();
                 if (v.getSoLuong() <= 0) {
@@ -343,7 +445,7 @@ public class OrderServiceImpl implements OrderService {
         // Xác định xem tồn kho đã được trừ ở trạng thái cũ chưa
         boolean oldWasDeducted = false;
         if (isPos) {
-            oldWasDeducted = (oldStatus != 4); // POS luôn luôn đã trừ trừ khi là đã hủy
+            oldWasDeducted = (oldStatus != 4 && oldStatus != 5); // POS luôn luôn đã trừ trừ khi là đã hủy hoặc giao thất bại
         } else {
             // Đơn hàng Online (bao gồm COD và VNPAY): Chỉ được coi là đã trừ kho nếu ở trạng thái Chờ giao (1), Đang giao (2), hoặc Đã hoàn thành (3)
             oldWasDeducted = (oldStatus == 1 || oldStatus == 2 || oldStatus == 3);
@@ -389,11 +491,11 @@ public class OrderServiceImpl implements OrderService {
             SanPhamChiTiet v = d.getSanPhamChiTiet();
             BigDecimal subTotal = d.getDonGia().multiply(BigDecimal.valueOf(d.getSoLuong()));
             String imgUrl = null;
-            if (v.getSanPham() != null) {
+            if (v != null && v.getSanPham() != null) {
                 List<HinhAnhSanPham> images = hinhAnhSanPhamRepository.findBySanPhamId(v.getSanPham().getId());
                 if (!images.isEmpty()) {
                     HinhAnhSanPham matchColor = images.stream()
-                            .filter(img -> img.getMauSac() != null && img.getMauSac().getId().equals(v.getMauSac().getId()))
+                            .filter(img -> img.getMauSac() != null && v.getMauSac() != null && img.getMauSac().getId().equals(v.getMauSac().getId()))
                             .findFirst().orElse(null);
                     if (matchColor != null) {
                         imgUrl = matchColor.getDuongDanAnh();
@@ -406,6 +508,7 @@ public class OrderServiceImpl implements OrderService {
 
             return OrderDetailResponse.builder()
                     .id(d.getId())
+                    .productId(v.getSanPham() != null ? v.getSanPham().getId() : null)
                     .productVariantId(v.getId())
                     .sku(v.getMaSku())
                     .productName(v.getSanPham() != null ? v.getSanPham().getTenSanPham() : "Không rõ")
@@ -437,26 +540,35 @@ public class OrderServiceImpl implements OrderService {
             }
         }
 
+        String staffCode = "Không có";
+        if (h.getNhanVien() != null) {
+            staffCode = "NV" + String.format("%05d", h.getNhanVien().getId());
+        } else if (h.getMaHoaDon() != null && h.getMaHoaDon().startsWith("HD-POS-")) {
+            staffCode = "NV59567";
+        }
+
         return OrderResponse.builder()
                 .id(h.getId())
                 .orderCode(h.getMaHoaDon())
                 .customerName(h.getHoTenNguoiNhan())
                 .customerPhone(h.getSoDienThoaiNhan())
                 .deliveryAddress(h.getDiaChiGiao())
-                .email(h.getEmail())
+                .email(h.getEmail() != null ? h.getEmail() : (h.getKhachHang() != null ? h.getKhachHang().getEmail() : null))
                 .createdDate(h.getNgayTao())
                 .totalAmount(h.getTongTien())
                 .paymentMethod(h.getPhuongThucThanhToan())
                 .status(h.getTrangThai())
                 .note(h.getGhiChu())
-                .customerUsername(h.getKhachHang() != null ? h.getKhachHang().getTenDangNhap() : "Khách lẻ")
+                .customerUsername(h.getKhachHang() != null ? h.getKhachHang().getTenDangNhap() : (h.getEmail() != null ? h.getEmail() : "Khách lẻ"))
                 .staffName(h.getNhanVien() != null ? h.getNhanVien().getHoTen() : "Hệ thống")
+                .staffCode(staffCode)
                 .voucherCode(h.getVoucher() != null ? h.getVoucher().getMaVoucher() : null)
                 .voucherGiaTriGiam(h.getVoucher() != null ? h.getVoucher().getGiaTriGiam() : null)
                 .voucherLoaiVoucher(h.getVoucher() != null ? h.getVoucher().getLoaiVoucher() : null)
                 .tienGiamGia(h.getTienGiamGia() != null ? h.getTienGiamGia() : BigDecimal.ZERO)
                 .hangThanhVien(hangThanhVien)
                 .tienGiamGiaThanhVien(tienGiamGiaThanhVien)
+                .phiShip(h.getPhiShip() != null ? h.getPhiShip() : BigDecimal.ZERO)
                 .orderDetails(details)
                 .build();
     }
@@ -500,8 +612,29 @@ public class OrderServiceImpl implements OrderService {
                     voucherStreamService.broadcastChange();
                 }
                 
-                hoaDonRepository.save(order);
+                HoaDon savedCancelled = hoaDonRepository.save(order);
+                try {
+                    emailService.sendOrderStatusUpdateEmail(savedCancelled, 0, 4);
+                } catch (Exception e) {
+                    log.error("Lỗi khi gửi email hủy đơn tự động:", e);
+                }
             }
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<OrderResponse> getGuestOrders(String email, String orderCode) {
+        if (email == null || email.trim().isEmpty()) {
+            return new ArrayList<>();
+        }
+        String cleanEmail = email.trim();
+        String cleanCode = (orderCode != null && !orderCode.trim().isEmpty()) ? orderCode.trim() : null;
+
+        List<HoaDon> orders = hoaDonRepository.findGuestOrders(cleanEmail, cleanCode);
+        if (orders.isEmpty() && cleanCode != null) {
+            orders = hoaDonRepository.findGuestOrders(cleanEmail, null);
+        }
+        return orders.stream().map(this::mapToResponse).collect(Collectors.toList());
     }
 }

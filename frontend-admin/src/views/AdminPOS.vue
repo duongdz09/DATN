@@ -9,6 +9,23 @@
           <div class="panel-header-pos">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.8rem;">
               <h2 class="panel-title-pos" style="margin: 0; display: flex; align-items: center; gap: 0.5rem;"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m12 22 8-4.5V9.5L12 14l-8-4.5v8Z" /><path d="m12 14 8-4.5-8-4.5L4 9.5Z" /></svg>Chọn sản phẩm giày</h2>
+              <div style="display: flex; gap: 0.5rem; align-items: center;">
+                <div v-if="activeShift" style="font-size: 0.82rem; font-weight: 700; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 0.35rem 0.75rem; border-radius: 8px; display: flex; align-items: center; gap: 0.4rem;">
+                  <span style="width: 8px; height: 8px; border-radius: 50%; background-color: #10b981;"></span>
+                  <span>Ca bán hàng: {{ activeShift.maCa }} | Đầu ca: {{ formatPrice(activeShift.tienDauCa) }}</span>
+                </div>
+                <div v-else style="font-size: 0.82rem; font-weight: 700; background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 0.35rem 0.75rem; border-radius: 8px; display: flex; align-items: center; gap: 0.4rem;">
+                  <span style="width: 8px; height: 8px; border-radius: 50%; background-color: #ef4444;"></span>
+                  <span>Chưa mở ca bán hàng</span>
+                </div>
+
+                <router-link v-if="!activeShift" to="/admin/open-shift" class="btn-pos-shortcut" style="text-decoration: none; font-size: 0.82rem; font-weight: 700; background: #2563eb; color: #ffffff; border: 1px solid #1d4ed8; padding: 0.35rem 0.75rem; border-radius: 8px; display: flex; align-items: center; gap: 0.3rem;">
+                  🚀 Mở ca bán hàng
+                </router-link>
+                <router-link v-else to="/admin/shift-handover" class="btn-pos-shortcut" style="text-decoration: none; font-size: 0.82rem; font-weight: 700; background: #fef3c7; color: #d97706; border: 1px solid #fde68a; padding: 0.35rem 0.75rem; border-radius: 8px; display: flex; align-items: center; gap: 0.3rem;">
+                  💵 Kết ca / Bàn giao
+                </router-link>
+              </div>
             </div>
             <div class="pos-search-filters">
               <input 
@@ -417,6 +434,292 @@
                 </div>
               </div>
 
+              <!-- Delivery / Fulfillment Mode Toggle -->
+              <div class="billing-form-group">
+                <label class="billing-label">Hình thức nhận hàng</label>
+                <div class="delivery-toggle-container">
+                  <button 
+                    type="button" 
+                    :class="['delivery-toggle-btn', { active: !shipping.isDelivery }]" 
+                    @click="shipping.isDelivery = false; syncCustomerDisplay();"
+                  >
+                    <span>🏬 Nhận tại quầy</span>
+                  </button>
+                  <button 
+                    type="button" 
+                    :class="['delivery-toggle-btn', { active: shipping.isDelivery }]" 
+                    @click="enableDeliveryMode"
+                  >
+                    <span>🚚 Giao hàng tận nơi</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Delivery Details Form (When Giao hàng tận nơi is active) -->
+              <div v-if="shipping.isDelivery" class="delivery-details-box">
+                <div class="flex-row-justify-between" style="margin-bottom: 2px;">
+                  <span class="text-xs font-bold text-dark" style="display: flex; align-items: center; gap: 0.3rem;">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
+                      <path d="M15 18H9" />
+                      <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14" />
+                      <circle cx="17" cy="18" r="2" />
+                      <circle cx="7" cy="18" r="2" />
+                    </svg>
+                    Thông tin giao nhận hàng
+                  </span>
+                  <div style="display: flex; align-items: center; gap: 0.4rem;">
+                    <button 
+                      type="button" 
+                      v-if="selectedCustomerId && activeCustomer" 
+                      @click="openPosAddressBookModal" 
+                      class="btn-link-action-pos"
+                      style="color: #2563eb; font-weight: 600;"
+                    >
+                      📖 Sổ địa chỉ ({{ activeCustomerAddresses.length }})
+                    </button>
+                    <button 
+                      type="button" 
+                      v-if="selectedCustomerId && activeCustomer" 
+                      @click="fillCustomerDeliveryInfo()" 
+                      class="btn-link-action-pos"
+                    >
+                      Điền theo KH
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Customer Address Book Quick Chips -->
+                <div v-if="selectedCustomerId && activeCustomer && activeCustomerAddresses.length > 0" class="pos-address-chips-box">
+                  <span class="pos-chips-label">📍 Sổ địa chỉ đã lưu:</span>
+                  <div class="pos-address-chips-scroll">
+                    <button
+                      type="button"
+                      v-for="(addr, idx) in activeCustomerAddresses"
+                      :key="idx"
+                      :class="['pos-addr-chip-btn', { active: isAddressActive(addr) }]"
+                      @click="applyCustomerAddress(addr)"
+                      :title="addr.fullAddress"
+                    >
+                      <span v-if="addr.isDefault" class="chip-badge-def">Mặc định</span>
+                      <span class="chip-addr-title">{{ addr.street || addr.fullAddress }}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="form-row-two" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                  <div>
+                    <label class="text-xs text-muted" style="margin-bottom: 2px; display: block;">Họ tên người nhận *</label>
+                    <input 
+                      type="text" 
+                      v-model="shipping.receiverName" 
+                      placeholder="Họ tên người nhận..." 
+                      class="billing-input w-full"
+                    />
+                  </div>
+                  <div>
+                    <label class="text-xs text-muted" style="margin-bottom: 2px; display: block;">SĐT người nhận *</label>
+                    <input 
+                      type="text" 
+                      v-model="shipping.receiverPhone" 
+                      placeholder="Số điện thoại nhận..." 
+                      class="billing-input w-full"
+                    />
+                  </div>
+                </div>
+
+                <div style="margin-top: -2px;">
+                  <label class="text-xs text-muted" style="margin-bottom: 2px; display: block;">Email nhận thông báo (Tùy chọn)</label>
+                  <input 
+                    type="email" 
+                    v-model="shipping.receiverEmail" 
+                    placeholder="email@example.com..." 
+                    class="billing-input w-full"
+                  />
+                </div>
+
+                <!-- Province & Ward Selects -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                  <div>
+                    <label class="text-xs text-muted" style="margin-bottom: 2px; display: block;">Tỉnh / Thành phố *</label>
+                    <select 
+                      v-model="shipping.selectedProvince" 
+                      @change="handleProvinceChange" 
+                      class="billing-input w-full" 
+                      style="font-size: 0.8rem; height: 38px;"
+                    >
+                      <option :value="null">-- Chọn Tỉnh/TP --</option>
+                      <option v-for="p in provinces" :key="p.code" :value="p">{{ p.name }}</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="text-xs text-muted" style="margin-bottom: 2px; display: block;">Xã / Phường *</label>
+                    <select 
+                      v-model="shipping.selectedWard" 
+                      @change="handleWardChange" 
+                      :disabled="!shipping.selectedProvince"
+                      class="billing-input w-full" 
+                      style="font-size: 0.8rem; height: 38px;"
+                    >
+                      <option :value="null">-- Chọn Xã/Phường --</option>
+                      <option v-for="w in wards" :key="w.code" :value="w">{{ w.name }}</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="text-xs text-muted" style="margin-bottom: 2px; display: block;">Số nhà, tên đường *</label>
+                  <input 
+                    type="text" 
+                    v-model="shipping.streetAddress" 
+                    @input="updateFullAddress" 
+                    placeholder="Ví dụ: Số 123 đường Cầu Giấy..." 
+                    class="billing-input w-full"
+                  />
+                </div>
+
+                <div v-if="shipping.fullAddress" class="pos-full-addr-bar">
+                  <div class="pos-full-addr-txt">📍 <strong>Địa chỉ đầy đủ:</strong> {{ shipping.fullAddress }}</div>
+                  <button 
+                    v-if="selectedCustomerId && activeCustomer" 
+                    type="button" 
+                    @click="saveCurrentAddressToBook" 
+                    class="btn-save-addr-quick"
+                    title="Lưu địa chỉ hiện tại vào sổ địa chỉ của khách hàng này"
+                  >
+                    💾 Lưu vào sổ KH
+                  </button>
+                </div>
+
+                <!-- Shipping Carrier Selection (GHTK & GHN) -->
+                <div>
+                  <label class="text-xs font-bold text-dark" style="margin-bottom: 4px; display: block;">Hình thức / Đơn vị vận chuyển</label>
+                  <div class="delivery-carriers-grid">
+                    <!-- GHTK Card -->
+                    <div 
+                      :class="['carrier-radio-card-pos', { active: shipping.shippingCarrier === 'GHTK' }]" 
+                      @click="shipping.shippingCarrier = 'GHTK'; recalculateShipping();"
+                    >
+                      <div class="carrier-header-pos">
+                        <span class="carrier-name-pos">⚡ GHTK</span>
+                        <input type="radio" v-model="shipping.shippingCarrier" value="GHTK" />
+                      </div>
+                      <span class="carrier-time-pos">Giao Tiết Kiệm (2-3 ngày)</span>
+                      <div class="carrier-fee-badge-pos">
+                        <template v-if="cartTotal > 500000">
+                          <span style="text-decoration: line-through; color: #94a3b8; font-size: 0.72rem; margin-right: 0.2rem;">{{ formatPrice(getCarrierOriginalFee('GHTK')) }}</span>
+                          <span style="color: #10b981; font-weight: 700;">0 đ (Miễn phí)</span>
+                        </template>
+                        <template v-else>
+                          {{ formatPrice(getCarrierOriginalFee('GHTK')) }}
+                        </template>
+                      </div>
+                    </div>
+
+                    <!-- GHN Card -->
+                    <div 
+                      :class="['carrier-radio-card-pos', { active: shipping.shippingCarrier === 'GHN' }]" 
+                      @click="shipping.shippingCarrier = 'GHN'; recalculateShipping();"
+                    >
+                      <div class="carrier-header-pos">
+                        <span class="carrier-name-pos">🚀 GHN Express</span>
+                        <input type="radio" v-model="shipping.shippingCarrier" value="GHN" />
+                      </div>
+                      <span class="carrier-time-pos">Giao Nhanh (1-2 ngày)</span>
+                      <div class="carrier-fee-badge-pos">
+                        <template v-if="cartTotal > 500000">
+                          <span style="text-decoration: line-through; color: #94a3b8; font-size: 0.72rem; margin-right: 0.2rem;">{{ formatPrice(getCarrierOriginalFee('GHN')) }}</span>
+                          <span style="color: #10b981; font-weight: 700;">0 đ (Miễn phí)</span>
+                        </template>
+                        <template v-else>
+                          {{ formatPrice(getCarrierOriginalFee('GHN')) }}
+                        </template>
+                      </div>
+                    </div>
+
+                    <!-- Custom / Self Delivery Card -->
+                    <div 
+                      :class="['carrier-radio-card-pos', { active: shipping.shippingCarrier === 'OTHER' }]" 
+                      @click="shipping.shippingCarrier = 'OTHER'; recalculateShipping();"
+                    >
+                      <div class="carrier-header-pos">
+                        <span class="carrier-name-pos">🛵 Tự giao / Khác</span>
+                        <input type="radio" v-model="shipping.shippingCarrier" value="OTHER" />
+                      </div>
+                      <span class="carrier-time-pos">Tùy chỉnh cước & shipper</span>
+                      <div class="carrier-fee-badge-pos">
+                        <span style="color: #2563eb; font-weight: 700;">{{ formatPrice(shipping.shippingFee || 0) }}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Custom Carrier Input Box when OTHER is selected -->
+                  <div v-if="shipping.shippingCarrier === 'OTHER'" class="pos-custom-shipping-box" style="background: #f8fafc; border: 1.5px dashed #3b82f6; border-radius: 8px; padding: 0.65rem 0.75rem; margin-top: 0.5rem;">
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #1e40af; margin-bottom: 0.4rem; display: flex; align-items: center; justify-content: space-between;">
+                      <span>🛵 Đơn vị vận chuyển ngoài & Tùy chỉnh cước</span>
+                      <span style="font-size: 0.72rem; font-weight: normal; color: #64748b;">(Không phụ thuộc API)</span>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 0.5rem;">
+                      <div>
+                        <label class="text-xs text-muted" style="margin-bottom: 2px; display: block;">Hình thức / Shipper *</label>
+                        <input 
+                          type="text" 
+                          v-model="shipping.customCarrierName" 
+                          placeholder="VD: Grab, Ahamove, Tự đi giao..." 
+                          class="billing-input w-full"
+                          style="height: 34px; font-size: 0.8rem;"
+                        />
+                      </div>
+                      <div>
+                        <label class="text-xs text-muted" style="margin-bottom: 2px; display: block;">Phí vận chuyển (VNĐ) *</label>
+                        <div style="display: flex; align-items: center; gap: 0.25rem;">
+                          <input 
+                            type="number" 
+                            v-model.number="shipping.shippingFee" 
+                            @input="shipping.shippingFee = Math.max(0, shipping.shippingFee || 0)"
+                            min="0" 
+                            step="1000" 
+                            placeholder="0" 
+                            class="billing-input w-full"
+                            style="height: 34px; font-size: 0.85rem; font-weight: 700; text-align: right; color: #1e3a8a;" 
+                          />
+                          <span style="font-size: 0.75rem; font-weight: 600; color: #64748b;">đ</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div style="font-size: 0.72rem; color: #64748b; margin-top: 0.35rem; line-height: 1.3;">
+                      💡 Dành cho trường hợp bưu cục lỗi kết nối/API, cửa hàng tự cử nhân viên giao hoặc book app ngoài (Ahamove, Grab, Lalamove, gửi nhà xe,...).
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Delivery Note -->
+                <div>
+                  <input 
+                    type="text" 
+                    v-model="shipping.shippingNote" 
+                    placeholder="Ghi chú giao hàng (ví dụ: Gọi trước khi giao)..." 
+                    class="billing-input w-full"
+                    style="font-size: 0.78rem;"
+                  />
+                </div>
+
+                <!-- Shipping Payment Mode (Thu tiền tại quầy vs Thu COD) -->
+                <div>
+                  <label class="text-xs font-bold text-dark" style="margin-bottom: 4px; display: block;">Hình thức thu tiền giao hàng</label>
+                  <div class="delivery-payment-modes">
+                    <label :class="['deliv-pay-card', { active: shipping.paymentMode === 'PAID_COUNTER' }]">
+                      <input type="radio" v-model="shipping.paymentMode" value="PAID_COUNTER" />
+                      <span>💳 Thu tiền tại quầy</span>
+                    </label>
+                    <label :class="['deliv-pay-card', { active: shipping.paymentMode === 'COD' }]">
+                      <input type="radio" v-model="shipping.paymentMode" value="COD" />
+                      <span>📦 Thu COD khi nhận</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
               <!-- Voucher Section -->
               <div class="billing-form-group">
                 <div class="flex-row-justify-between">
@@ -469,6 +772,73 @@
                     </svg>
                     <span>VietQR</span>
                   </label>
+                  <label :class="['pay-radio-card', { active: billingForm.paymentMethod === 'Kết hợp (Tiền mặt + Chuyển khoản)' }]" style="display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem;">
+                    <input type="radio" v-model="billingForm.paymentMethod" value="Kết hợp (Tiền mặt + Chuyển khoản)" />
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M16 3h5v5" />
+                      <path d="M4 20L21 3" />
+                      <path d="M21 16v5h-5" />
+                      <path d="M15 15l6 6" />
+                      <path d="M4 4l5 5" />
+                    </svg>
+                    <span>Kết hợp</span>
+                  </label>
+                </div>
+
+                <!-- Split Payment Configuration Box -->
+                <div class="split-payment-config-box" v-if="billingForm.paymentMethod === 'Kết hợp (Tiền mặt + Chuyển khoản)'">
+                  <div class="flex-row-justify-between" style="margin-bottom: 0.4rem;">
+                    <span class="text-xs font-bold text-dark" style="display: flex; align-items: center; gap: 0.3rem;">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                      </svg>
+                      Phân bổ thanh toán kết hợp
+                    </span>
+                    <span class="text-xs text-muted">Tổng: <strong class="text-dark">{{ formatPrice(finalTotal) }}</strong></span>
+                  </div>
+
+                  <!-- Split Cash Input -->
+                  <div style="margin-bottom: 0.45rem;">
+                    <div class="flex-row-justify-between" style="margin-bottom: 2px;">
+                      <label class="text-xs text-muted font-bold">1. Tiền mặt cần thu:</label>
+                      <span class="text-xs font-bold text-success">{{ formatPrice(splitCashAmount) }}</span>
+                    </div>
+                    <div class="manual-discount-input-wrapper-modern" style="width: 100%;">
+                      <input 
+                        type="number" 
+                        v-model.number="splitCashAmount" 
+                        @input="handleSplitCashInput"
+                        :max="finalTotal" 
+                        min="0" 
+                        step="10000" 
+                        class="input-discount-pos-modern font-bold text-success" 
+                        style="width: 100%; text-align: left; padding-left: 0.6rem; font-size: 0.95rem;" 
+                        placeholder="Nhập số tiền mặt thu..." 
+                      />
+                      <span class="unit-span">đ</span>
+                    </div>
+                    <!-- Quick suggestions for split cash -->
+                    <div class="quick-cash-chips" style="margin-top: 0.35rem;">
+                      <button type="button" class="quick-chip-btn" @click="setSplitCash(100000)">100k</button>
+                      <button type="button" class="quick-chip-btn" @click="setSplitCash(200000)">200k</button>
+                      <button type="button" class="quick-chip-btn" @click="setSplitCash(500000)">500k</button>
+                      <button type="button" class="quick-chip-btn" @click="setSplitCash(Math.floor(finalTotal / 2))">50%</button>
+                      <button type="button" class="quick-chip-btn" @click="setSplitCash(Math.max(finalTotal - 100000, 0))">Còn lại 100k</button>
+                    </div>
+                  </div>
+
+                  <!-- Split QR Remaining -->
+                  <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 0.5rem 0.65rem;">
+                    <div class="flex-row-justify-between">
+                      <span class="text-xs font-bold text-blue" style="display: flex; align-items: center; gap: 0.25rem;">
+                        📱 2. Chuyển khoản VietQR còn lại:
+                      </span>
+                      <span class="font-bold text-blue" style="font-size: 0.95rem;">{{ formatPrice(splitTransferAmount) }}</span>
+                    </div>
+                    <span class="text-xs text-muted" style="display: block; font-size: 0.72rem; margin-top: 2px;">
+                      (Hệ thống sẽ tự sinh mã QR đúng <strong>{{ formatPrice(splitTransferAmount) }}</strong> để khách quét)
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -546,6 +916,13 @@
                   <span class="line-value text-danger font-bold">-{{ formatPrice(productCampaignDiscount + memberDiscountAmount + voucherDiscount + (billingForm.discount || 0)) }}</span>
                 </div>
 
+                <div class="summary-line-modern" v-if="shipping.isDelivery">
+                  <span class="line-label text-blue font-bold" style="display: inline-flex; align-items: center; gap: 0.25rem;">
+                    <span class="discount-bullet" style="background-color: #2563eb;"></span> Phí vận chuyển ({{ shipping.shippingCarrier === 'OTHER' ? (shipping.customCarrierName || 'Tự giao / Khác') : shipping.shippingCarrier }}):
+                  </span>
+                  <span class="line-value text-blue font-bold">+{{ formatPrice(calculatedShippingFee) }}</span>
+                </div>
+
                 <div class="summary-divider-modern"></div>
 
                 <div class="summary-line-modern total-highlight-modern">
@@ -555,15 +932,65 @@
               </div>
 
               <!-- Customer cash calculation -->
-              <div class="cash-calculator-box" v-if="billingForm.paymentMethod === 'Tiền mặt'">
-                <div class="calculator-row">
-                  <label class="billing-label required">Tiền mặt khách đưa (VNĐ)</label>
-                  <input type="number" v-model.number="customerCash" placeholder="Ví dụ: 500000" class="billing-input text-lg-input font-bold" />
+              <div class="cash-calculator-box" v-if="shipping.isDelivery && shipping.paymentMode === 'COD'">
+                <div style="font-size: 0.82rem; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 0.6rem 0.8rem; display: flex; align-items: center; gap: 0.4rem;">
+                  <span style="font-size: 1.1rem;">📦</span>
+                  <span><strong>Thu COD khi nhận:</strong> Shipper sẽ thu <strong>{{ formatPrice(finalTotal) }}</strong> khi giao hàng.</span>
                 </div>
-                <div class="calculator-row change-highlight">
+              </div>
+              
+              <!-- Cash Payment Box -->
+              <div class="cash-calculator-box" v-else-if="billingForm.paymentMethod === 'Tiền mặt'">
+                <div class="calculator-row">
+                  <div class="flex-row-justify-between" style="margin-bottom: 2px;">
+                    <label class="billing-label required">Tiền mặt khách đưa (VNĐ)</label>
+                    <span class="text-xs text-muted">Cần thu: <strong class="text-dark">{{ formatPrice(finalTotal) }}</strong></span>
+                  </div>
+                  <input type="number" v-model.number="customerCash" :placeholder="formatPrice(finalTotal)" class="billing-input text-lg-input font-bold" />
+                </div>
+                
+                <!-- Quick Cash Suggestion Chips -->
+                <div class="quick-cash-chips">
+                  <button type="button" class="quick-chip-btn font-bold text-blue" @click="customerCash = finalTotal">Đủ tiền</button>
+                  <button type="button" class="quick-chip-btn" @click="customerCash = (customerCash || 0) + 10000">+10k</button>
+                  <button type="button" class="quick-chip-btn" @click="customerCash = (customerCash || 0) + 20000">+20k</button>
+                  <button type="button" class="quick-chip-btn" @click="customerCash = (customerCash || 0) + 50000">+50k</button>
+                  <button type="button" class="quick-chip-btn" @click="customerCash = 500000">500k</button>
+                  <button type="button" class="quick-chip-btn" @click="customerCash = 1000000">1.000k</button>
+                  <button type="button" class="quick-chip-btn" @click="customerCash = 2000000">2.000k</button>
+                </div>
+
+                <div class="calculator-row change-highlight" style="margin-top: 0.4rem;">
                   <span>Tiền thừa trả lại:</span>
                   <span :class="['change-value', { 'text-danger': changeAmount < 0 }]">
-                    {{ changeAmount >= 0 ? formatPrice(changeAmount) : 'Khách đưa thiếu' }}
+                    {{ changeAmount >= 0 ? formatPrice(changeAmount) : 'Khách đưa thiếu ' + formatPrice(Math.abs(changeAmount)) }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Split Payment Cash Calculator Box -->
+              <div class="cash-calculator-box" v-else-if="billingForm.paymentMethod === 'Kết hợp (Tiền mặt + Chuyển khoản)'">
+                <div class="calculator-row">
+                  <div class="flex-row-justify-between" style="margin-bottom: 2px;">
+                    <label class="billing-label required">Tiền mặt khách đưa (VNĐ)</label>
+                    <span class="text-xs text-muted">Phần tiền mặt: <strong class="text-success">{{ formatPrice(splitCashAmount) }}</strong></span>
+                  </div>
+                  <input type="number" v-model.number="customerCash" :placeholder="formatPrice(splitCashAmount)" class="billing-input text-lg-input font-bold text-success" />
+                </div>
+                
+                <!-- Quick Cash Suggestion Chips for Split Cash -->
+                <div class="quick-cash-chips">
+                  <button type="button" class="quick-chip-btn font-bold text-success" @click="customerCash = splitCashAmount">Đúng {{ formatPrice(splitCashAmount) }}</button>
+                  <button type="button" class="quick-chip-btn" @click="customerCash = (customerCash || 0) + 10000">+10k</button>
+                  <button type="button" class="quick-chip-btn" @click="customerCash = (customerCash || 0) + 50000">+50k</button>
+                  <button type="button" class="quick-chip-btn" @click="customerCash = 500000">500k</button>
+                  <button type="button" class="quick-chip-btn" @click="customerCash = 1000000">1.000k</button>
+                </div>
+
+                <div class="calculator-row change-highlight" style="margin-top: 0.4rem;">
+                  <span>Tiền thừa trả lại (Tiền mặt):</span>
+                  <span :class="['change-value', { 'text-danger': changeAmount < 0 }]">
+                    {{ changeAmount >= 0 ? formatPrice(changeAmount) : 'Khách đưa thiếu ' + formatPrice(Math.abs(changeAmount)) }}
                   </span>
                 </div>
               </div>
@@ -571,10 +998,10 @@
               <!-- Checkout Button -->
               <button 
                 @click="submitCheckout" 
-                :disabled="cart.length === 0 || (billingForm.paymentMethod === 'Tiền mặt' && changeAmount < 0) || checkingOut"
+                :disabled="cart.length === 0 || (!shipping.isDelivery && isCashInsufficient) || (shipping.isDelivery && shipping.paymentMode === 'PAID_COUNTER' && isCashInsufficient) || checkingOut"
                 class="btn-pos-checkout"
               >
-                {{ checkingOut ? 'Đang xử lý hóa đơn...' : 'Thanh toán & Xuất hóa đơn' }}
+                {{ checkingOut ? 'Đang xử lý hóa đơn...' : getCheckoutBtnText() }}
               </button>
             </div>
           </div>
@@ -613,11 +1040,124 @@
       </div>
     </div>
 
+    <!-- MODAL: MANAGE CUSTOMER ADDRESS BOOK -->
+    <div v-if="showPosAddressModal && activeCustomer" class="modal-overlay-pos">
+      <div class="modal-card-pos" style="max-width: 600px; width: 95%;">
+        <div class="modal-header-pos">
+          <h3>📖 Sổ Địa Chỉ - {{ activeCustomer.hoTen }}</h3>
+          <button @click="showPosAddressModal = false" class="modal-close-icon">&times;</button>
+        </div>
+        <div class="modal-body-pos" style="max-height: 70vh; overflow-y: auto;">
+          <!-- List of addresses -->
+          <div v-if="activeCustomerAddresses.length === 0" style="text-align: center; padding: 1rem; color: #64748b; font-size: 0.85rem;">
+            <p>Khách hàng chưa có địa chỉ nào trong sổ. Thêm mới ở form bên dưới.</p>
+          </div>
+          <div v-else style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem;">
+            <div 
+              v-for="(addr, idx) in activeCustomerAddresses" 
+              :key="idx"
+              :style="{
+                border: isAddressActive(addr) ? '2px solid #2563eb' : '1px solid #e2e8f0',
+                background: isAddressActive(addr) ? '#eff6ff' : '#ffffff',
+                borderRadius: '8px',
+                padding: '0.65rem 0.75rem'
+              }"
+            >
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                <div style="display: flex; align-items: center; gap: 0.4rem;">
+                  <strong style="font-size: 0.85rem; color: #1e293b;">{{ addr.receiverName || activeCustomer.hoTen }}</strong>
+                  <span style="font-size: 0.78rem; color: #64748b;">- {{ addr.receiverPhone || activeCustomer.soDienThoai }}</span>
+                  <span v-if="addr.isDefault" class="chip-badge-def">Mặc định</span>
+                </div>
+                <div style="display: flex; gap: 0.35rem;">
+                  <button type="button" @click="applyCustomerAddress(addr); showPosAddressModal = false;" class="btn-use-addr-pos">
+                    Áp dụng
+                  </button>
+                  <button v-if="!addr.isDefault" type="button" @click="setCustomerDefaultAddress(idx)" class="btn-def-addr-pos">
+                    Đặt mặc định
+                  </button>
+                  <button type="button" @click="deleteCustomerAddress(idx)" class="btn-del-addr-pos">
+                    Xóa
+                  </button>
+                </div>
+              </div>
+              <div style="font-size: 0.78rem; color: #334155; line-height: 1.35;">
+                📍 {{ addr.fullAddress }}
+              </div>
+            </div>
+          </div>
+
+          <!-- Add new address sub-form inside modal -->
+          <div style="border-top: 1px dashed #cbd5e1; padding-top: 0.8rem;">
+            <h4 style="font-size: 0.85rem; font-weight: bold; margin-bottom: 0.5rem; color: #1e293b;">➕ Thêm địa chỉ mới vào sổ</h4>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem;">
+              <div>
+                <label class="text-xs text-muted" style="display: block; margin-bottom: 2px;">Tên người nhận</label>
+                <input type="text" v-model="posNewAddrForm.receiverName" class="billing-input w-full" placeholder="Họ tên người nhận..." />
+              </div>
+              <div>
+                <label class="text-xs text-muted" style="display: block; margin-bottom: 2px;">SĐT nhận</label>
+                <input type="text" v-model="posNewAddrForm.receiverPhone" class="billing-input w-full" placeholder="Số điện thoại..." />
+              </div>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem;">
+              <div>
+                <label class="text-xs text-muted" style="display: block; margin-bottom: 2px;">Tỉnh / Thành phố *</label>
+                <select v-model="posNewAddrForm.province" @change="handlePosModalProvinceChange" class="billing-input w-full" style="font-size: 0.8rem; height: 38px;">
+                  <option value="">-- Chọn Tỉnh/TP --</option>
+                  <option v-for="p in provinces" :key="p.code" :value="p.name">{{ p.name }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs text-muted" style="display: block; margin-bottom: 2px;">Xã / Phường *</label>
+                <select v-model="posNewAddrForm.ward" class="billing-input w-full" style="font-size: 0.8rem; height: 38px;">
+                  <option value="">-- Chọn Xã/Phường --</option>
+                  <option v-for="w in posModalWards" :key="w.code" :value="w.name">{{ w.name }}</option>
+                </select>
+              </div>
+            </div>
+            <div style="margin-bottom: 0.5rem;">
+              <label class="text-xs text-muted" style="display: block; margin-bottom: 2px;">Số nhà, tên đường *</label>
+              <input type="text" v-model="posNewAddrForm.street" class="billing-input w-full" placeholder="Ví dụ: Số 123 đường Cầu Giấy..." />
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.4rem;">
+              <label style="font-size: 0.78rem; display: flex; align-items: center; gap: 0.3rem; cursor: pointer;">
+                <input type="checkbox" v-model="posNewAddrForm.isDefault" /> Đặt làm mặc định
+              </label>
+              <button type="button" @click="saveNewPosAddress" class="btn-save-pos" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;">
+                Lưu vào sổ địa chỉ
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer-pos">
+          <button @click="showPosAddressModal = false" class="btn-cancel-pos">Đóng</button>
+        </div>
+      </div>
+    </div>
+
     <!-- MODAL 2: SELECT VOUCHER LIST -->
     <div v-if="showVoucherModal" class="modal-overlay-pos">
       <div class="modal-card-pos voucher-modal-card">
         <div class="modal-header-pos">
-          <h3>🎟️ Danh Sách Mã Giảm Giá Đang Hoạt Động</h3>
+          <div class="flex-row-justify-between w-full" style="align-items: center; padding-right: 0.5rem;">
+            <div>
+              <h3>🎟️ Danh Sách Mã Giảm Giá Đang Hoạt Động</h3>
+              <p class="text-xs text-muted" style="margin-top: 2px;">
+                Đối tượng khách hiện tại: <span class="badge-membership" style="font-size: 0.72rem; padding: 2px 6px;">{{ currentCustomerRank }}</span>
+                <span v-if="customerType === 'guest'" class="text-muted text-xs"> (Khách lẻ)</span>
+                <span v-else-if="selectedCustomerObj" class="text-dark font-bold text-xs"> ({{ selectedCustomerObj.hoTen }})</span>
+              </p>
+            </div>
+            <button 
+              type="button" 
+              class="btn-auto-apply-modal"
+              @click="applyBestVoucherFromModal"
+              title="Tự động tìm và áp dụng mã có mức giảm tốt nhất cho khách hàng hiện tại"
+            >
+              ✨ Áp dụng mã tốt nhất
+            </button>
+          </div>
           <button @click="showVoucherModal = false" class="modal-close-icon">&times;</button>
         </div>
         <div class="modal-body-pos scroll-y-pos">
@@ -625,11 +1165,17 @@
             <div 
               v-for="v in activeVouchers" 
               :key="v.id"
-              :class="['voucher-item-card-pos', { disabled: cartTotal < v.donToiThieu }]"
+              :class="['voucher-item-card-pos', { 
+                disabled: cartTotal < v.donToiThieu || !isRankEligibleForVoucher(v.hangThanhVienApDung, currentCustomerRank),
+                'active-applied': billingForm.appliedVoucher && billingForm.appliedVoucher.id === v.id
+              }]"
             >
-              <div class="v-card-left">
+              <div class="v-card-left" :class="'tier-bg-' + (v.hangThanhVienApDung ? v.hangThanhVienApDung.toLowerCase() : 'all')">
                 <span class="v-card-icon">🎟️</span>
                 <div class="v-card-code font-bold">{{ v.maVoucher }}</div>
+                <span class="voucher-tier-badge" :class="'tier-' + (v.hangThanhVienApDung ? v.hangThanhVienApDung.toLowerCase() : 'all')">
+                  {{ v.hangThanhVienApDung && v.hangThanhVienApDung !== 'ALL' ? `👑 ${v.hangThanhVienApDung}` : '✨ TẤT CẢ' }}
+                </span>
               </div>
               <div class="v-card-right">
                 <div class="v-card-title-pos font-bold">{{ v.tenVoucher }}</div>
@@ -641,12 +1187,32 @@
                   <span v-if="v.giaTriGiamToiDa" class="text-xs text-muted">(Tối đa {{ formatPrice(v.giaTriGiamToiDa) }})</span>
                 </div>
                 
+                <!-- Rank Restriction Notice -->
+                <div v-if="!isRankEligibleForVoucher(v.hangThanhVienApDung, currentCustomerRank)" class="text-xs text-danger font-medium mt-1">
+                  ⚠️ Dành riêng cho hội viên hạng <strong>{{ v.hangThanhVienApDung }}</strong> trở lên (Khách hiện tại: {{ currentCustomerRank }})
+                </div>
+                <div v-else-if="cartTotal < v.donToiThieu" class="text-xs text-muted mt-1">
+                  💡 Mua thêm {{ formatPrice(v.donToiThieu - cartTotal) }} để đủ điều kiện áp dụng
+                </div>
+                
+                <div v-if="billingForm.appliedVoucher && billingForm.appliedVoucher.id === v.id" class="btn-applied-v-tag">
+                  ✓ Đang áp dụng
+                </div>
                 <button 
+                  v-else
                   @click="selectVoucherDirect(v)" 
-                  :disabled="cartTotal < v.donToiThieu"
+                  :disabled="cartTotal < v.donToiThieu || !isRankEligibleForVoucher(v.hangThanhVienApDung, currentCustomerRank)"
                   class="btn-apply-v-direct"
                 >
-                  {{ cartTotal >= v.donToiThieu ? 'Áp dụng' : 'Không đủ đ.kiện' }}
+                  <template v-if="!isRankEligibleForVoucher(v.hangThanhVienApDung, currentCustomerRank)">
+                    Cần hạng {{ v.hangThanhVienApDung }}
+                  </template>
+                  <template v-else-if="cartTotal < v.donToiThieu">
+                    Chưa đủ đơn
+                  </template>
+                  <template v-else>
+                    Áp dụng
+                  </template>
                 </button>
               </div>
             </div>
@@ -674,8 +1240,8 @@
           
           <div class="cash-calculator-box text-left" style="background-color: #f8fafc; border-radius: 12px; padding: 1.25rem; border: 1px solid #cbd5e1; max-width: 320px; margin: 0 auto 1rem; text-align: left;">
             <div class="calculator-row" style="margin-bottom: 0.75rem; display: flex; flex-direction: column; gap: 0.25rem;">
-              <span class="billing-label">Tổng tiền cần thu:</span>
-              <span class="font-bold text-dark text-md">{{ formatPrice(checkoutOrder.totalAmount) }}</span>
+              <span class="billing-label">Tổng tiền đơn hàng (chuyển sang Tiền mặt):</span>
+              <span class="font-bold text-dark text-md">{{ formatPrice((checkoutOrder.totalAmount || 0) + getOrderShippingFee(checkoutOrder)) }}</span>
             </div>
             
             <div class="calculator-row" style="margin-bottom: 0.75rem; display: flex; flex-direction: column; gap: 0.25rem;">
@@ -694,12 +1260,17 @@
 
         <!-- Case 2: Standard VietQR Scanning View -->
         <div class="modal-body-pos text-center-pos" v-else>
-          <p class="qr-intro text-muted">Nhân viên hướng dẫn khách hàng quét mã QR dưới đây để thanh toán hóa đơn.</p>
+          <p class="qr-intro text-muted" v-if="isOrderSplitPayment(checkoutOrder)">
+            Quét mã QR dưới đây để thanh toán <strong>phần tiền chuyển khoản ({{ formatPrice(getQrAmount(checkoutOrder)) }})</strong>.
+          </p>
+          <p class="qr-intro text-muted" v-else>
+            Nhân viên hướng dẫn khách hàng quét mã QR dưới đây để thanh toán hóa đơn.
+          </p>
           
           <div class="qr-code-wrapper">
             <!-- Simulated high-fidelity VietQR using dynamic public API or local layout -->
             <img 
-              :src="`https://api.vietqr.io/image/970415-102873491823-O9wY3wD.jpg?amount=${checkoutOrder.totalAmount}&addInfo=${checkoutOrder.orderCode}`" 
+              :src="`https://api.vietqr.io/image/970415-102873491823-O9wY3wD.jpg?amount=${getQrAmount(checkoutOrder)}&addInfo=${checkoutOrder.orderCode}`" 
               alt="VietQR Payment Code" 
               class="vietqr-img-mock"
               @error="handleQRError"
@@ -736,7 +1307,19 @@
             <div class="b-row"><span class="b-lbl">Ngân Hàng:</span> <span class="b-val font-bold">VietinBank (ICB)</span></div>
             <div class="b-row"><span class="b-lbl">Số Tài Khoản:</span> <span class="b-val font-bold">102873491823</span></div>
             <div class="b-row"><span class="b-lbl">Chủ Tài Khoản:</span> <span class="b-val font-bold">SHOESHOP DATN</span></div>
-            <div class="b-row"><span class="b-lbl">Số Tiền:</span> <span class="b-val font-bold text-indigo text-md">{{ formatPrice(checkoutOrder.totalAmount) }}</span></div>
+            
+            <!-- Split Payment Breakdown Display -->
+            <template v-if="isOrderSplitPayment(checkoutOrder)">
+              <div class="b-row"><span class="b-lbl">Tổng Hóa Đơn:</span> <span class="b-val font-bold">{{ formatPrice((checkoutOrder.totalAmount || 0) + getOrderShippingFee(checkoutOrder)) }}</span></div>
+              <div class="b-row text-success"><span class="b-lbl">💵 Tiền Mặt Đã Thu:</span> <span class="b-val font-bold">{{ formatPrice(getOrderSplitCash(checkoutOrder)) }}</span></div>
+              <div class="b-row" style="border-top: 1px dashed #cbd5e1; padding-top: 4px; margin-top: 4px;">
+                <span class="b-lbl font-bold text-blue">📱 Cần Quét QR:</span> 
+                <span class="b-val font-bold text-blue text-md">{{ formatPrice(getQrAmount(checkoutOrder)) }}</span>
+              </div>
+            </template>
+            <template v-else>
+              <div class="b-row"><span class="b-lbl">Số Tiền:</span> <span class="b-val font-bold text-indigo text-md">{{ formatPrice(getQrAmount(checkoutOrder)) }}</span></div>
+            </template>
           </div>
           
           <div class="status-indicator">
@@ -804,7 +1387,18 @@
                 <div><strong>Thu ngân:</strong> {{ checkoutOrder.staffName || 'Nhân viên quầy' }}</div>
                 <div><strong>Khách hàng:</strong> {{ checkoutOrder.customerName || 'Khách lẻ' }}</div>
                 <div v-if="checkoutOrder.customerPhone"><strong>SĐT khách:</strong> {{ checkoutOrder.customerPhone }}</div>
-                <div><strong>P.thức T.toán:</strong> {{ checkoutOrder.paymentMethod }}</div>
+                <div><strong>Hình thức:</strong> {{ isOrderDelivery(checkoutOrder) ? '🚚 Giao hàng tận nơi' : '🏬 Mua tại quầy' }}</div>
+                <div v-if="isOrderDelivery(checkoutOrder)"><strong>Địa chỉ giao:</strong> {{ checkoutOrder.deliveryAddress }}</div>
+                <div v-if="isOrderSplitPayment(checkoutOrder)">
+                  <div><strong>P.thức T.toán:</strong> Kết hợp (TM + QR)</div>
+                  <div style="font-size: 0.78rem; color: #1e293b; padding-left: 6px;">
+                    • Tiền mặt: {{ formatPrice(getOrderSplitCash(checkoutOrder)) }}
+                  </div>
+                  <div style="font-size: 0.78rem; color: #1e293b; padding-left: 6px;">
+                    • Chuyển khoản VietQR: {{ formatPrice(getOrderSplitTransfer(checkoutOrder)) }}
+                  </div>
+                </div>
+                <div v-else><strong>P.thức T.toán:</strong> {{ checkoutOrder.paymentMethod }}</div>
               </div>
 
               <div class="dashed-line"></div>
@@ -868,12 +1462,16 @@
                   <span>Giảm giá thủ công:</span>
                   <span>-{{ formatPrice(getReceiptManualDiscount()) }}</span>
                 </div>
+                <div class="calc-row-receipt" v-if="getOrderShippingFee(checkoutOrder) > 0">
+                  <span>Phí vận chuyển:</span>
+                  <span>+{{ formatPrice(getOrderShippingFee(checkoutOrder)) }}</span>
+                </div>
                 <div class="calc-row-receipt font-bold-receipt text-lg-receipt">
                   <span>Tổng thanh toán:</span>
-                  <span>{{ formatPrice(checkoutOrder.totalAmount) }}</span>
+                  <span>{{ formatPrice((checkoutOrder.totalAmount || 0) + getOrderShippingFee(checkoutOrder)) }}</span>
                 </div>
                 
-                <template v-if="checkoutOrder.paymentMethod === 'Tiền mặt'">
+                <template v-if="checkoutOrder.paymentMethod === 'Tiền mặt' || isOrderSplitPayment(checkoutOrder)">
                   <div class="calc-row-receipt">
                     <span>Tiền mặt khách đưa:</span>
                     <span>{{ formatPrice(checkoutOrderCashGiven) }}</span>
@@ -917,8 +1515,14 @@
                   <span><strong>Số điện thoại:</strong> {{ checkoutOrder.customerPhone || 'N/A' }}</span>
                 </div>
                 <div class="a5-cust-row">
-                  <span><strong>Phương thức thanh toán:</strong> {{ checkoutOrder.paymentMethod }}</span>
-                  <span><strong>Thu ngân:</strong> {{ checkoutOrder.staffName || 'Nhân viên quầy' }}</span>
+                  <span><strong>Hình thức nhận:</strong> {{ isOrderDelivery(checkoutOrder) ? '🚚 Giao hàng tận nơi' : '🏬 Mua tại quầy' }}</span>
+                  <span><strong>Phương thức thanh toán:</strong> {{ isOrderSplitPayment(checkoutOrder) ? 'Kết hợp (Tiền mặt: ' + formatPrice(getOrderSplitCash(checkoutOrder)) + ' + CK: ' + formatPrice(getOrderSplitTransfer(checkoutOrder)) + ')' : checkoutOrder.paymentMethod }}</span>
+                </div>
+                <div class="a5-cust-row" v-if="isOrderDelivery(checkoutOrder)">
+                  <span style="width: 100%;"><strong>Địa chỉ nhận hàng:</strong> {{ checkoutOrder.deliveryAddress }}</span>
+                </div>
+                <div class="a5-cust-row" v-if="checkoutOrder.staffName">
+                  <span><strong>Thu ngân:</strong> {{ checkoutOrder.staffName }}</span>
                 </div>
               </div>
 
@@ -959,7 +1563,7 @@
 
               <div class="a5-summary-container">
                 <div class="a5-amount-words">
-                  <p><em>Bằng chữ: {{ amountInWords(checkoutOrder.totalAmount) }}</em></p>
+                  <p><em>Bằng chữ: {{ amountInWords((checkoutOrder.totalAmount || 0) + getOrderShippingFee(checkoutOrder)) }}</em></p>
                 </div>
                 
                 <div class="a5-summary-calc">
@@ -987,13 +1591,17 @@
                     <span>Giảm giá thủ công:</span>
                     <span>-{{ formatPrice(getReceiptManualDiscount()) }}</span>
                   </div>
+                  <div class="a5-calc-row text-blue" v-if="getOrderShippingFee(checkoutOrder) > 0">
+                    <span>Phí vận chuyển:</span>
+                    <span>+{{ formatPrice(getOrderShippingFee(checkoutOrder)) }}</span>
+                  </div>
                   <div class="a5-calc-row a5-total-row">
                     <span>Tổng thanh toán:</span>
-                    <span>{{ formatPrice(checkoutOrder.totalAmount) }}</span>
+                    <span>{{ formatPrice((checkoutOrder.totalAmount || 0) + getOrderShippingFee(checkoutOrder)) }}</span>
                   </div>
-                  <template v-if="checkoutOrder.paymentMethod === 'Tiền mặt'">
+                  <template v-if="checkoutOrder.paymentMethod === 'Tiền mặt' || isOrderSplitPayment(checkoutOrder)">
                     <div class="a5-calc-row">
-                      <span>Tiền khách đưa:</span>
+                      <span>Tiền khách đưa (TM):</span>
                       <span>{{ formatPrice(checkoutOrderCashGiven) }}</span>
                     </div>
                     <div class="a5-calc-row">
@@ -1048,23 +1656,83 @@
       </div>
     </Transition>
 
+    <!-- No Sales Shift Block Overlay Modal -->
+    <div v-if="showNoShiftModal" class="modal-overlay-pos" style="z-index: 99999; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(6px);">
+      <div style="background: white; border-radius: 16px; padding: 2.5rem; max-width: 480px; width: 90%; text-align: center; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); border: 1px solid #e2e8f0; margin: auto;">
+        <div style="width: 64px; height: 64px; background: #fee2e2; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.25rem;">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+        </div>
+        <h3 style="font-size: 1.35rem; font-weight: 800; color: #0f172a; margin-bottom: 0.75rem;">YÊU CẦU MỞ CA BÁN HÀNG</h3>
+        <p style="font-size: 0.92rem; color: #64748b; line-height: 1.6; margin-bottom: 1.75rem;">
+          Hệ thống bán hàng POS yêu cầu <strong>Thu ngân</strong> hoặc <strong>Quản lý</strong> mở ca bán hàng và khai báo số tiền mặt có trong két trước khi thực hiện các giao dịch.
+        </p>
+        <div style="display: flex; gap: 0.75rem; justify-content: center;">
+          <button @click="router.push('/admin/open-shift')" style="padding: 0.75rem 1.5rem; background: #2563eb; color: white; border: none; border-radius: 10px; font-weight: 700; font-size: 0.95rem; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; transition: background 0.2s;">
+            🚀 Mở ca bán hàng ngay
+          </button>
+        </div>
+      </div>
+    </div>
+
   </AdminLayout>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { ref, onMounted, onActivated, onUnmounted, computed, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import AdminLayout from '../components/AdminLayout.vue';
 import * as productService from '../services/productService';
 import * as customerService from '../services/customerService';
 import * as voucherService from '../services/voucherService';
 import * as orderService from '../services/orderService';
-import { usePosStore } from '../stores/pos';
+import { usePosStore, createDefaultTab } from '../stores/pos';
 import { useAuthStore } from '../stores/auth';
 
 const route = useRoute();
+const router = useRouter();
 const posStore = usePosStore();
 const authStore = useAuthStore();
+
+const activeShift = ref(null);
+const showNoShiftModal = ref(false);
+
+async function checkActiveShift() {
+  try {
+    const res = await fetch(`/api/ca-lam-viec/hien-tai?idNhanVien=${authStore.user?.id || 1}`);
+    if (res.ok && res.status !== 204) {
+      const data = await res.json();
+      if (data && data.trangThai === 1) {
+        activeShift.value = data;
+        showNoShiftModal.value = false;
+        return true;
+      }
+    }
+    activeShift.value = null;
+    showNoShiftModal.value = true;
+    return false;
+  } catch (e) {
+    console.error('Check active shift error in POS:', e);
+    activeShift.value = null;
+    showNoShiftModal.value = true;
+    return false;
+  }
+}
+
+onActivated(async () => {
+  await checkActiveShift();
+  if (productsList.value.length === 0) {
+    fetchProducts();
+    fetchCustomers();
+    fetchVouchers();
+  } else {
+    fetchProducts(true);
+    fetchCustomers(true);
+    fetchVouchers(true);
+  }
+});
 
 const posZoom = ref(1);
 
@@ -1182,8 +1850,232 @@ let voucherBcChannel = null;
 let adminDataBcChannel = null;
 let productSseSource = null;
 let voucherSseSource = null;
+let customerDisplayBcChannel = null;
+let customerDisplayWindowRef = null;
+
+function openCustomerDisplayWindow() {
+  const isPort5174 = window.location.port === '5174';
+  const url = isPort5174 ? 'http://localhost:5175/' : (window.location.origin + '/customer-display');
+  customerDisplayWindowRef = window.open(url, 'POS_Customer_Display', 'width=1280,height=800,menubar=no,toolbar=no,location=no,status=no');
+  syncCustomerDisplay();
+}
+
+function isOrderDelivery(order) {
+  if (!order || !order.deliveryAddress) return false;
+  return !order.deliveryAddress.toLowerCase().includes('quầy');
+}
+
+function getOrderShippingFee(order) {
+  if (!order) return 0;
+  if (order.phiShip !== undefined && order.phiShip !== null && Number(order.phiShip) > 0) {
+    return Number(order.phiShip);
+  }
+  if (!order.deliveryAddress) return 0;
+  const match = order.deliveryAddress.match(/(?:\[Phí ship:\s*([\d,.]+)\s*đ\]|Phí:\s*([\d,.]+)\s*đ|Phí ship:\s*([\d,.]+)\s*đ)/i);
+  if (match) {
+    const rawVal = (match[1] || match[2] || match[3] || '').replace(/[.,]/g, '');
+    return parseInt(rawVal, 10) || 0;
+  }
+  return 0;
+}
+
+function isOrderSplitPayment(order) {
+  if (!order || !order.paymentMethod) return false;
+  const pm = order.paymentMethod.toLowerCase();
+  return pm.includes('kết hợp') || (pm.includes('tiền mặt') && pm.includes('chuyển khoản'));
+}
+
+function getOrderSplitCash(order) {
+  if (!order || !order.paymentMethod) return 0;
+  const match = order.paymentMethod.match(/(?:(?:Tiền mặt|TM):\s*([\d,.]+)\s*đ|(?:Tiền mặt|TM):\s*([\d,.]+))/i);
+  if (match) {
+    const raw = (match[1] || match[2] || '').replace(/[.,]/g, '');
+    return parseInt(raw, 10) || 0;
+  }
+  if (order.splitCashAmount) return order.splitCashAmount;
+  return 0;
+}
+
+function getOrderSplitTransfer(order) {
+  if (!order || !order.paymentMethod) return 0;
+  const match = order.paymentMethod.match(/(?:(?:Chuyển khoản|CK|VietQR|QR):\s*([\d,.]+)\s*đ|(?:Chuyển khoản|CK|VietQR|QR):\s*([\d,.]+))/i);
+  if (match) {
+    const raw = (match[1] || match[2] || '').replace(/[.,]/g, '');
+    return parseInt(raw, 10) || 0;
+  }
+  if (order.splitTransferAmount) return order.splitTransferAmount;
+  const total = (order.totalAmount || 0) + getOrderShippingFee(order);
+  const cash = getOrderSplitCash(order);
+  return Math.max(total - cash, 0);
+}
+
+function getQrAmount(order) {
+  if (!order) return 0;
+  if (isOrderSplitPayment(order)) {
+    return getOrderSplitTransfer(order);
+  }
+  return (order.totalAmount || 0) + getOrderShippingFee(order);
+}
+
+function getTabFinalTotal(tab) {
+  if (!tab) return 0;
+  const items = tab.cart || [];
+  const cTotal = items.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 1), 0);
+  const manualDisc = tab.billingForm?.discount || 0;
+  
+  let custRank = 'BRONZE';
+  if (tab.customerType === 'member' && tab.selectedCustomerId && customerList.value) {
+    const cust = customerList.value.find(c => c.id === tab.selectedCustomerId);
+    if (cust && cust.hangThanhVien) {
+      custRank = cust.hangThanhVien.toUpperCase();
+    }
+  }
+
+  let vDisc = 0;
+  const v = tab.billingForm?.appliedVoucher;
+  if (v && cTotal >= (v.donToiThieu || 0) && isRankEligibleForVoucher(v.hangThanhVienApDung, custRank)) {
+    if (v.loaiVoucher === 1) vDisc = v.giaTriGiam || 0;
+    else {
+      vDisc = cTotal * ((v.giaTriGiam || 0) / 100);
+      if (v.giaTriGiamToiDa && vDisc > v.giaTriGiamToiDa) vDisc = v.giaTriGiamToiDa;
+    }
+    vDisc = Math.min(vDisc, cTotal);
+  }
+
+  let mDisc = 0;
+  if (tab.customerType === 'member' && tab.selectedCustomerId && customerList.value) {
+    const cust = customerList.value.find(c => c.id === tab.selectedCustomerId);
+    if (cust && cust.hangThanhVien) {
+      const rank = cust.hangThanhVien.toUpperCase();
+      let rate = 0;
+      if (rank === 'SILVER') rate = 0.02;
+      else if (rank === 'GOLD') rate = 0.05;
+      else if (rank === 'DIAMOND') rate = 0.10;
+      mDisc = Math.round(cTotal * rate);
+    }
+  }
+
+  const sFee = tab.shipping?.isDelivery ? (tab.shipping?.shippingFee || 0) : 0;
+  return Math.max(0, cTotal - manualDisc - vDisc - mDisc) + sFee;
+}
+
+function syncCustomerDisplay(extraProps = {}) {
+  try {
+    if (!customerDisplayBcChannel) {
+      customerDisplayBcChannel = new BroadcastChannel('pos_customer_display_channel');
+    }
+
+    const currentTab = tabs.value.find(t => t.id === activeTabId.value) || tabs.value[0];
+    if (!currentTab) return;
+
+    const cart = (currentTab.cart || []).map(item => {
+      let img = item.image || item.hinhAnh || '';
+      if (!img && productsList.value) {
+        const prod = productsList.value.find(p => p.bienTheList && p.bienTheList.some(v => v.id === item.variantId));
+        if (prod) {
+          const varObj = prod.bienTheList.find(v => v.id === item.variantId);
+          img = varObj?.hinhAnh || varObj?.anh || prod.hinhAnh || prod.anh || prod.hinhAnhUrl || '';
+        }
+      }
+      return {
+        id: item.id || item.variantId,
+        variantId: item.variantId,
+        name: item.name || item.tenSanPham || item.productName || 'Sản phẩm',
+        sku: item.sku || item.maSku || '',
+        size: item.size || item.kichCo || '',
+        color: item.color || item.mauSac || '',
+        price: item.price !== undefined ? item.price : (item.donGia !== undefined ? item.donGia : 0),
+        originalPrice: item.originalPrice !== undefined ? item.originalPrice : (item.donGiaGoc !== undefined ? item.donGiaGoc : item.price),
+        quantity: item.quantity || item.soLuong || 1,
+        image: img,
+        promoText: item.promoText || (item.originalPrice && item.price < item.originalPrice ? `Khuyến mãi: -${(item.originalPrice - item.price).toLocaleString('vi-VN')} đ` : '')
+      };
+    });
+
+    let customerInfo = null;
+    if (currentTab.selectedCustomerId && customerList.value) {
+      customerInfo = customerList.value.find(c => c.id === currentTab.selectedCustomerId);
+    } else if (currentTab.customer) {
+      customerInfo = currentTab.customer;
+    } else if (currentTab.billingForm && currentTab.billingForm.selectedCustomer) {
+      customerInfo = currentTab.billingForm.selectedCustomer;
+    } else if (currentTab.guestName || currentTab.guestPhone) {
+      customerInfo = { hoTen: currentTab.guestName || 'Khách lẻ', soDienThoai: currentTab.guestPhone || '' };
+    }
+
+    const appliedVoucher = currentTab.billingForm?.appliedVoucher || 
+      (currentTab.billingForm?.voucherCode ? { maVoucher: currentTab.billingForm.voucherCode } : null);
+
+    const tabTotal = getTabFinalTotal(currentTab);
+    const splitCash = currentTab.billingForm?.splitCashAmount || 0;
+
+    const payload = {
+      mode: (cart.length > 0) ? 'SHOPPING' : 'IDLE',
+      tabName: currentTab.name || `Hóa đơn ${currentTab.id}`,
+      tabId: currentTab.id,
+      cart,
+      customer: customerInfo,
+      appliedVoucher,
+      voucherCode: currentTab.billingForm?.voucherCode || '',
+      paymentMethod: currentTab.billingForm?.phuongThucThanhToan || currentTab.billingForm?.paymentMethod || 'TIEN_MAT',
+      splitCashAmount: splitCash,
+      splitTransferAmount: Math.max(tabTotal - splitCash, 0),
+      cashTendered: currentTab.customerCash || currentTab.billingForm?.tienKhachDua || 0,
+      vietQrInfo: extraProps.vietQrInfo || (showVietQRModal.value ? {
+        qrUrl: currentTab?.vietQrData?.qrUrl || `https://api.vietqr.io/image/970415-102873491823-O9wY3wD.jpg?amount=${getQrAmount(checkoutOrder.value)}&addInfo=${checkoutOrder.value?.orderCode || ''}`,
+        bankName: 'VietinBank (ICB)',
+        accountNo: '102873491823',
+        accountName: 'SHOESHOP DATN',
+        amount: getQrAmount(checkoutOrder.value),
+        addInfo: checkoutOrder.value?.orderCode || `HD${Date.now().toString().slice(-6)}`
+      } : null),
+      isDelivery: !!currentTab.shipping?.isDelivery,
+      shippingCarrier: currentTab.shipping?.shippingCarrier || 'GHTK',
+      shippingFee: currentTab.shipping?.isDelivery ? (currentTab.shipping?.shippingFee || 0) : 0,
+      deliveryAddress: currentTab.shipping?.fullAddress || '',
+      successOrder: extraProps.successOrder || checkoutOrder.value,
+      timestamp: Date.now(),
+      ...extraProps
+    };
+
+    localStorage.setItem('pos_customer_display_state', JSON.stringify(payload));
+    if (customerDisplayBcChannel) {
+      try {
+        const cleanPayload = JSON.parse(JSON.stringify(payload));
+        customerDisplayBcChannel.postMessage(cleanPayload);
+      } catch (e) {
+        console.error('[POS] Sync Customer Display Error:', e);
+      }
+    }
+
+    if (customerDisplayWindowRef && !customerDisplayWindowRef.closed) {
+      try {
+        customerDisplayWindowRef.postMessage({ type: 'POS_CUSTOMER_DISPLAY_UPDATE', payload }, '*');
+      } catch (e) {}
+    }
+
+    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
+    fetch(`${apiBaseUrl}/pos/customer-display/update`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).catch(() => {});
+  } catch (err) {
+    console.error('[POS] Sync Customer Display Error:', err);
+  }
+}
+
+watch(
+  [tabs, activeTabId, showVietQRModal, showReceiptModal],
+  () => {
+    syncCustomerDisplay();
+  },
+  { deep: true }
+);
 
 onMounted(async () => {
+  await checkActiveShift();
+
   // Restore saved zoom or auto-detect based on screen size
   const saved = localStorage.getItem('pos-zoom');
   if (saved) {
@@ -1332,6 +2224,7 @@ onMounted(async () => {
         console.log('[POS] Data changed broadcast received. Refreshing...');
         await fetchCustomers();
         await fetchProducts();
+        customerAddressBookVersion.value++;
       }
     };
   } catch (err) {
@@ -1361,11 +2254,20 @@ onMounted(async () => {
   };
   document.head.appendChild(script);
 
-  // Register global keydown listener
+  // Fetch Open API Provinces and sync active tab wards
+  await fetchProvinces();
+  await syncWardsForActiveTab();
+
+  // Register global keydown listener and initial display sync
+  syncCustomerDisplay();
+  displayHeartbeatTimer = setInterval(syncCustomerDisplay, 2500);
   window.addEventListener('keydown', handleGlobalKeydown);
 });
 
+let displayHeartbeatTimer = null;
+
 onUnmounted(() => {
+  if (displayHeartbeatTimer) clearInterval(displayHeartbeatTimer);
   window.removeEventListener('keydown', handleGlobalKeydown);
   stopCamera();
   if (promoBcChannel) {
@@ -1567,6 +2469,36 @@ const billingForm = computed({
   set: (val) => { activeTab.value.billingForm = val; }
 });
 
+const splitCashAmount = computed({
+  get: () => {
+    if (billingForm.value.splitCashAmount === undefined || billingForm.value.splitCashAmount === null) {
+      return Math.floor(finalTotal.value / 2);
+    }
+    return billingForm.value.splitCashAmount;
+  },
+  set: (val) => {
+    const num = Number(val);
+    billingForm.value.splitCashAmount = isNaN(num) ? 0 : Math.max(0, Math.min(num, finalTotal.value));
+  }
+});
+
+const splitTransferAmount = computed(() => {
+  return Math.max(finalTotal.value - (splitCashAmount.value || 0), 0);
+});
+
+const isSplitPayment = computed(() => billingForm.value.paymentMethod === 'Kết hợp (Tiền mặt + Chuyển khoản)');
+
+function setSplitCash(val) {
+  splitCashAmount.value = Math.max(0, Math.min(val, finalTotal.value));
+  customerCash.value = splitCashAmount.value;
+  syncCustomerDisplay();
+}
+
+function handleSplitCashInput() {
+  customerCash.value = splitCashAmount.value;
+  syncCustomerDisplay();
+}
+
 const customerType = computed({
   get: () => activeTab.value.customerType || 'guest',
   set: (val) => { activeTab.value.customerType = val; }
@@ -1582,10 +2514,610 @@ const guestPhone = computed({
   set: (val) => { activeTab.value.guestPhone = val; }
 });
 
+const shipping = computed({
+  get: () => {
+    if (!activeTab.value.shipping) {
+      activeTab.value.shipping = createDefaultTab().shipping;
+    }
+    return activeTab.value.shipping;
+  },
+  set: (val) => { activeTab.value.shipping = val; }
+});
+
+const VIETNAM_63_PROVINCES = [
+  { code: 1, name: 'Thành phố Hà Nội' },
+  { code: 79, name: 'Thành phố Hồ Chí Minh' },
+  { code: 31, name: 'Thành phố Hải Phòng' },
+  { code: 48, name: 'Thành phố Đà Nẵng' },
+  { code: 92, name: 'Thành phố Cần Thơ' },
+  { code: 2, name: 'Tỉnh Hà Giang' },
+  { code: 4, name: 'Tỉnh Cao Bằng' },
+  { code: 6, name: 'Tỉnh Bắc Kạn' },
+  { code: 8, name: 'Tỉnh Tuyên Quang' },
+  { code: 10, name: 'Tỉnh Lào Cai' },
+  { code: 11, name: 'Tỉnh Điện Biên' },
+  { code: 12, name: 'Tỉnh Lai Châu' },
+  { code: 14, name: 'Tỉnh Sơn La' },
+  { code: 15, name: 'Tỉnh Yên Bái' },
+  { code: 17, name: 'Tỉnh Hoà Bình' },
+  { code: 19, name: 'Tỉnh Thái Nguyên' },
+  { code: 20, name: 'Tỉnh Lạng Sơn' },
+  { code: 22, name: 'Tỉnh Quảng Ninh' },
+  { code: 24, name: 'Tỉnh Bắc Giang' },
+  { code: 25, name: 'Tỉnh Phú Thọ' },
+  { code: 26, name: 'Tỉnh Vĩnh Phúc' },
+  { code: 27, name: 'Tỉnh Bắc Ninh' },
+  { code: 30, name: 'Tỉnh Hải Dương' },
+  { code: 33, name: 'Tỉnh Hưng Yên' },
+  { code: 34, name: 'Tỉnh Thái Bình' },
+  { code: 35, name: 'Tỉnh Hà Nam' },
+  { code: 36, name: 'Tỉnh Nam Định' },
+  { code: 37, name: 'Tỉnh Ninh Bình' },
+  { code: 38, name: 'Tỉnh Thanh Hóa' },
+  { code: 40, name: 'Tỉnh Nghệ An' },
+  { code: 42, name: 'Tỉnh Hà Tĩnh' },
+  { code: 44, name: 'Tỉnh Quảng Bình' },
+  { code: 45, name: 'Tỉnh Quảng Trị' },
+  { code: 46, name: 'Tỉnh Thừa Thiên Huế' },
+  { code: 49, name: 'Tỉnh Quảng Nam' },
+  { code: 51, name: 'Tỉnh Quảng Ngãi' },
+  { code: 52, name: 'Tỉnh Bình Định' },
+  { code: 54, name: 'Tỉnh Phú Yên' },
+  { code: 56, name: 'Tỉnh Khánh Hòa' },
+  { code: 58, name: 'Tỉnh Ninh Thuận' },
+  { code: 60, name: 'Tỉnh Bình Thuận' },
+  { code: 62, name: 'Tỉnh Kon Tum' },
+  { code: 64, name: 'Tỉnh Gia Lai' },
+  { code: 66, name: 'Tỉnh Đắk Lắk' },
+  { code: 67, name: 'Tỉnh Đắk Nông' },
+  { code: 68, name: 'Tỉnh Lâm Đồng' },
+  { code: 70, name: 'Tỉnh Bình Phước' },
+  { code: 72, name: 'Tỉnh Tây Ninh' },
+  { code: 74, name: 'Tỉnh Bình Dương' },
+  { code: 75, name: 'Tỉnh Đồng Nai' },
+  { code: 77, name: 'Tỉnh Bà Rịa - Vũng Tàu' },
+  { code: 80, name: 'Tỉnh Long An' },
+  { code: 82, name: 'Tỉnh Tiền Giang' },
+  { code: 83, name: 'Tỉnh Bến Tre' },
+  { code: 84, name: 'Tỉnh Trà Vinh' },
+  { code: 86, name: 'Tỉnh Vĩnh Long' },
+  { code: 87, name: 'Tỉnh Đồng Tháp' },
+  { code: 89, name: 'Tỉnh An Giang' },
+  { code: 91, name: 'Tỉnh Kiên Giang' },
+  { code: 93, name: 'Tỉnh Hậu Giang' },
+  { code: 94, name: 'Tỉnh Sóc Trăng' },
+  { code: 95, name: 'Tỉnh Bạc Liêu' },
+  { code: 96, name: 'Tỉnh Cà Mau' }
+];
+
+const provinces = ref([...VIETNAM_63_PROVINCES]);
+const wards = ref([]);
+
+async function fetchProvinces() {
+  try {
+    const res = await fetch('https://esgoo.net/api-tinhthanh/1/0.htm');
+    const json = await res.json();
+    if (json && json.data && Array.isArray(json.data) && json.data.length > 0) {
+      provinces.value = json.data.map(p => ({
+        code: parseInt(p.id, 10) || p.id,
+        name: p.full_name || p.name
+      }));
+      return;
+    }
+  } catch (err) {
+    console.warn('Fallback sang danh mục 63 tỉnh chuẩn:', err);
+  }
+  provinces.value = [...VIETNAM_63_PROVINCES];
+}
+
+async function fetchWardsForProvince(pObj) {
+  if (!pObj) return [];
+  const pCode = pObj.code;
+
+  // 1. Try esgoo (supports all 63 provinces + districts)
+  try {
+    const dRes = await fetch(`https://esgoo.net/api-tinhthanh/2/${pCode}.htm`);
+    const dJson = await dRes.json();
+    if (dJson && dJson.data && Array.isArray(dJson.data)) {
+      const wardPromises = dJson.data.map(d => 
+        fetch(`https://esgoo.net/api-tinhthanh/3/${d.id}.htm`)
+          .then(r => r.json())
+          .catch(() => null)
+      );
+      const wardResults = await Promise.all(wardPromises);
+      const allWards = [];
+      wardResults.forEach(r => {
+        if (r && r.data && Array.isArray(r.data)) {
+          r.data.forEach(w => allWards.push({ code: w.id, name: w.full_name || w.name }));
+        }
+      });
+      if (allWards.length > 0) return allWards;
+    }
+  } catch (e) {}
+
+  // 2. Fallback to open-api v2
+  try {
+    const res = await fetch(`https://provinces.open-api.vn/api/v2/p/${pCode}?depth=2`);
+    const data = await res.json();
+    if (data && data.wards && Array.isArray(data.wards)) {
+      return data.wards;
+    }
+  } catch (e) {}
+
+  return [];
+}
+
+async function handleProvinceChange() {
+  wards.value = [];
+  shipping.value.selectedWard = null;
+  updateFullAddress();
+  recalculateShipping();
+
+  if (!shipping.value.selectedProvince) return;
+
+  try {
+    wards.value = await fetchWardsForProvince(shipping.value.selectedProvince);
+  } catch (err) {
+    console.error('Lỗi tải danh mục Xã/Phường:', err);
+  }
+}
+
+function handleWardChange() {
+  updateFullAddress();
+}
+
+function updateFullAddress() {
+  const parts = [];
+  if (shipping.value.streetAddress && shipping.value.streetAddress.trim()) parts.push(shipping.value.streetAddress.trim());
+  if (shipping.value.selectedWard) parts.push(shipping.value.selectedWard.name);
+  if (shipping.value.selectedProvince) parts.push(shipping.value.selectedProvince.name);
+  shipping.value.fullAddress = parts.join(', ');
+}
+
+function getCarrierOriginalFee(carrier) {
+  if (!shipping.value?.selectedProvince) {
+    return carrier === 'GHN' ? 40000 : 35000;
+  }
+
+  const pName = shipping.value.selectedProvince.name || '';
+  const isUrban = pName.includes('Hà Nội') || pName.includes('Hồ Chí Minh');
+  const remoteProvinces = ['Lai Châu', 'Điện Biên', 'Sơn La', 'Cao Bằng', 'Hà Giang', 'Lạng Sơn', 'Cà Mau', 'Kiên Giang', 'Yên Bái', 'Tuyên Quang', 'Bắc Kạn'];
+  const isRemote = remoteProvinces.some(prov => pName.includes(prov));
+
+  if (isUrban) {
+    return carrier === 'GHN' ? 28000 : 22000;
+  } else if (isRemote) {
+    return carrier === 'GHN' ? 50000 : 45000;
+  } else {
+    return carrier === 'GHN' ? 40000 : 35000;
+  }
+}
+
+function recalculateShipping() {
+  if (shipping.value.shippingCarrier === 'OTHER') {
+    if (shipping.value.shippingFee === undefined || shipping.value.shippingFee === null) {
+      shipping.value.shippingFee = 0;
+    }
+    return;
+  }
+
+  if (cartTotal.value > 500000) {
+    shipping.value.shippingFee = 0;
+    return;
+  }
+
+  shipping.value.shippingFee = getCarrierOriginalFee(shipping.value.shippingCarrier);
+}
+
+async function syncWardsForActiveTab() {
+  if (shipping.value && shipping.value.selectedProvince) {
+    try {
+      const res = await fetch(`https://provinces.open-api.vn/api/v2/p/${shipping.value.selectedProvince.code}?depth=2`);
+      const data = await res.json();
+      wards.value = data.wards || [];
+    } catch (e) {
+      wards.value = [];
+    }
+  } else {
+    wards.value = [];
+  }
+}
+
+const showPosAddressModal = ref(false);
+const posModalWards = ref([]);
+const posNewAddrForm = ref({
+  receiverName: '',
+  receiverPhone: '',
+  province: '',
+  ward: '',
+  street: '',
+  isDefault: false
+});
+const customerAddressBookVersion = ref(0);
+
+function cleanProvinceName(name) {
+  if (!name) return '';
+  return name
+    .replace(/^(Thành phố|Tỉnh|TP\.|TP)\s+/i, '')
+    .trim()
+    .toLowerCase();
+}
+
+function matchProvince(rawAddr, provincesList) {
+  if (!rawAddr || !provincesList || provincesList.length === 0) return null;
+  const cleanAddr = rawAddr.toLowerCase();
+  
+  if (cleanAddr.includes('hồ chí minh') || cleanAddr.includes('hcm') || cleanAddr.includes('sài gòn') || cleanAddr.includes('saigon')) {
+    const hcm = provincesList.find(p => cleanProvinceName(p.name).includes('hồ chí minh'));
+    if (hcm) return hcm;
+  }
+  if (cleanAddr.includes('hà nội') || cleanAddr.includes('ha noi')) {
+    const hn = provincesList.find(p => cleanProvinceName(p.name).includes('hà nội'));
+    if (hn) return hn;
+  }
+  if (cleanAddr.includes('đà nẵng') || cleanAddr.includes('da nang')) {
+    const dn = provincesList.find(p => cleanProvinceName(p.name).includes('đà nẵng'));
+    if (dn) return dn;
+  }
+  if (cleanAddr.includes('hải phòng') || cleanAddr.includes('hai phong')) {
+    const hp = provincesList.find(p => cleanProvinceName(p.name).includes('hải phòng'));
+    if (hp) return hp;
+  }
+  if (cleanAddr.includes('cần thơ') || cleanAddr.includes('can tho')) {
+    const ct = provincesList.find(p => cleanProvinceName(p.name).includes('cần thơ'));
+    if (ct) return ct;
+  }
+
+  const sorted = [...provincesList].sort((a, b) => cleanProvinceName(b.name).length - cleanProvinceName(a.name).length);
+  for (const p of sorted) {
+    const cName = cleanProvinceName(p.name);
+    if (cName && cleanAddr.includes(cName)) {
+      return p;
+    }
+  }
+  return null;
+}
+
+function cleanWardName(name) {
+  if (!name) return '';
+  return name
+    .replace(/^(Phường|Xã|Thị trấn|TT\.|P\.|X\.)\s+/i, '')
+    .trim()
+    .toLowerCase();
+}
+
+function matchWard(rawAddr, wardsList) {
+  if (!rawAddr || !wardsList || wardsList.length === 0) return null;
+  const cleanAddr = rawAddr.toLowerCase();
+
+  const sorted = [...wardsList].sort((a, b) => b.name.length - a.name.length);
+  for (const w of sorted) {
+    const cName = cleanWardName(w.name);
+    if (cName && (cleanAddr.includes(w.name.toLowerCase()) || cleanAddr.includes(cName))) {
+      return w;
+    }
+  }
+  return null;
+}
+
+function extractStreetAddress(rawAddr, matchedProvince, matchedWard) {
+  if (!rawAddr) return '';
+  let cleaned = rawAddr.replace(/\s*\([^)]*(?:vận chuyển|phí|shipping)[^)]*\)/gi, '').trim();
+  const parts = cleaned.split(',').map(s => s.trim()).filter(Boolean);
+  if (parts.length <= 1) return cleaned;
+
+  const filtered = parts.filter(part => {
+    const pLow = part.toLowerCase();
+    if (matchedProvince && pLow.includes(cleanProvinceName(matchedProvince.name))) return false;
+    if (matchedWard && (pLow.includes(matchedWard.name.toLowerCase()) || pLow.includes(cleanWardName(matchedWard.name)))) return false;
+    if (/^(quận|huyện|thị xã|tp|thành phố)\s+/i.test(part)) return false;
+    return true;
+  });
+
+  return filtered.join(', ') || parts[0] || '';
+}
+
 // Find active customer object details
 const activeCustomer = computed(() => {
   return customerList.value.find(c => c.id === selectedCustomerId.value) || null;
 });
+
+const activeCustomerAddresses = computed(() => {
+  const _ver = customerAddressBookVersion.value;
+  if (!activeCustomer.value) return [];
+  const cust = activeCustomer.value;
+  const list = [];
+  
+  if (cust.danhSachDiaChi && Array.isArray(cust.danhSachDiaChi) && cust.danhSachDiaChi.length > 0) {
+    return cust.danhSachDiaChi.map(a => ({
+      id: a.id,
+      label: a.label || a.tenGoiNho || 'Nhà riêng',
+      receiverName: a.receiverName || a.tenNguoiNhan || cust.hoTen,
+      receiverPhone: a.receiverPhone || a.soDienThoaiNhan || cust.soDienThoai,
+      province: a.tinhThanhPho,
+      district: a.quanHuyen,
+      ward: a.phuongXa,
+      street: a.diaChiChiTiet,
+      fullAddress: a.fullAddress || a.diaChiDayDu,
+      isDefault: a.isDefault || a.laMacDinh
+    }));
+  }
+
+  const saved = localStorage.getItem(`cust_addrs_${cust.id}`);
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        list.push(...parsed);
+      }
+    } catch (e) {}
+  }
+
+  if (cust.diaChiMacDinh && cust.diaChiMacDinh !== 'Chưa cập nhật địa chỉ') {
+    const exists = list.some(a => a.fullAddress === cust.diaChiMacDinh || a.fullAddress.includes(cust.diaChiMacDinh));
+    if (!exists) {
+      list.push({
+        receiverName: cust.hoTen,
+        receiverPhone: cust.soDienThoai || '',
+        fullAddress: cust.diaChiMacDinh,
+        isDefault: list.length === 0
+      });
+    }
+  }
+
+  return list;
+});
+
+async function applyCustomerAddress(addr) {
+  if (!addr) return;
+  if (provinces.value.length === 0) {
+    await fetchProvinces();
+  }
+
+  shipping.value.receiverName = addr.receiverName || activeCustomer.value?.hoTen || '';
+  shipping.value.receiverPhone = addr.receiverPhone || activeCustomer.value?.soDienThoai || '';
+  shipping.value.receiverEmail = activeCustomer.value?.email || '';
+
+  const matchedProvince = addr.province 
+    ? (provinces.value.find(p => p.name === addr.province || cleanProvinceName(p.name) === cleanProvinceName(addr.province)) || matchProvince(addr.province, provinces.value))
+    : matchProvince(addr.fullAddress, provinces.value);
+
+  if (matchedProvince) {
+    const exactP = provinces.value.find(p => p.code === matchedProvince.code || p.name === matchedProvince.name || cleanProvinceName(p.name) === cleanProvinceName(matchedProvince.name)) || matchedProvince;
+    shipping.value.selectedProvince = exactP;
+
+    try {
+      wards.value = await fetchWardsForProvince(exactP);
+      
+      let matchedWard = addr.ward
+        ? (wards.value.find(w => w.name === addr.ward || cleanWardName(w.name) === cleanWardName(addr.ward)) || matchWard(addr.ward, wards.value))
+        : matchWard(addr.fullAddress, wards.value);
+
+      if (!matchedWard && (addr.ward || addr.phuongXa)) {
+        const wardName = addr.ward || addr.phuongXa;
+        matchedWard = { code: 'custom_' + Date.now(), name: wardName };
+        wards.value.unshift(matchedWard);
+      } else if (!matchedWard && addr.fullAddress) {
+        const parts = addr.fullAddress.split(',').map(s => s.trim()).filter(Boolean);
+        for (const part of parts) {
+          if (/^(phường|xã|thị trấn|p\.|x\.|tt\.)\s+/i.test(part)) {
+            matchedWard = { code: 'custom_' + Date.now(), name: part };
+            wards.value.unshift(matchedWard);
+            break;
+          }
+        }
+      }
+
+      if (matchedWard) {
+        const exactW = wards.value.find(w => w.code === matchedWard.code || w.name === matchedWard.name || cleanWardName(w.name) === cleanWardName(matchedWard.name)) || matchedWard;
+        shipping.value.selectedWard = exactW;
+      } else {
+        shipping.value.selectedWard = null;
+      }
+    } catch (e) {
+      console.error('Lỗi tải danh mục Xã/Phường:', e);
+      wards.value = [];
+      if (addr.ward || addr.phuongXa) {
+        const customW = { code: 'custom_err', name: addr.ward || addr.phuongXa };
+        wards.value = [customW];
+        shipping.value.selectedWard = customW;
+      } else {
+        shipping.value.selectedWard = null;
+      }
+    }
+
+    shipping.value.streetAddress = addr.street || extractStreetAddress(addr.fullAddress, exactP, shipping.value.selectedWard);
+  } else {
+    shipping.value.selectedProvince = null;
+    shipping.value.selectedWard = null;
+    shipping.value.streetAddress = addr.street || addr.fullAddress || '';
+  }
+
+  if (addr.fullAddress) {
+    shipping.value.fullAddress = addr.fullAddress;
+  } else {
+    updateFullAddress();
+  }
+
+  recalculateShipping();
+  syncCustomerDisplay();
+}
+
+async function fillCustomerDeliveryInfo() {
+  if (customerType.value === 'member' && activeCustomer.value) {
+    const addrs = activeCustomerAddresses.value;
+    if (addrs.length > 0) {
+      const defaultAddr = addrs.find(a => a.isDefault) || addrs[0];
+      await applyCustomerAddress(defaultAddr);
+    } else {
+      shipping.value.receiverName = activeCustomer.value.hoTen || '';
+      shipping.value.receiverPhone = activeCustomer.value.soDienThoai || '';
+      shipping.value.receiverEmail = activeCustomer.value.email || '';
+      if (activeCustomer.value.diaChiMacDinh && activeCustomer.value.diaChiMacDinh !== 'Chưa cập nhật địa chỉ') {
+        await applyCustomerAddress({ fullAddress: activeCustomer.value.diaChiMacDinh, isDefault: true });
+      }
+    }
+  } else {
+    if (guestName.value) shipping.value.receiverName = guestName.value;
+    if (guestPhone.value) shipping.value.receiverPhone = guestPhone.value;
+  }
+}
+
+function isAddressActive(addr) {
+  if (!addr) return false;
+  if (shipping.value.fullAddress && addr.fullAddress && shipping.value.fullAddress.trim() === addr.fullAddress.trim()) {
+    return true;
+  }
+  if (addr.street && shipping.value.streetAddress && addr.street.trim() === shipping.value.streetAddress.trim()) {
+    return true;
+  }
+  return false;
+}
+
+function openPosAddressBookModal() {
+  if (!activeCustomer.value) return;
+  posNewAddrForm.value = {
+    receiverName: activeCustomer.value.hoTen || '',
+    receiverPhone: activeCustomer.value.soDienThoai || '',
+    province: shipping.value.selectedProvince?.name || '',
+    ward: shipping.value.selectedWard?.name || '',
+    street: shipping.value.streetAddress || '',
+    isDefault: activeCustomerAddresses.value.length === 0
+  };
+  if (posNewAddrForm.value.province) {
+    handlePosModalProvinceChange();
+  }
+  showPosAddressModal.value = true;
+}
+
+async function handlePosModalProvinceChange() {
+  posModalWards.value = [];
+  if (!posNewAddrForm.value.province) return;
+  const pObj = provinces.value.find(p => p.name === posNewAddrForm.value.province || cleanProvinceName(p.name) === cleanProvinceName(posNewAddrForm.value.province));
+  if (pObj) {
+    try {
+      const res = await fetch(`https://provinces.open-api.vn/api/v2/p/${pObj.code}?depth=2`);
+      const data = await res.json();
+      posModalWards.value = data.wards || [];
+    } catch (e) {
+      posModalWards.value = [];
+    }
+  }
+}
+
+async function saveNewPosAddress() {
+  if (!activeCustomer.value) return;
+  if (!posNewAddrForm.value.street.trim() || !posNewAddrForm.value.province) {
+    alert('Vui lòng chọn Tỉnh/TP và nhập Số nhà, tên đường.');
+    return;
+  }
+
+  const pName = posNewAddrForm.value.province;
+  const wName = posNewAddrForm.value.ward || '';
+  const street = posNewAddrForm.value.street.trim();
+  const full = [street, wName, pName].filter(Boolean).join(', ');
+
+  const payload = {
+    tenNguoiNhan: posNewAddrForm.value.receiverName.trim() || activeCustomer.value.hoTen,
+    soDienThoaiNhan: posNewAddrForm.value.receiverPhone.trim() || activeCustomer.value.soDienThoai,
+    tinhThanhPho: pName,
+    phuongXa: wName,
+    diaChiChiTiet: street,
+    diaChiDayDu: full,
+    tenGoiNho: 'Nhà riêng',
+    laMacDinh: posNewAddrForm.value.isDefault || activeCustomerAddresses.value.length === 0
+  };
+
+  try {
+    const res = await customerService.createCustomerAddress(activeCustomer.value.id, payload);
+    const created = res.data || res.value || res;
+    
+    // Refresh addresses
+    const addrRes = await customerService.getCustomerAddresses(activeCustomer.value.id);
+    activeCustomer.value.danhSachDiaChi = addrRes.data || addrRes.value || addrRes || [];
+    customerAddressBookVersion.value++;
+
+    applyCustomerAddress(created || payload);
+    alert('Đã thêm địa chỉ vào sổ địa chỉ của khách hàng!');
+  } catch (err) {
+    console.error('Lỗi lưu địa chỉ POS:', err);
+    alert('Không thể lưu địa chỉ lên máy chủ.');
+  }
+}
+
+async function setCustomerDefaultAddress(idxOrAddr) {
+  if (!activeCustomer.value) return;
+  const addr = typeof idxOrAddr === 'object' ? idxOrAddr : activeCustomerAddresses.value[idxOrAddr];
+  if (!addr || !addr.id) return;
+  try {
+    await customerService.setDefaultCustomerAddress(activeCustomer.value.id, addr.id);
+    const addrRes = await customerService.getCustomerAddresses(activeCustomer.value.id);
+    activeCustomer.value.danhSachDiaChi = addrRes.data || addrRes.value || addrRes || [];
+    customerAddressBookVersion.value++;
+  } catch (err) {
+    console.error('Lỗi đặt địa chỉ mặc định POS:', err);
+  }
+}
+
+async function deleteCustomerAddress(idxOrAddr) {
+  if (!activeCustomer.value) return;
+  if (!confirm('Bạn có chắc muốn xóa địa chỉ này khỏi sổ địa chỉ của khách hàng?')) return;
+  const addr = typeof idxOrAddr === 'object' ? idxOrAddr : activeCustomerAddresses.value[idxOrAddr];
+  if (!addr || !addr.id) return;
+  try {
+    await customerService.deleteCustomerAddress(activeCustomer.value.id, addr.id);
+    const addrRes = await customerService.getCustomerAddresses(activeCustomer.value.id);
+    activeCustomer.value.danhSachDiaChi = addrRes.data || addrRes.value || addrRes || [];
+    customerAddressBookVersion.value++;
+  } catch (err) {
+    console.error('Lỗi xóa địa chỉ POS:', err);
+  }
+}
+
+async function saveCurrentAddressToBook() {
+  if (!activeCustomer.value) {
+    alert('Vui lòng chọn khách hàng thành viên để lưu sổ địa chỉ.');
+    return;
+  }
+  if (!shipping.value.streetAddress || !shipping.value.selectedProvince) {
+    alert('Vui lòng chọn Tỉnh/Thành phố và nhập Số nhà, tên đường trước khi lưu.');
+    return;
+  }
+
+  const pName = shipping.value.selectedProvince.name;
+  const wName = shipping.value.selectedWard?.name || '';
+  const street = shipping.value.streetAddress.trim();
+  const full = shipping.value.fullAddress;
+
+  const payload = {
+    tenNguoiNhan: shipping.value.receiverName.trim() || activeCustomer.value.hoTen,
+    soDienThoaiNhan: shipping.value.receiverPhone.trim() || activeCustomer.value.soDienThoai,
+    tinhThanhPho: pName,
+    phuongXa: wName,
+    diaChiChiTiet: street,
+    diaChiDayDu: full,
+    tenGoiNho: 'Nhà riêng',
+    laMacDinh: activeCustomerAddresses.value.length === 0
+  };
+
+  try {
+    await customerService.createCustomerAddress(activeCustomer.value.id, payload);
+    const addrRes = await customerService.getCustomerAddresses(activeCustomer.value.id);
+    activeCustomer.value.danhSachDiaChi = addrRes.data || addrRes.value || addrRes || [];
+    customerAddressBookVersion.value++;
+    alert(`🎉 Đã lưu địa chỉ vào sổ địa chỉ của "${activeCustomer.value.hoTen}"!`);
+  } catch (err) {
+    console.error('Lỗi lưu địa chỉ POS:', err);
+    alert('Không thể lưu địa chỉ lên máy chủ.');
+  }
+}
+
+async function enableDeliveryMode() {
+  shipping.value.isDelivery = true;
+  await fillCustomerDeliveryInfo();
+  recalculateShipping();
+  syncCustomerDisplay();
+}
 
 // Filter customer autocomplete
 const filteredCustomersList = computed(() => {
@@ -1703,6 +3235,15 @@ function saveOldQty(item) {
 
 // Add Product Active Variant to POS Cart
 async function addProductToCart(product) {
+  if (!activeShift.value) {
+    const hasShift = await checkActiveShift();
+    if (!hasShift) {
+      alert('Chưa mở ca bán hàng! Vui lòng mở ca bán hàng trước khi chọn mua sản phẩm.');
+      showNoShiftModal.value = true;
+      return;
+    }
+  }
+
   const variant = getSelectedVariant(product);
   if (!variant) return;
 
@@ -1734,6 +3275,7 @@ async function addProductToCart(product) {
       lastQuantity: 1
     });
   }
+  syncCustomerDisplay();
 }
 
 // Multi-tabs managers
@@ -1785,6 +3327,8 @@ function getTabLabel(tab) {
 
 function switchTab(id) {
   activeTabId.value = id;
+  syncWardsForActiveTab();
+  syncCustomerDisplay();
 }
 
 function addNewTab() {
@@ -1793,25 +3337,11 @@ function addNewTab() {
     return;
   }
   const nextId = Math.max(...tabs.value.map(t => t.id), 0) + 1;
-  tabs.value.push({
-    id: nextId,
-    name: `Hóa đơn ${tabs.value.length + 1}`,
-    cart: [],
-    selectedCustomerId: null,
-    customerCash: null,
-    customerType: 'guest',
-    guestName: '',
-    guestPhone: '',
-    billingForm: {
-      paymentMethod: 'Tiền mặt',
-      note: '',
-      discount: 0,
-      voucherCode: '',
-      appliedVoucher: null
-    }
-  });
+  tabs.value.push(createDefaultTab(nextId, `Hóa đơn ${tabs.value.length + 1}`));
   reindexTabNames();
   activeTabId.value = nextId;
+  syncWardsForActiveTab();
+  syncCustomerDisplay();
 }
 
 async function removeTab(id) {
@@ -1850,6 +3380,7 @@ async function removeTab(id) {
     }
     // Sync reservations with DB
     syncReservationsWithDb();
+    syncCustomerDisplay();
   }
 }
 
@@ -1863,6 +3394,7 @@ async function removeFromCart(item) {
     }
     // Sync reservations with DB
     syncReservationsWithDb();
+    syncCustomerDisplay();
   }
 }
 
@@ -1878,6 +3410,7 @@ async function increaseQty(item) {
     item.quantity++;
     item.lastQuantity = item.quantity;
     item.stock = getLocalVariantStock(item.variantId);
+    syncCustomerDisplay();
   }
 }
 
@@ -1888,6 +3421,7 @@ async function decreaseQty(item) {
       item.quantity--;
       item.lastQuantity = item.quantity;
       item.stock = getLocalVariantStock(item.variantId);
+      syncCustomerDisplay();
     }
   } else {
     await removeFromCart(item);
@@ -1911,6 +3445,7 @@ async function updateQty(item) {
   if (success) {
     item.lastQuantity = newQty;
     item.stock = getLocalVariantStock(item.variantId);
+    syncCustomerDisplay();
   } else {
     // Revert quantity if stock adjust fails
     item.quantity = oldQty;
@@ -1938,6 +3473,7 @@ async function clearCart() {
     cart.value = [];
     // Sync reservations with DB
     syncReservationsWithDb();
+    syncCustomerDisplay();
   }
 }
 
@@ -1946,19 +3482,33 @@ function handleCustomerInput() {
   showCustomerDropdown.value = true;
   if (!customerQuery.value) {
     selectedCustomerId.value = null;
+    syncCustomerDisplay();
   }
 }
 
-function selectCustomer(cust) {
+async function selectCustomer(cust) {
   selectedCustomerId.value = cust.id;
   customerQuery.value = `${cust.hoTen} (${cust.soDienThoai || 'Không SĐT'})`;
   showCustomerDropdown.value = false;
+  await fillCustomerDeliveryInfo();
+  syncCustomerDisplay();
 }
 
 function clearSelectedCustomer() {
   selectedCustomerId.value = null;
   customerQuery.value = '';
   showCustomerDropdown.value = false;
+  if (shipping.value.isDelivery) {
+    shipping.value.receiverName = '';
+    shipping.value.receiverPhone = '';
+    shipping.value.receiverEmail = '';
+    shipping.value.selectedProvince = null;
+    shipping.value.selectedWard = null;
+    shipping.value.streetAddress = '';
+    shipping.value.fullAddress = '';
+    recalculateShipping();
+  }
+  syncCustomerDisplay();
 }
 
 // Quick customer registration
@@ -2016,7 +3566,31 @@ function openVoucherModal() {
   showVoucherModal.value = true;
 }
 
+const currentCustomerRank = computed(() => {
+  if (customerType.value !== 'member' || !selectedCustomerId.value) return 'BRONZE';
+  const cust = customerList.value.find(c => c.id === selectedCustomerId.value);
+  return cust?.hangThanhVien ? cust.hangThanhVien.toUpperCase() : 'BRONZE';
+});
+
+function isRankEligibleForVoucher(requiredRank, customerRank) {
+  if (!requiredRank || requiredRank === 'ALL') return true;
+  const weights = { BRONZE: 0, SILVER: 1, GOLD: 2, DIAMOND: 3 };
+  const reqWeight = weights[(requiredRank || '').toUpperCase()] || 0;
+  const custWeight = weights[(customerRank || 'BRONZE').toUpperCase()] || 0;
+  return custWeight >= reqWeight;
+}
+
 function selectVoucherDirect(voucher) {
+  const custRank = currentCustomerRank.value;
+  if (!isRankEligibleForVoucher(voucher.hangThanhVienApDung, custRank)) {
+    alert(`⚠️ Mã giảm giá này chỉ dành riêng cho hội viên hạng ${voucher.hangThanhVienApDung} trở lên! (Khách hiện tại: ${custRank})`);
+    return;
+  }
+  if (cartTotal.value < voucher.donToiThieu) {
+    alert(`Không đủ điều kiện! Mã này chỉ áp dụng cho đơn từ ${formatPrice(voucher.donToiThieu)}.`);
+    return;
+  }
+
   billingForm.value.appliedVoucher = voucher;
   billingForm.value.voucherCode = voucher.maVoucher;
   isVoucherManuallyApplied.value = true;
@@ -2034,6 +3608,12 @@ function applyVoucherByCode() {
   const voucher = activeVouchers.value.find(v => v.maVoucher.toUpperCase() === code);
   if (!voucher) {
     alert(`Mã giảm giá "${code}" không hợp lệ hoặc đã hết hạn.`);
+    return;
+  }
+
+  const custRank = currentCustomerRank.value;
+  if (!isRankEligibleForVoucher(voucher.hangThanhVienApDung, custRank)) {
+    alert(`⚠️ Mã giảm giá "${code}" chỉ dành riêng cho hội viên hạng ${voucher.hangThanhVienApDung} trở lên! (Khách hiện tại: ${custRank})`);
     return;
   }
   
@@ -2093,6 +3673,10 @@ const memberDiscountAmount = computed(() => {
 const voucherDiscount = computed(() => {
   const v = billingForm.value.appliedVoucher;
   if (!v) return 0;
+  const custRank = currentCustomerRank.value;
+  if (!isRankEligibleForVoucher(v.hangThanhVienApDung, custRank)) {
+    return 0;
+  }
   if (cartTotal.value < v.donToiThieu) {
     return 0;
   }
@@ -2108,19 +3692,74 @@ const voucherDiscount = computed(() => {
   return Math.min(disc, cartTotal.value);
 });
 
+const calculatedShippingFee = computed(() => {
+  if (!shipping.value || !shipping.value.isDelivery) return 0;
+  return shipping.value.shippingFee || 0;
+});
+
 const finalTotal = computed(() => {
   const discountVal = billingForm.value.discount || 0;
   const voucherVal = voucherDiscount.value;
   const memberVal = memberDiscountAmount.value;
-  return Math.max(cartTotal.value - discountVal - voucherVal - memberVal, 0);
+  const subtotal = Math.max(cartTotal.value - discountVal - voucherVal - memberVal, 0);
+  if (shipping.value.isDelivery) {
+    return subtotal + calculatedShippingFee.value;
+  }
+  return subtotal;
 });
 
 const changeAmount = computed(() => {
-  if (billingForm.value.paymentMethod !== 'Tiền mặt' || !customerCash.value) return 0;
+  if (shipping.value.isDelivery && shipping.value.paymentMode === 'COD') return 0;
+  if (isSplitPayment.value) {
+    if (customerCash.value === null || customerCash.value === undefined) return 0;
+    return customerCash.value - splitCashAmount.value;
+  }
+  if (billingForm.value.paymentMethod !== 'Tiền mặt' || customerCash.value === null || customerCash.value === undefined) return 0;
   return customerCash.value - finalTotal.value;
 });
 
-// Auto apply best voucher logic
+const isCashInsufficient = computed(() => {
+  if (shipping.value.isDelivery && shipping.value.paymentMode === 'COD') return false;
+  if (billingForm.value.paymentMethod === 'Tiền mặt') {
+    return changeAmount.value < 0;
+  }
+  if (isSplitPayment.value) {
+    return changeAmount.value < 0;
+  }
+  return false;
+});
+
+// Auto-fill customerCash with finalTotal or splitCashAmount when total changes or payment method changes
+watch(
+  [() => finalTotal.value, () => billingForm.value.paymentMethod],
+  ([newTotal, newMethod], [oldTotal, oldMethod]) => {
+    if (newMethod === 'Tiền mặt') {
+      if (customerCash.value === null || customerCash.value === undefined || customerCash.value === oldTotal || newMethod !== oldMethod) {
+        customerCash.value = newTotal;
+      }
+    } else if (newMethod === 'Kết hợp (Tiền mặt + Chuyển khoản)') {
+      if (billingForm.value.splitCashAmount === null || billingForm.value.splitCashAmount === undefined || billingForm.value.splitCashAmount > newTotal || newMethod !== oldMethod) {
+        billingForm.value.splitCashAmount = Math.floor(newTotal / 2);
+      }
+      if (customerCash.value === null || customerCash.value === undefined || customerCash.value === oldTotal || newMethod !== oldMethod) {
+        customerCash.value = billingForm.value.splitCashAmount;
+      }
+    }
+  },
+  { immediate: true }
+);
+
+function getCheckoutBtnText() {
+  if (shipping.value.isDelivery) {
+    if (shipping.value.paymentMode === 'COD') return '📦 Tạo đơn & Giao COD';
+    if (isSplitPayment.value) return '🚚 Thu tiền mặt & Xuất QR';
+    return '🚚 Thanh toán & Giao hàng';
+  }
+  if (isSplitPayment.value) return '⚡ Thu tiền mặt & Quét QR';
+  return 'Thanh toán & Xuất hóa đơn';
+}
+
+// Auto apply best voucher logic based on customer target & max savings
 function autoApplyBestVoucher() {
   if (activeVouchers.value.length === 0 || cartTotal.value === 0) {
     billingForm.value.appliedVoucher = null;
@@ -2128,10 +3767,28 @@ function autoApplyBestVoucher() {
     return;
   }
   
+  const custRank = currentCustomerRank.value;
   let bestVoucher = null;
   let maxDiscount = -1;
+  const now = new Date();
   
   activeVouchers.value.forEach(v => {
+    // 1. Check rank eligibility
+    if (!isRankEligibleForVoucher(v.hangThanhVienApDung, custRank)) {
+      return;
+    }
+    // 2. Check remaining quantity
+    if (v.soLuong !== undefined && v.soLuong !== null && v.soLuong <= 0) {
+      return;
+    }
+    // 3. Check start and end dates
+    if (v.ngayBatDau && new Date(v.ngayBatDau) > now) {
+      return;
+    }
+    if (v.ngayKetThuc && new Date(v.ngayKetThuc) < now) {
+      return;
+    }
+    // 4. Check minimum order subtotal
     if (cartTotal.value >= v.donToiThieu) {
       let disc = 0;
       if (v.loaiVoucher === 1) { // cash
@@ -2160,14 +3817,26 @@ function autoApplyBestVoucher() {
   }
 }
 
+function applyBestVoucherFromModal() {
+  isVoucherManuallyApplied.value = false;
+  autoApplyBestVoucher();
+  showVoucherModal.value = false;
+  if (billingForm.value.appliedVoucher) {
+    alert(`✨ Đã tự động chọn mã giảm giá tốt nhất: ${billingForm.value.appliedVoucher.maVoucher} (-${formatPrice(voucherDiscount.value)})`);
+  } else {
+    alert('Không tìm thấy mã giảm giá nào phù hợp với đơn hàng và hạng hội viên hiện tại.');
+  }
+}
+
 // Watch cart total or selected customer to auto-apply best eligible voucher
 watch([cartTotal, selectedCustomerId, customerType], () => {
+  const custRank = currentCustomerRank.value;
   if (!isVoucherManuallyApplied.value) {
     autoApplyBestVoucher();
   } else {
-    // If manually applied, verify if still eligible
+    // If manually applied, verify if still eligible for new cart total or new customer rank
     const v = billingForm.value.appliedVoucher;
-    if (v && cartTotal.value < v.donToiThieu) {
+    if (v && (cartTotal.value < v.donToiThieu || !isRankEligibleForVoucher(v.hangThanhVienApDung, custRank))) {
       billingForm.value.appliedVoucher = null;
       billingForm.value.voucherCode = '';
       isVoucherManuallyApplied.value = false;
@@ -2176,34 +3845,142 @@ watch([cartTotal, selectedCustomerId, customerType], () => {
   }
 });
 
+// Watch shipping properties to recalculate fees automatically
+watch(
+  [() => shipping.value.shippingCarrier, () => cartTotal.value, () => shipping.value.selectedProvince, () => shipping.value.isManualShippingFee],
+  () => {
+    recalculateShipping();
+  }
+);
+
 // POS Checkout execution
 async function submitCheckout() {
+  if (!activeShift.value) {
+    const hasShift = await checkActiveShift();
+    if (!hasShift) {
+      alert('Chưa mở ca bán hàng! Vui lòng mở ca bán hàng trước khi thực hiện thanh toán.');
+      showNoShiftModal.value = true;
+      return;
+    }
+  }
+
   if (cart.value.length === 0) return;
+
+  const isDeliv = shipping.value.isDelivery;
   
-  if (billingForm.value.paymentMethod === 'Tiền mặt' && changeAmount.value < 0) {
+  if (isDeliv) {
+    if (!shipping.value.receiverName || !shipping.value.receiverName.trim()) {
+      alert('Vui lòng nhập Họ tên người nhận hàng!');
+      return;
+    }
+    if (!shipping.value.receiverPhone || !shipping.value.receiverPhone.trim()) {
+      alert('Vui lòng nhập Số điện thoại người nhận hàng!');
+      return;
+    }
+    if (!shipping.value.selectedProvince) {
+      alert('Vui lòng chọn Tỉnh / Thành phố nhận hàng!');
+      return;
+    }
+    if (!shipping.value.streetAddress || !shipping.value.streetAddress.trim()) {
+      alert('Vui lòng nhập Số nhà, tên đường nhận hàng!');
+      return;
+    }
+    updateFullAddress();
+  }
+  
+  const isPaidAtCounterCash = (!isDeliv && billingForm.value.paymentMethod === 'Tiền mặt') || 
+    (isDeliv && shipping.value.paymentMode === 'PAID_COUNTER' && billingForm.value.paymentMethod === 'Tiền mặt');
+
+  if (isPaidAtCounterCash && changeAmount.value < 0) {
     alert('Không thể thanh toán! Số tiền mặt khách đưa chưa đủ.');
     return;
+  }
+
+  if (isSplitPayment.value) {
+    if (splitCashAmount.value <= 0) {
+      alert('Vui lòng nhập số tiền mặt lớn hơn 0 hoặc chọn thanh toán Chuyển khoản VietQR!');
+      return;
+    }
+    if (splitTransferAmount.value <= 0) {
+      alert('Số tiền chuyển khoản còn lại là 0đ. Vui lòng chọn thanh toán Tiền mặt!');
+      return;
+    }
+    if (changeAmount.value < 0) {
+      alert('Không thể thanh toán! Số tiền mặt khách đưa chưa đủ số tiền mặt cần thu (' + formatPrice(splitCashAmount.value) + ').');
+      return;
+    }
   }
   
   checkingOut.value = true;
   
   const isMember = customerType.value === 'member';
   const selectedCust = isMember ? activeCustomer.value : null;
+
+  let deliveryAddr = 'Mua trực tiếp tại quầy';
+  let custName = isMember 
+    ? (selectedCust ? selectedCust.hoTen : 'Khách lẻ') 
+    : (guestName.value.trim() || 'Khách lẻ');
+  let custPhone = isMember 
+    ? (selectedCust ? selectedCust.soDienThoai : '') 
+    : guestPhone.value.trim();
+  let custEmail = isMember ? (selectedCust?.email || '') : (shipping.value.receiverEmail || '');
+
+  let finalPaymentMethod = billingForm.value.paymentMethod;
+  let orderStatus = 3; // Default complete for direct POS
+
+  if (isDeliv) {
+    const carrierLabel = shipping.value.shippingCarrier === 'OTHER'
+      ? (shipping.value.customCarrierName?.trim() || 'Tự giao hàng / Khác')
+      : shipping.value.shippingCarrier;
+    deliveryAddr = `${shipping.value.fullAddress} (Vận chuyển: ${carrierLabel} - Phí: ${calculatedShippingFee.value}đ)`;
+    custName = shipping.value.receiverName.trim();
+    custPhone = shipping.value.receiverPhone.trim();
+    if (shipping.value.receiverEmail && shipping.value.receiverEmail.trim()) {
+      custEmail = shipping.value.receiverEmail.trim();
+    }
+
+    if (shipping.value.paymentMode === 'COD') {
+      finalPaymentMethod = 'COD';
+      orderStatus = 0; // Chờ xác nhận / đóng gói giao
+    } else {
+      if (billingForm.value.paymentMethod === 'Chuyển khoản VietQR') {
+        orderStatus = 0; // Chờ quét QR
+      } else if (isSplitPayment.value) {
+        finalPaymentMethod = `Kết hợp (TM: ${formatPriceSimple(splitCashAmount.value)}đ, CK: ${formatPriceSimple(splitTransferAmount.value)}đ)`;
+        orderStatus = 0; // Chờ quét QR
+      } else {
+        orderStatus = 1; // Chờ giao hàng (Tiền mặt đã thu xong tại quầy)
+      }
+    }
+  } else {
+    if (billingForm.value.paymentMethod === 'Chuyển khoản VietQR') {
+      orderStatus = 0;
+    } else if (isSplitPayment.value) {
+      finalPaymentMethod = `Kết hợp (TM: ${formatPriceSimple(splitCashAmount.value)}đ, CK: ${formatPriceSimple(splitTransferAmount.value)}đ)`;
+      orderStatus = 0;
+    } else {
+      orderStatus = 3;
+    }
+  }
+
+  let finalNote = billingForm.value.note || '';
+  if (isDeliv && shipping.value.shippingNote && shipping.value.shippingNote.trim()) {
+    finalNote = finalNote ? `${finalNote} | Giao hàng: ${shipping.value.shippingNote.trim()}` : `Giao hàng: ${shipping.value.shippingNote.trim()}`;
+  }
+
   const checkoutPayload = {
-    customerName: isMember 
-      ? (selectedCust ? selectedCust.hoTen : 'Khách lẻ') 
-      : (guestName.value.trim() || 'Khách lẻ'),
-    customerPhone: isMember 
-      ? (selectedCust ? selectedCust.soDienThoai : '') 
-      : guestPhone.value.trim(),
-    deliveryAddress: 'Mua trực tiếp tại quầy',
-    paymentMethod: billingForm.value.paymentMethod,
-    note: billingForm.value.note,
+    customerName: custName,
+    customerPhone: custPhone,
+    email: custEmail,
+    deliveryAddress: deliveryAddr,
+    paymentMethod: finalPaymentMethod,
+    note: finalNote,
     customerUserId: isMember ? selectedCustomerId.value : null,
     staffUserId: authStore.user?.id || 1, // Logged-in staff ID or fallback
-    status: 3, // Immediately Completed
+    status: orderStatus,
     voucherCode: billingForm.value.appliedVoucher ? billingForm.value.appliedVoucher.maVoucher : '',
     manualDiscount: billingForm.value.discount || 0,
+    shippingFee: isDeliv ? calculatedShippingFee.value : 0,
     orderDetails: cart.value.map(item => ({
       productVariantId: item.variantId,
       quantity: item.quantity
@@ -2217,21 +3994,54 @@ async function submitCheckout() {
     if (adminDataBcChannel) {
       adminDataBcChannel.postMessage({ type: 'ORDER_UPDATED' });
     }
+
+    if (isDeliv && isMember && activeCustomer.value && shipping.value.streetAddress && shipping.value.selectedProvince) {
+      try {
+        const pName = shipping.value.selectedProvince.name;
+        const wName = shipping.value.selectedWard?.name || '';
+        const street = shipping.value.streetAddress.trim();
+        const full = shipping.value.fullAddress;
+        const saved = localStorage.getItem(`cust_addrs_${activeCustomer.value.id}`);
+        let currentList = [];
+        if (saved) {
+          try { currentList = JSON.parse(saved); } catch (e) { currentList = []; }
+        }
+        const exists = currentList.some(a => a.fullAddress === full || (a.street === street && a.province === pName));
+        if (!exists) {
+          currentList.unshift({
+            receiverName: shipping.value.receiverName || activeCustomer.value.hoTen,
+            receiverPhone: shipping.value.receiverPhone || activeCustomer.value.soDienThoai,
+            province: pName,
+            ward: wName,
+            street: street,
+            fullAddress: full,
+            isDefault: currentList.length === 0
+          });
+          localStorage.setItem(`cust_addrs_${activeCustomer.value.id}`, JSON.stringify(currentList));
+          customerAddressBookVersion.value++;
+        }
+      } catch (e) {}
+    }
     
     // Save context for receipt display
     checkoutOrder.value = {
       ...savedOrder,
       discount: billingForm.value.discount || 0,
       cashGiven: customerCash.value || 0,
-      changeAmt: changeAmount.value >= 0 ? changeAmount.value : 0
+      changeAmt: changeAmount.value >= 0 ? changeAmount.value : 0,
+      splitCashAmount: isSplitPayment.value ? splitCashAmount.value : null,
+      splitTransferAmount: isSplitPayment.value ? splitTransferAmount.value : null
     };
     
-    if (billingForm.value.paymentMethod === 'Chuyển khoản VietQR') {
+    const requiresVietQr = (billingForm.value.paymentMethod === 'Chuyển khoản VietQR' || isSplitPayment.value) && 
+      (!isDeliv || shipping.value.paymentMode === 'PAID_COUNTER');
+
+    if (requiresVietQr) {
       // Trigger VietQR modal
       qrLoadError.value = false;
       showVietQRModal.value = true;
     } else {
-      // Direct cash payment: open receipt print directly
+      // Cash or COD: open receipt print directly
       showReceiptModal.value = true;
     }
   } catch (error) {
@@ -2251,9 +4061,24 @@ function handleQRError() {
   qrLoadError.value = true;
 }
 
-function confirmVietQRPayment() {
-  showVietQRModal.value = false;
-  showReceiptModal.value = true;
+async function confirmVietQRPayment() {
+  if (!checkoutOrder.value) return;
+  try {
+    if (checkoutOrder.value.status === 0) {
+      const isDeliv = isOrderDelivery(checkoutOrder.value);
+      const targetStatus = isDeliv ? 1 : 3;
+      await orderService.updateOrderStatus(checkoutOrder.value.id, { status: targetStatus });
+      checkoutOrder.value.status = targetStatus;
+      if (adminDataBcChannel) {
+        adminDataBcChannel.postMessage({ type: 'ORDER_UPDATED' });
+      }
+    }
+  } catch (e) {
+    console.error("Lỗi khi xác nhận hoàn thành đơn hàng VietQR:", e);
+  } finally {
+    showVietQRModal.value = false;
+    showReceiptModal.value = true;
+  }
 }
 
 // Payment adjustment & Cancellation logic inside QR Modal
@@ -2262,12 +4087,13 @@ const guestCashInQR = ref(null);
 
 const changeAmountInQR = computed(() => {
   if (!guestCashInQR.value || !checkoutOrder.value) return 0;
-  return guestCashInQR.value - checkoutOrder.value.totalAmount;
+  const grandTotal = (checkoutOrder.value.totalAmount || 0) + getOrderShippingFee(checkoutOrder.value);
+  return guestCashInQR.value - grandTotal;
 });
 
 function triggerSwitchToCash() {
   showCashConfirmInQR.value = true;
-  guestCashInQR.value = checkoutOrder.value.totalAmount;
+  guestCashInQR.value = (checkoutOrder.value?.totalAmount || 0) + getOrderShippingFee(checkoutOrder.value);
 }
 
 async function cancelVietQROrder() {
@@ -2282,7 +4108,8 @@ async function cancelVietQROrder() {
     alert("Đã hủy giao dịch chuyển khoản. Hóa đơn gốc đã được chuyển trạng thái hủy và khôi phục số lượng tồn kho sản phẩm.");
   } catch (error) {
     console.error("Lỗi khi hủy đơn hàng:", error);
-    alert("Hủy giao dịch chuyển khoản trên cơ sở dữ liệu thất bại.");
+    const msg = error.response?.data?.message || error.message || "";
+    alert("Hủy giao dịch chuyển khoản trên cơ sở dữ liệu thất bại: " + msg);
   } finally {
     showVietQRModal.value = false;
     showCashConfirmInQR.value = false;
@@ -2299,14 +4126,20 @@ async function confirmSwitchToCash() {
   }
 
   try {
-    // Update payment method to Cash
+    // Update payment method to Cash & status to Completed (3) or Waiting delivery (1)
+    const isDeliv = isOrderDelivery(checkoutOrder.value);
+    const targetStatus = isDeliv ? 1 : 3;
     await orderService.updateOrderPaymentMethod(checkoutOrder.value.id, { paymentMethod: 'Tiền mặt' });
+    if (checkoutOrder.value.status === 0) {
+      await orderService.updateOrderStatus(checkoutOrder.value.id, { status: targetStatus });
+    }
     if (adminDataBcChannel) {
       adminDataBcChannel.postMessage({ type: 'ORDER_UPDATED' });
     }
     
     // Update local print state variables
     checkoutOrder.value.paymentMethod = 'Tiền mặt';
+    checkoutOrder.value.status = targetStatus;
     checkoutOrder.value.cashGiven = guestCashInQR.value;
     checkoutOrder.value.changeAmt = changeAmountInQR.value;
     
@@ -2534,6 +4367,15 @@ function playBeepSound(type = 'success') {
 
 // Handlers for manual scan input & camera scan success
 async function handleBarcodeScan() {
+  if (!activeShift.value) {
+    const hasShift = await checkActiveShift();
+    if (!hasShift) {
+      alert('Chưa mở ca bán hàng! Vui lòng mở ca bán hàng trước khi quét mã vạch.');
+      showNoShiftModal.value = true;
+      return;
+    }
+  }
+
   const code = (barcodeInput.value || '').trim();
   if (!code) return;
   
@@ -2601,11 +4443,20 @@ async function addVariantBySkuCode(rawCode) {
       lastQuantity: 1
     });
   }
+  syncCustomerDisplay();
   return true;
 }
 
 // Laptop camera scanning toggle and callbacks
-function toggleCameraScanner() {
+async function toggleCameraScanner() {
+  if (!activeShift.value) {
+    const hasShift = await checkActiveShift();
+    if (!hasShift) {
+      alert('Chưa mở ca bán hàng! Vui lòng mở ca bán hàng trước khi dùng camera quét mã.');
+      showNoShiftModal.value = true;
+      return;
+    }
+  }
   if (showCamera.value) {
     stopCamera();
   } else {
@@ -3507,23 +5358,24 @@ function stopCamera() {
 /* Payment selection */
 .payment-radios-pos {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.35rem;
 }
 
 .pay-radio-card {
   border: 1px solid #cbd5e1;
-  border-radius: 10px;
-  padding: 0.6rem;
-  font-size: 0.82rem;
+  border-radius: 8px;
+  padding: 0.5rem 0.35rem;
+  font-size: 0.76rem;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
+  gap: 0.25rem;
   cursor: pointer;
   background-color: #f8fafc;
   transition: all 0.2s;
+  white-space: nowrap;
 }
 
 .pay-radio-card input {
@@ -3532,8 +5384,202 @@ function stopCamera() {
 
 .pay-radio-card.active {
   border-color: #2563eb;
-  background-color: rgba(37, 99, 235, 0.05);
+  background-color: rgba(37, 99, 235, 0.08);
   color: #2563eb;
+  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.15);
+}
+
+/* Split Payment Configuration */
+.split-payment-config-box {
+  background: #f0fdf4;
+  border: 1.5px solid #86efac;
+  border-radius: 10px;
+  padding: 0.65rem 0.75rem;
+  margin-top: 0.4rem;
+}
+
+.quick-cash-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.quick-chip-btn {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 0.2rem 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.quick-chip-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+.quick-chip-btn:active {
+  transform: scale(0.95);
+  background: #e2e8f0;
+}
+
+/* Address Book Chips & Quick Save Styles */
+.pos-address-chips-box {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 0.4rem 0.6rem;
+  margin-bottom: 0.35rem;
+}
+
+.pos-chips-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #1e40af;
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.pos-address-chips-scroll {
+  display: flex;
+  gap: 0.35rem;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.pos-addr-chip-btn {
+  background: #ffffff;
+  border: 1px solid #93c5fd;
+  border-radius: 6px;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.72rem;
+  color: #1e293b;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pos-addr-chip-btn:hover {
+  background: #dbeafe;
+  border-color: #3b82f6;
+}
+
+.pos-addr-chip-btn.active {
+  background: #2563eb;
+  border-color: #1d4ed8;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.chip-badge-def {
+  background: #10b981;
+  color: #ffffff;
+  font-size: 0.6rem;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+.pos-addr-chip-btn.active .chip-badge-def {
+  background: #ffffff;
+  color: #10b981;
+}
+
+.chip-addr-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pos-full-addr-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  background: #ffffff;
+  border: 1px dashed #cbd5e1;
+  border-radius: 6px;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.72rem;
+  color: #475569;
+}
+
+.pos-full-addr-txt {
+  flex-grow: 1;
+}
+
+.btn-save-addr-quick {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+  border-radius: 4px;
+  padding: 0.15rem 0.45rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.btn-save-addr-quick:hover {
+  background: #e2e8f0;
+  color: #2563eb;
+  border-color: #93c5fd;
+}
+
+.btn-use-addr-pos {
+  background: #2563eb;
+  color: #ffffff;
+  border: none;
+  border-radius: 4px;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-use-addr-pos:hover {
+  background: #1d4ed8;
+}
+
+.btn-def-addr-pos {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 0.2rem 0.45rem;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.btn-def-addr-pos:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.btn-del-addr-pos {
+  background: transparent;
+  color: #ef4444;
+  border: 1px solid #fecaca;
+  border-radius: 4px;
+  padding: 0.2rem 0.45rem;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.btn-del-addr-pos:hover {
+  background: #fee2e2;
 }
 
 /* Summary breakdown */
@@ -4057,18 +6103,99 @@ function stopCamera() {
   background-color: #f8fafc;
 }
 
+.voucher-item-card-pos.active-applied {
+  border: 2px solid #10b981;
+  background-color: #f0fdf4;
+}
+
+.btn-auto-apply-modal {
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  color: white;
+  border: none;
+  padding: 0.4rem 0.8rem;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.2s;
+}
+
+.btn-auto-apply-modal:hover {
+  opacity: 0.9;
+}
+
 .v-card-left {
   background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
   color: white;
-  width: 120px;
+  width: 125px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: 0.85rem 0.5rem;
   flex-shrink: 0;
   text-align: center;
   gap: 0.35rem;
+}
+
+.v-card-left.tier-bg-diamond {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+}
+
+.v-card-left.tier-bg-gold {
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+}
+
+.v-card-left.tier-bg-silver {
+  background: linear-gradient(135deg, #64748b 0%, #475569 100%);
+}
+
+.v-card-left.tier-bg-all {
+  background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
+}
+
+.voucher-tier-badge {
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.voucher-tier-badge.tier-diamond {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.voucher-tier-badge.tier-gold {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.voucher-tier-badge.tier-silver {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.voucher-tier-badge.tier-all {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+.btn-applied-v-tag {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  background-color: #10b981;
+  color: white;
+  padding: 0.35rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 
 .v-card-icon {
@@ -4639,6 +6766,136 @@ function stopCamera() {
   font-weight: bold;
   font-size: 0.9rem;
   margin: 0;
+}
+
+/* Delivery Section Styles for POS */
+.delivery-toggle-container {
+  display: flex;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 10px;
+  gap: 4px;
+  margin-top: 0.25rem;
+}
+
+.delivery-toggle-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.delivery-toggle-btn.active {
+  background: #ffffff;
+  color: #2563eb;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.delivery-details-box {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 0.85rem;
+  margin-top: -0.25rem;
+  margin-bottom: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.delivery-carriers-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.carrier-radio-card-pos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.6rem 0.75rem;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  position: relative;
+}
+
+.carrier-radio-card-pos:hover {
+  border-color: #94a3b8;
+  background: #f8fafc;
+}
+
+.carrier-radio-card-pos.active {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.carrier-header-pos {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.carrier-name-pos {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.carrier-time-pos {
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.carrier-fee-badge-pos {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #2563eb;
+  margin-top: 0.2rem;
+}
+
+.delivery-payment-modes {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+}
+
+.deliv-pay-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.65rem;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+  transition: all 0.15s ease;
+}
+
+.deliv-pay-card.active {
+  border-color: #10b981;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.deliv-pay-card input[type="radio"] {
+  display: none;
 }
 </style>
 

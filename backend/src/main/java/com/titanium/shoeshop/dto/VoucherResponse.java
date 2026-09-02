@@ -21,4 +21,5 @@ public class VoucherResponse {
     private LocalDateTime ngayBatDau;
     private LocalDateTime ngayKetThuc;
     private Integer trangThai; // 1: Active, 0: Disabled
+    private String hangThanhVienApDung;
 }

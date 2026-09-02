@@ -12,4 +12,6 @@ import lombok.NoArgsConstructor;
 public class AiTryOnRequest {
     private String shoeImageUrl;
     private String modelPoseImageUrl;
+    private Long sanPhamId;
+    private Long bienTheId;
 }

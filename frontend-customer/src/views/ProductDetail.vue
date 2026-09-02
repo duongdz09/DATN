@@ -58,8 +58,8 @@
               <span class="warranty-text">Bảo hành 2 năm</span>
             </div>
             <div class="warranty-card">
-              <span class="warranty-icon">🔄</span>
-              <span class="warranty-text">Đổi trả 30 ngày</span>
+              <span class="warranty-icon">💳</span>
+              <span class="warranty-text">Thanh toán linh hoạt</span>
             </div>
           </div>
         </div>
@@ -81,7 +81,7 @@
           <p class="product-sub-desc">{{ product.tenDanhMuc || 'Giày Chạy Bộ Đường Trường Carbon' }}</p>
           
           <!-- Star Ratings row -->
-          <div class="ratings-row" v-if="product">
+          <div class="ratings-row" v-if="product" @click="scrollToReviews" style="cursor: pointer;" title="Xem các đánh giá từ người mua">
             <div class="stars-list">
               <span 
                 v-for="starIdx in 5" 
@@ -93,7 +93,7 @@
             </div>
             <span class="rating-val">{{ productRating.value }}</span>
             <span class="rating-count">({{ productRating.count }} đánh giá)</span>
-            <a href="#" class="view-all-reviews-link">Xem tất cả</a>
+            <span class="view-all-reviews-link">Xem tất cả ↓</span>
           </div>
           
           <!-- Price display row -->
@@ -173,7 +173,15 @@
             <span class="quantity-label">Số lượng:</span>
             <div class="qty-control-wrapper" v-if="maxSelectableQty > 0">
               <button @click="decreaseQty" class="qty-adjust-btn" :disabled="quantity <= 1">-</button>
-              <input type="number" v-model.number="quantity" class="qty-input-field" min="1" :max="maxSelectableQty" readonly />
+              <input 
+                type="number" 
+                v-model.number="quantity" 
+                @input="handleQuantityInput"
+                @blur="handleQuantityBlur"
+                class="qty-input-field" 
+                min="1" 
+                :max="maxSelectableQty" 
+              />
               <button @click="increaseQty" class="qty-adjust-btn" :disabled="quantity >= maxSelectableQty">+</button>
             </div>
             <div v-else class="max-qty-reached-notice" style="color: #ef4444; font-size: 0.85rem; font-weight: 600; margin-top: 0.25rem;">
@@ -197,24 +205,6 @@
               :disabled="(selectedSize && activeVariant && activeVariant.soLuongTon <= 0) || (activeVariant && maxSelectableQty === 0)"
             >
               MUA NGAY (COD / VNPAY)
-            </button>
-
-            <!-- Virtual Try-On (AR) trigger button -->
-            <button 
-              @click="openARTryOn" 
-              class="btn-action-ar-try-on"
-              type="button"
-            >
-              📸 THỬ GIÀY ẢO (AR TRY-ON)
-            </button>
-
-            <!-- AI Fitting Room trigger button -->
-            <button 
-              @click="openAIFittingRoom" 
-              class="btn-action-ai-fitting-room"
-              type="button"
-            >
-              👔 PHỐI ĐỒ & SO SÁNH AI
             </button>
 
             <!-- AI Shoe Try-On trigger button -->
@@ -477,6 +467,326 @@
           </div>
         </div>
       </div>
+
+      <!-- ============================================== -->
+      <!-- SECTION 4: ĐÁNH GIÁ SẢN PHẨM (REVIEWS & RATING) -->
+      <!-- ============================================== -->
+      <div id="customer-reviews-section" class="product-reviews-section-gofit" style="margin-top: 3rem; background: #ffffff; padding: 2.25rem 2rem; border-radius: 20px; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.03);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+          <div>
+            <h3 class="section-title-gofit" style="font-size: 1.35rem; font-weight: 900; color: #0f172a; margin: 0 0 0.35rem; display: flex; align-items: center; gap: 0.5rem;">
+              <span>⭐</span> ĐÁNH GIÁ SẢN PHẨM
+            </h3>
+            <p class="section-subtitle-gofit" style="font-size: 0.88rem; color: #64748b; margin: 0;">
+              Nhận xét chân thực từ những khách hàng đã mua và trải nghiệm tại GOFIT Store
+            </p>
+          </div>
+          <button 
+            @click="openWriteReviewModal" 
+            style="background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff; border: none; padding: 0.65rem 1.35rem; border-radius: 12px; font-weight: 800; font-size: 0.9rem; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; box-shadow: 0 4px 10px rgba(37,99,235,0.25);"
+          >
+            <span>✍️</span> Viết đánh giá sản phẩm
+          </button>
+        </div>
+
+        <!-- Rating Overview & Breakdown Card -->
+        <div class="reviews-summary-card" style="display: flex; align-items: center; gap: 2.5rem; background: #f8fafc; padding: 1.75rem 2rem; border-radius: 18px; border: 1px solid #e2e8f0; margin-bottom: 2rem; flex-wrap: wrap;">
+          <!-- Left Col: Overall Score -->
+          <div class="score-overall-col" style="display: flex; flex-direction: column; align-items: center; padding-right: 2.5rem; border-right: 1px solid #cbd5e1; min-width: 170px;">
+            <div style="display: flex; align-items: baseline; gap: 0.35rem;">
+              <span class="score-large" style="font-size: 3.25rem; font-weight: 900; color: #ea580c; line-height: 1;">{{ productReviewStats?.diemTrungBinh || 5.0 }}</span>
+              <span style="font-size: 1.25rem; font-weight: 700; color: #94a3b8;">/ 5</span>
+            </div>
+            <div class="stars-gold-large" style="margin: 0.4rem 0; font-size: 1.35rem; color: #cbd5e1;">
+              <span v-for="s in 5" :key="s" :style="{ color: s <= Math.round(productReviewStats?.diemTrungBinh || 5.0) ? '#f59e0b' : '#cbd5e1' }">★</span>
+            </div>
+            <span class="total-count-lbl" style="font-size: 0.85rem; font-weight: 700; color: #64748b;">
+              {{ productReviewStats?.soDanhGia || productReviewsList.length }} lượt đánh giá
+            </span>
+          </div>
+
+          <!-- Middle Col: Star Breakdown Progress Bars -->
+          <div class="breakdown-bars-col" style="flex: 1; min-width: 250px; display: flex; flex-direction: column; gap: 0.45rem;">
+            <div v-for="star in [5, 4, 3, 2, 1]" :key="star" style="display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem;">
+              <span style="width: 45px; font-weight: 700; color: #475569;">{{ star }} sao</span>
+              <div style="flex: 1; height: 9px; background: #e2e8f0; border-radius: 6px; overflow: hidden;">
+                <div 
+                  :style="{ 
+                    width: productReviewStats?.soDanhGia ? ((productReviewStats['soSao' + star] || 0) / productReviewStats.soDanhGia * 100) + '%' : (star === 5 ? '100%' : '0%'), 
+                    height: '100%', 
+                    background: '#f59e0b', 
+                    borderRadius: '6px', 
+                    transition: 'width 0.4s ease' 
+                  }"
+                ></div>
+              </div>
+              <span style="width: 30px; text-align: right; font-weight: 700; color: #64748b; font-size: 0.82rem;">
+                {{ productReviewStats ? (productReviewStats['soSao' + star] || 0) : 0 }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Star Filter Pills Bar -->
+        <div class="star-filter-pills-col" style="display: flex; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1.5rem;">
+          <button 
+            :style="{ background: reviewsStarFilter === 0 ? '#2563eb' : '#ffffff', color: reviewsStarFilter === 0 ? '#ffffff' : '#475569', border: '1px solid #cbd5e1', padding: '0.5rem 1.15rem', borderRadius: '20px', fontWeight: '700', fontSize: '0.85rem', cursor: 'pointer', transition: 'all 0.15s' }"
+            @click="filterCustomerReviewsStar(0)"
+          >
+            Tất cả ({{ productReviewStats?.soDanhGia || productReviewsList.length }})
+          </button>
+          <button 
+            v-for="star in [5, 4, 3, 2, 1]" 
+            :key="star"
+            :style="{ background: reviewsStarFilter === star ? '#2563eb' : '#ffffff', color: reviewsStarFilter === star ? '#ffffff' : '#475569', border: '1px solid #cbd5e1', padding: '0.5rem 1.15rem', borderRadius: '20px', fontWeight: '700', fontSize: '0.85rem', cursor: 'pointer', transition: 'all 0.15s' }"
+            @click="filterCustomerReviewsStar(star)"
+          >
+            {{ star }} sao ★ ({{ productReviewStats ? (productReviewStats['soSao' + star] || 0) : 0 }})
+          </button>
+          <button 
+            :style="{ background: reviewsStarFilter === -1 ? '#2563eb' : '#ffffff', color: reviewsStarFilter === -1 ? '#ffffff' : '#475569', border: '1px solid #cbd5e1', padding: '0.5rem 1.15rem', borderRadius: '20px', fontWeight: '700', fontSize: '0.85rem', cursor: 'pointer', transition: 'all 0.15s' }"
+            @click="filterCustomerReviewsStar(-1)"
+          >
+            📷 Có hình ảnh ({{ productReviewStats?.coHinhAnh || 0 }})
+          </button>
+        </div>
+
+        <!-- Customer Reviews List Feed -->
+        <div v-if="reviewsLoading" style="text-align: center; padding: 3rem 1rem; color: #64748b;">
+          <div style="font-size: 2rem; margin-bottom: 0.5rem;">⏳</div>
+          <p style="margin: 0; font-weight: 600;">Đang tải danh sách nhận xét khách hàng...</p>
+        </div>
+
+        <div v-else-if="displayReviewsList.length === 0" style="text-align: center; padding: 3rem 2rem; background: #fafafa; border-radius: 16px; border: 1.5px dashed #cbd5e1; color: #64748b;">
+          <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">💬</div>
+          <h4 style="margin: 0 0 0.35rem; color: #0f172a; font-weight: 800;">Chưa có đánh giá nào cho bộ lọc này</h4>
+          <p style="margin: 0 0 1rem; font-size: 0.88rem;">Hãy là người đầu tiên chia sẻ cảm nhận về đôi giày này bạn nhé!</p>
+          <button @click="openWriteReviewModal" style="background: #2563eb; color: #ffffff; border: none; padding: 0.5rem 1.25rem; border-radius: 10px; font-weight: 700; font-size: 0.85rem; cursor: pointer;">
+            ✍️ Viết đánh giá ngay
+          </button>
+        </div>
+
+        <div v-else class="customer-reviews-feed" style="display: flex; flex-direction: column; gap: 1.25rem;">
+          <div 
+            v-for="rev in displayReviewsList" 
+            :key="rev.id" 
+            class="customer-review-card"
+            style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 1.5rem; box-shadow: 0 2px 4px rgba(0,0,0,0.02); transition: box-shadow 0.2s;"
+          >
+            <!-- Card Header: User Info & Stars -->
+            <div class="rev-card-header" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.85rem; flex-wrap: wrap; gap: 0.75rem;">
+              <div class="rev-user-info" style="display: flex; align-items: center; gap: 0.85rem;">
+                <div class="rev-avatar" style="width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: #ffffff; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0; box-shadow: 0 2px 6px rgba(59,130,246,0.3);">
+                  {{ rev.tenNguoiDung ? rev.tenNguoiDung.charAt(0).toUpperCase() : 'K' }}
+                </div>
+                <div>
+                  <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                    <h4 class="rev-user-name" style="margin: 0; font-size: 0.95rem; font-weight: 800; color: #0f172a;">
+                      {{ rev.tenNguoiDung || 'Khách hàng GOFIT' }}
+                    </h4>
+                    <span style="background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; font-size: 0.72rem; font-weight: 700; padding: 0.1rem 0.45rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.2rem;">
+                      ✓ Đã mua hàng tại GOFIT
+                    </span>
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 0.6rem; margin-top: 0.2rem;">
+                    <span class="rev-date" style="font-size: 0.78rem; color: #94a3b8;">{{ formatDateStr(rev.ngayTao) }}</span>
+                    <span v-if="rev.maHoaDon" style="font-size: 0.75rem; color: #2563eb; background: #eff6ff; padding: 0.05rem 0.35rem; border-radius: 4px; font-weight: 600;">
+                      Đơn hàng: {{ rev.maHoaDon }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Rating Stars -->
+              <div class="rev-stars-badge" style="color: #cbd5e1; font-size: 1.1rem;">
+                <span v-for="s in 5" :key="s" :style="{ color: s <= rev.soSao ? '#f59e0b' : '#cbd5e1' }">★</span>
+              </div>
+            </div>
+
+            <!-- Card Body: Content & Photos -->
+            <div class="rev-card-body">
+              <p class="rev-comment-text" style="margin: 0 0 0.85rem; font-size: 0.92rem; color: #334155; line-height: 1.6;">
+                {{ rev.noiDung || 'Khách hàng không để lại nhận xét bằng chữ.' }}
+              </p>
+
+              <!-- Attached Photos Gallery -->
+              <div v-if="parseReviewImages(rev.hinhAnh).length > 0" class="rev-photos-gallery" style="display: flex; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.85rem;">
+                <img 
+                  v-for="(photoUrl, pIdx) in parseReviewImages(rev.hinhAnh)" 
+                  :key="pIdx" 
+                  :src="photoUrl" 
+                  alt="Ảnh thực tế sản phẩm" 
+                  @click="openCustomerLightbox(photoUrl)"
+                  style="width: 84px; height: 84px; border-radius: 10px; object-fit: cover; border: 1px solid #e2e8f0; cursor: pointer; transition: transform 0.15s; background: #f8fafc;"
+                  title="Click để xem ảnh kích thước lớn"
+                />
+              </div>
+
+              <!-- Store Official Reply Box -->
+              <div v-if="rev.phanHoiAdmin" class="store-official-reply-box" style="background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 14px; padding: 1rem 1.25rem; margin-top: 0.85rem;">
+                <div class="reply-badge-header" style="display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.4rem;">
+                  <span style="font-size: 1.1rem;">🏬</span>
+                  <strong style="font-size: 0.88rem; color: #0284c7; font-weight: 800;">Phản hồi từ Cửa hàng GOFIT:</strong>
+                  <span v-if="rev.thoiGianPhanHoi" style="font-size: 0.78rem; color: #64748b; margin-left: auto;">
+                    {{ formatDateStr(rev.thoiGianPhanHoi) }}
+                  </span>
+                </div>
+                <p class="reply-body-text" style="margin: 0; font-size: 0.9rem; color: #0c4a6e; line-height: 1.5;">
+                  {{ rev.phanHoiAdmin }}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- WRITE REVIEW MODAL (Khách hàng viết đánh giá) -->
+      <div v-if="showWriteReviewModal" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15,23,42,0.6); backdrop-filter: blur(4px); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 1rem;" @click.self="showWriteReviewModal = false">
+        <div style="background: #ffffff; border-radius: 20px; width: 100%; max-width: 540px; padding: 1.75rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.15); max-height: 90vh; overflow-y: auto;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.85rem;">
+            <h3 style="margin: 0; font-size: 1.2rem; font-weight: 900; color: #0f172a; display: flex; align-items: center; gap: 0.5rem;">
+              <span>⭐</span> ĐÁNH GIÁ SẢN PHẨM
+            </h3>
+            <button @click="showWriteReviewModal = false" style="background: transparent; border: none; font-size: 1.75rem; color: #64748b; cursor: pointer;">×</button>
+          </div>
+
+          <!-- Product Preview Row in Modal -->
+          <div style="display: flex; align-items: center; gap: 1rem; background: #f8fafc; padding: 0.85rem 1rem; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 1.25rem;">
+            <img :src="product?.anhChinh || '/gofit_default_shoe.png'" style="width: 50px; height: 50px; border-radius: 8px; object-fit: cover;" />
+            <div>
+              <h4 style="margin: 0 0 0.2rem; font-size: 0.92rem; font-weight: 800; color: #0f172a;">{{ product?.tenSanPham }}</h4>
+              <span style="font-size: 0.78rem; color: #64748b;">Mã SP: {{ product?.maSanPham }}</span>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 1.15rem;">
+            <!-- Interactive Star Rating Picker -->
+            <div style="text-align: center; background: #fffbeb; padding: 1rem; border-radius: 14px; border: 1px solid #fef3c7;">
+              <label style="display: block; font-size: 0.88rem; font-weight: 800; color: #92400e; margin-bottom: 0.4rem;">Chất lượng sản phẩm</label>
+              <div style="font-size: 2.5rem; cursor: pointer; display: flex; justify-content: center; gap: 0.5rem;">
+                <span 
+                  v-for="s in 5" 
+                  :key="s" 
+                  @click="newReviewStar = s"
+                  :style="{ color: s <= newReviewStar ? '#f59e0b' : '#cbd5e1', transition: 'transform 0.15s' }"
+                  style="user-select: none;"
+                >
+                  ★
+                </span>
+              </div>
+              <span style="font-size: 0.88rem; font-weight: 800; color: #d97706; margin-top: 0.25rem; display: inline-block;">
+                {{ newReviewStar === 5 ? '5/5 - Rất tuyệt vời' : newReviewStar === 4 ? '4/5 - Hài lòng' : newReviewStar === 3 ? '3/5 - Bình thường' : newReviewStar === 2 ? '2/5 - Chưa tốt' : '1/5 - Rất tệ' }}
+              </span>
+            </div>
+
+            <!-- Customer Name / Info -->
+            <div>
+              <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 0.35rem;">Họ và tên người đánh giá:</label>
+              <input 
+                type="text" 
+                v-model="newReviewName" 
+                placeholder="Nhập họ tên của bạn..." 
+                style="width: 100%; padding: 0.6rem 0.85rem; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 0.88rem; outline: none;"
+              />
+            </div>
+
+            <!-- Review Feedback Textarea -->
+            <div>
+              <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 0.35rem;">Nhận xét chi tiết:</label>
+              <textarea 
+                v-model="newReviewContent" 
+                placeholder="Hãy chia sẻ trải nghiệm về độ vừa vặn, độ êm, thiết kế, thời gian giao hàng và sự hài lòng của bạn..." 
+                rows="4" 
+                style="width: 100%; padding: 0.75rem; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 0.88rem; outline: none; line-height: 1.4;"
+              ></textarea>
+            </div>
+
+            <!-- Upload Review Photos -->
+            <div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+                <label style="font-size: 0.85rem; font-weight: 700; color: #334155; display: flex; align-items: center; gap: 0.35rem; margin: 0;">
+                  <span>📷</span> Hình ảnh sản phẩm thực tế (tùy chọn):
+                </label>
+                <span style="font-size: 0.75rem; color: #64748b;">(Tối đa 5 ảnh)</span>
+              </div>
+
+              <!-- Upload box & Preview Grid -->
+              <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                <!-- Preview list if any -->
+                <div v-if="newReviewUploadedImages.length > 0" style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+                  <div 
+                    v-for="(imgUrl, imgIdx) in newReviewUploadedImages" 
+                    :key="imgIdx" 
+                    style="position: relative; width: 72px; height: 72px; border-radius: 10px; overflow: hidden; border: 1.5px solid #cbd5e1; box-shadow: 0 1px 3px rgba(0,0,0,0.05);"
+                  >
+                    <img :src="imgUrl" style="width: 100%; height: 100%; object-fit: cover;" />
+                    <button 
+                      @click.stop="removeDetailReviewImage(imgIdx)" 
+                      type="button"
+                      style="position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: rgba(15,23,42,0.8); color: #ffffff; border: none; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; cursor: pointer; line-height: 1;"
+                      title="Xóa ảnh này"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Dropzone / File Picker Button -->
+                <div 
+                  v-if="newReviewUploadedImages.length < 5"
+                  @click="triggerDetailFileInput"
+                  @dragover.prevent="isDraggingDetailFiles = true"
+                  @dragleave.prevent="isDraggingDetailFiles = false"
+                  @drop.prevent="handleDetailFileDrop"
+                  :style="{
+                    border: isDraggingDetailFiles ? '2px dashed #2563eb' : '2px dashed #cbd5e1',
+                    background: isDraggingDetailFiles ? '#eff6ff' : '#f8fafc'
+                  }"
+                  style="padding: 1.1rem; border-radius: 12px; text-align: center; cursor: pointer; transition: all 0.2s;"
+                >
+                  <input 
+                    ref="detailFileInputRef" 
+                    type="file" 
+                    multiple 
+                    accept="image/*" 
+                    style="display: none;" 
+                    @change="handleDetailFileSelect"
+                  />
+                  <div v-if="uploadingDetailImages" style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; color: #2563eb; font-weight: 700; font-size: 0.85rem;">
+                    <span>⏳ Đang tải ảnh lên hệ thống...</span>
+                  </div>
+                  <div v-else>
+                    <div style="font-size: 1.5rem; margin-bottom: 0.2rem;">📁</div>
+                    <p style="margin: 0; font-size: 0.88rem; font-weight: 700; color: #2563eb;">
+                      Nhấp để chọn file ảnh hoặc kéo thả ảnh vào đây
+                    </p>
+                    <span style="font-size: 0.75rem; color: #94a3b8;">Hỗ trợ định dạng JPG, PNG, WEBP, HEIC từ thiết bị của bạn</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem; border-top: 1px solid #e2e8f0; padding-top: 1rem;">
+            <button @click="showWriteReviewModal = false" style="padding: 0.55rem 1.25rem; border: 1px solid #cbd5e1; border-radius: 10px; background: #ffffff; cursor: pointer; font-weight: 700; font-size: 0.88rem;">Hủy bỏ</button>
+            <button 
+              @click="submitCustomerReviewFromDetail" 
+              :disabled="submittingReview" 
+              style="padding: 0.55rem 1.5rem; border: none; border-radius: 10px; background: #2563eb; color: #ffffff; cursor: pointer; font-weight: 800; font-size: 0.88rem; box-shadow: 0 4px 10px rgba(37,99,235,0.25);"
+            >
+              {{ submittingReview ? 'Đang gửi...' : 'Gửi Đánh Giá' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CUSTOMER LIGHTBOX MODAL -->
+      <div v-if="customerLightboxImg" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); backdrop-filter: blur(5px); z-index: 1001; display: flex; align-items: center; justify-content: center; padding: 2rem;" @click.self="customerLightboxImg = null">
+        <div style="position: relative; max-width: 90vw; max-height: 90vh;">
+          <button @click="customerLightboxImg = null" style="position: absolute; top: -40px; right: 0; background: transparent; border: none; color: #ffffff; font-size: 2rem; cursor: pointer;">×</button>
+          <img :src="customerLightboxImg" alt="Review Photo" style="max-width: 100%; max-height: 85vh; border-radius: 12px; object-fit: contain; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);" />
+        </div>
+      </div>
     </div>
 
     <div v-else class="not-found">
@@ -633,30 +943,12 @@
       </div>
     </div>
 
-    <!-- Virtual Try-On AR Modal -->
-    <ARTryOnModal 
-      v-model="showARTryOnModal"
-      v-if="product"
-      :product="product"
-      :current-variant="activeVariant"
-      @change-variant="handleChangeVariantFromAR"
-      @add-to-cart="addToCart"
-    />
-
-    <!-- AI Fitting Room Modal -->
-    <AIFittingRoomModal 
-      v-model="showAIFittingRoomModal"
-      v-if="product"
-      :product="product"
-      :current-variant="activeVariant"
-      @change-variant="handleChangeVariantFromAR"
-      @add-to-cart="addToCart"
-    />
-
     <!-- AI Shoe Model Try-On Modal -->
     <AIShoeTryOnModal
       v-model="showAIShoeTryOnModal"
       v-if="product"
+      :product-id="product.id"
+      :variant-id="activeVariant ? activeVariant.id : null"
       :shoe-images="galleryImages"
     />
   </div>
@@ -684,6 +976,216 @@ const selectedSize = ref(null);
 const selectedColor = ref(null);
 const sizeValidationError = ref(false);
 const showSizeGuideModal = ref(false);
+
+// --- CUSTOMER REVIEWS STATE & METHODS ---
+const productReviewsList = ref([]);
+const productReviewStats = ref(null);
+const reviewsLoading = ref(false);
+const reviewsStarFilter = ref(0);
+
+// Write review modal state & file upload
+const showWriteReviewModal = ref(false);
+const newReviewStar = ref(5);
+const newReviewName = ref('');
+const newReviewContent = ref('');
+const newReviewUploadedImages = ref([]);
+const uploadingDetailImages = ref(false);
+const isDraggingDetailFiles = ref(false);
+const detailFileInputRef = ref(null);
+const submittingReview = ref(false);
+
+// Customer lightbox photo state
+const customerLightboxImg = ref(null);
+
+async function fetchProductCustomerReviews(idSanPham) {
+  if (!idSanPham) return;
+  try {
+    reviewsLoading.value = true;
+    let url = `/api/customer/danh-gia/san-pham/${idSanPham}`;
+    const res = await fetch(url);
+    if (res.ok) {
+      productReviewsList.value = await res.json();
+    }
+  } catch (e) {
+    console.error('Lỗi tải đánh giá sản phẩm:', e);
+  } finally {
+    reviewsLoading.value = false;
+  }
+}
+
+async function fetchProductReviewStats(idSanPham) {
+  if (!idSanPham) return;
+  try {
+    const res = await fetch(`/api/customer/danh-gia/san-pham/${idSanPham}/thong-ke`);
+    if (res.ok) {
+      productReviewStats.value = await res.json();
+    }
+  } catch (e) {
+    console.error('Lỗi tải thống kê đánh giá sản phẩm:', e);
+  }
+}
+
+function filterCustomerReviewsStar(star) {
+  reviewsStarFilter.value = star;
+}
+
+const displayReviewsList = computed(() => {
+  if (reviewsStarFilter.value === 0) return productReviewsList.value;
+  if (reviewsStarFilter.value === -1) {
+    return productReviewsList.value.filter(r => parseReviewImages(r.hinhAnh).length > 0);
+  }
+  return productReviewsList.value.filter(r => r.soSao === reviewsStarFilter.value);
+});
+
+function scrollToReviews() {
+  const el = document.getElementById('customer-reviews-section');
+  if (el) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+function triggerDetailFileInput() {
+  if (detailFileInputRef.value) {
+    detailFileInputRef.value.click();
+  }
+}
+
+async function handleDetailFileSelect(e) {
+  const files = e.target.files;
+  if (files && files.length > 0) {
+    await uploadDetailReviewFiles(Array.from(files));
+  }
+  if (detailFileInputRef.value) {
+    detailFileInputRef.value.value = '';
+  }
+}
+
+async function handleDetailFileDrop(e) {
+  isDraggingDetailFiles.value = false;
+  const files = e.dataTransfer?.files;
+  if (files && files.length > 0) {
+    await uploadDetailReviewFiles(Array.from(files));
+  }
+}
+
+async function uploadDetailReviewFiles(files) {
+  const imageFiles = files.filter(f => f.type.startsWith('image/'));
+  if (imageFiles.length === 0) {
+    alert('Vui lòng chọn file hình ảnh (JPG, PNG, WEBP,...)');
+    return;
+  }
+
+  const remainingSlots = 5 - newReviewUploadedImages.value.length;
+  if (remainingSlots <= 0) {
+    alert('Bạn chỉ có thể tải lên tối đa 5 hình ảnh cho mỗi đánh giá!');
+    return;
+  }
+
+  const filesToUpload = imageFiles.slice(0, remainingSlots);
+
+  try {
+    uploadingDetailImages.value = true;
+    for (const file of filesToUpload) {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const res = await fetch('/api/images/upload', {
+        method: 'POST',
+        body: formData
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data.url) {
+          newReviewUploadedImages.value.push(data.url);
+        }
+      } else {
+        console.error('Lỗi upload ảnh:', file.name);
+      }
+    }
+  } catch (err) {
+    console.error('Lỗi khi tải file ảnh:', err);
+    alert('Có lỗi xảy ra khi tải ảnh lên máy chủ!');
+  } finally {
+    uploadingDetailImages.value = false;
+  }
+}
+
+function removeDetailReviewImage(index) {
+  newReviewUploadedImages.value.splice(index, 1);
+}
+
+function openWriteReviewModal() {
+  newReviewStar.value = 5;
+  newReviewName.value = '';
+  newReviewContent.value = '';
+  newReviewUploadedImages.value = [];
+  showWriteReviewModal.value = true;
+}
+
+function openCustomerLightbox(url) {
+  customerLightboxImg.value = url;
+}
+
+async function submitCustomerReviewFromDetail() {
+  if (!newReviewContent.value.trim()) {
+    alert('Vui lòng nhập nội dung nhận xét của bạn!');
+    return;
+  }
+  try {
+    submittingReview.value = true;
+    const reqBody = {
+      idSanPham: product.value.id,
+      idNguoiDung: null,
+      idHoaDon: null,
+      soSao: newReviewStar.value,
+      noiDung: newReviewContent.value.trim(),
+      hinhAnh: newReviewUploadedImages.value.length > 0 ? JSON.stringify(newReviewUploadedImages.value) : null
+    };
+
+    const res = await fetch('/api/customer/danh-gia', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(reqBody)
+    });
+
+    if (res.ok) {
+      alert('🎉 Cảm ơn bạn đã gửi đánh giá sản phẩm! Đánh giá đã được ghi nhận.');
+      showWriteReviewModal.value = false;
+      await Promise.all([
+        fetchProductCustomerReviews(product.value.id),
+        fetchProductReviewStats(product.value.id)
+      ]);
+    } else {
+      alert('Không thể gửi đánh giá lúc này. Vui lòng thử lại sau.');
+    }
+  } catch (e) {
+    console.error('Lỗi gửi đánh giá:', e);
+    alert('Đã xảy ra lỗi khi gửi đánh giá!');
+  } finally {
+    submittingReview.value = false;
+  }
+}
+
+function parseReviewImages(imgJsonStr) {
+  if (!imgJsonStr) return [];
+  try {
+    if (imgJsonStr.startsWith('[')) {
+      return JSON.parse(imgJsonStr);
+    } else {
+      return imgJsonStr.split(',').map(s => s.trim()).filter(Boolean);
+    }
+  } catch (e) {
+    return [imgJsonStr];
+  }
+}
+
+function formatDateStr(dateStr) {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+}
 
 const sizeChartData = [
   { eu: 35, uk: '2.5', usMen: '3.5', usWomen: '5.0', cm: '21.5 - 22.0' },
@@ -769,15 +1271,24 @@ const priceInfo = computed(() => {
 });
 
 const productRating = computed(() => {
-  if (!product.value) return { value: 4.8, count: 342, stars: 5 };
-  const id = product.value.id;
-  if (id === 1) return { value: 4.8, count: 342, stars: 5 };
-  
-  // Deterministic but dynamic rating & review count for other products
-  const ratingValue = (4.0 + (id * 17) % 11 * 0.1).toFixed(1);
-  const count = (id * 123) % 450 + 25;
-  const stars = Math.round(parseFloat(ratingValue));
-  return { value: parseFloat(ratingValue), count, stars };
+  if (productReviewStats.value && productReviewStats.value.soDanhGia > 0) {
+    const val = productReviewStats.value.diemTrungBinh || 5.0;
+    return {
+      value: val,
+      count: productReviewStats.value.soDanhGia,
+      stars: Math.round(val)
+    };
+  }
+  if (productReviewsList.value.length > 0) {
+    const total = productReviewsList.value.reduce((acc, r) => acc + (r.soSao || 5), 0);
+    const avg = parseFloat((total / productReviewsList.value.length).toFixed(1));
+    return {
+      value: avg,
+      count: productReviewsList.value.length,
+      stars: Math.round(avg)
+    };
+  }
+  return { value: 5.0, count: 0, stars: 5 };
 });
 
 // Watch for variant changes to ensure quantity remains valid and does not exceed available stock limits
@@ -858,6 +1369,12 @@ let realTimePriceCheckInterval = null;
 
 onMounted(async () => {
   await fetchProductDetail();
+  if (product.value && product.value.id) {
+    await Promise.all([
+      fetchProductCustomerReviews(product.value.id),
+      fetchProductReviewStats(product.value.id)
+    ]);
+  }
   
   // Setup real-time periodic validation (every 5 seconds)
   realTimePriceCheckInterval = setInterval(async () => {
@@ -1260,6 +1777,28 @@ function increaseQty() {
 function decreaseQty() {
   if (quantity.value > 1) {
     quantity.value--;
+  }
+}
+
+function handleQuantityInput(e) {
+  let val = parseInt(e.target.value, 10);
+  if (isNaN(val)) return;
+  const max = maxSelectableQty.value || 1;
+  if (val > max) {
+    quantity.value = max;
+  } else if (val < 1) {
+    quantity.value = 1;
+  } else {
+    quantity.value = val;
+  }
+}
+
+function handleQuantityBlur() {
+  const max = maxSelectableQty.value || 1;
+  if (!quantity.value || quantity.value < 1) {
+    quantity.value = 1;
+  } else if (quantity.value > max) {
+    quantity.value = max;
   }
 }
 

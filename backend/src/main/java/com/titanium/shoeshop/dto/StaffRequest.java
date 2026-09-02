@@ -29,6 +29,8 @@ public class StaffRequest {
 
     private String anhDaiDien;
 
+    private String vaiTro;
+
     @Builder.Default
     private Boolean trangThaiHoatDong = true;
 }

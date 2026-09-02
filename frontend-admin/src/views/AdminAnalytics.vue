@@ -4,100 +4,263 @@
       <!-- Page Header -->
       <div class="page-header">
         <div>
-          <h1 class="page-title">Thống kê & Báo cáo</h1>
-          <p class="page-subtitle">Xem dữ liệu doanh thu, số lượng đơn hàng, cơ cấu hàng hóa và quản lý tồn kho cảnh báo.</p>
+          <h1 class="page-title">Thống kê & Báo cáo Doanh thu</h1>
+          <p class="page-subtitle">Dữ liệu thời gian thực theo kỳ lọc, minh bạch dòng tiền, phân tích đa kênh và hiệu suất vận hành.</p>
         </div>
         
-        <!-- Time Filter -->
-        <div class="time-filter-tabs">
-          <button 
-            v-for="tab in timeTabs" 
-            :key="tab.value" 
-            @click="selectedPeriod = tab.value" 
-            :class="['time-tab-btn', { active: selectedPeriod === tab.value }]"
-          >
-            {{ tab.label }}
+        <!-- Actions & Time Filter -->
+        <div class="header-actions-flex">
+          <button @click="exportToExcel" class="btn-excel-export" title="Xuất toàn bộ báo cáo doanh thu, top sản phẩm, khách hàng, nhân viên và ca bán hàng ra Excel">
+            <span class="excel-icon">📊</span> Xuất Excel Báo Cáo
           </button>
+
+          <div class="time-filter-tabs">
+            <button 
+              v-for="tab in timeTabs" 
+              :key="tab.value" 
+              @click="changePeriod(tab.value)" 
+              :class="['time-tab-btn', { active: selectedPeriod === tab.value }]"
+            >
+              {{ tab.label }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Custom Date Range Bar (When Custom Period Selected) -->
+      <div v-if="selectedPeriod === 'custom'" class="custom-date-bar">
+        <div class="custom-date-inputs">
+          <div class="input-group-date">
+            <label>Từ ngày:</label>
+            <input type="date" v-model="customStartDate" class="date-input" />
+          </div>
+          <div class="input-group-date">
+            <label>Đến ngày:</label>
+            <input type="date" v-model="customEndDate" class="date-input" />
+          </div>
+          <button @click="applyCustomDateFilter" class="btn-apply-date">
+            🔍 Áp dụng lọc ngày
+          </button>
+        </div>
+        <div class="date-range-hint text-xs text-muted" v-if="analyticsData.startDate && analyticsData.endDate">
+          Đang xem: <strong>{{ analyticsData.startDate }}</strong> ➔ <strong>{{ analyticsData.endDate }}</strong>
         </div>
       </div>
 
       <!-- Loading State -->
       <div v-if="loading" class="loading-state-panel">
         <div class="spinner"></div>
-        <p>Đang tải dữ liệu báo cáo thống kê...</p>
+        <p>Đang tải và tổng hợp dữ liệu thống kê từ hệ thống...</p>
       </div>
 
       <div v-else class="analytics-content">
-        <!-- Core Stats Cards -->
+        <!-- EXECUTIVE CASHFLOW SPOTLIGHT BANNER (DÀNH CHO NGƯỜI CHỦ / QUẢN LÝ) -->
+        <div class="executive-spotlight-banner">
+          <div class="spotlight-header">
+            <div class="spotlight-title-group">
+              <span class="spotlight-icon">📊</span>
+              <div>
+                <h2 class="spotlight-title">BÁO CÁO DÒNG TIỀN THỰC THU & NGUỒN THU</h2>
+                <p class="spotlight-subtitle">Tổng quan thu nhập thực tế, minh bạch Chuyển khoản vs Tiền mặt và Kênh bán hàng</p>
+              </div>
+            </div>
+            <div class="spotlight-time-badge">
+              <span class="live-pulse"></span>
+              <span>Kỳ báo cáo: <strong>{{ getPeriodLabel(selectedPeriod) }}</strong></span>
+            </div>
+          </div>
+
+          <div class="cashflow-hero-grid">
+            <!-- Hero Card 1: Tổng doanh thu thu về -->
+            <div class="hero-cash-card primary-total">
+              <div class="cash-card-header">
+                <span class="card-label">💰 TỔNG TIỀN THU VỀ THỰC TẾ</span>
+                <span class="card-tag green">Đã hoàn thành</span>
+              </div>
+              <div class="cash-card-main-val">{{ formatPrice(currentStats.revenue) }}</div>
+              <div class="cash-card-sub-info">
+                <span>Lợi nhuận gộp: <strong class="text-emerald-400">{{ formatPrice(currentStats.profit) }}</strong> ({{ currentStats.profitMarginPercent || 0 }}%)</span>
+                <span>• {{ currentStats.orders }} đơn hàng ({{ currentStats.shoesSold }} sản phẩm)</span>
+              </div>
+            </div>
+
+            <!-- Hero Card 2: Hình thức thanh toán (Tiền mặt vs Chuyển khoản) -->
+            <div class="hero-cash-card payment-methods">
+              <div class="cash-card-header">
+                <span class="card-label">💳 TIỀN NHẬN ĐƯỢC THEO HÌNH THỨC</span>
+                <span class="card-tag blue">Đối soát tiền mặt & CK</span>
+              </div>
+              <div class="payment-split-rows">
+                <div class="split-row">
+                  <div class="split-label-group">
+                    <span class="method-icon">💵</span>
+                    <div>
+                      <div class="method-name">Tiền mặt (POS / COD)</div>
+                      <div class="method-val">{{ formatPrice(currentStats.cashRevenue) }}</div>
+                    </div>
+                  </div>
+                  <div class="method-percent text-amber">
+                    {{ getPercent(currentStats.cashRevenue, currentStats.revenue) }}%
+                  </div>
+                </div>
+
+                <div class="split-row">
+                  <div class="split-label-group">
+                    <span class="method-icon">🏦</span>
+                    <div>
+                      <div class="method-name">Chuyển khoản / VNPAY</div>
+                      <div class="method-val">{{ formatPrice(currentStats.transferRevenue) }}</div>
+                    </div>
+                  </div>
+                  <div class="method-percent text-blue">
+                    {{ getPercent(currentStats.transferRevenue, currentStats.revenue) }}%
+                  </div>
+                </div>
+              </div>
+
+              <div class="progress-bar-track">
+                <div class="progress-fill cash-fill" :style="{ width: getPercent(currentStats.cashRevenue, currentStats.revenue) + '%' }"></div>
+                <div class="progress-fill transfer-fill" :style="{ width: getPercent(currentStats.transferRevenue, currentStats.revenue) + '%' }"></div>
+              </div>
+            </div>
+
+            <!-- Hero Card 3: Nguồn thu (POS vs Online) -->
+            <div class="hero-cash-card channel-sources">
+              <div class="cash-card-header">
+                <span class="card-label">🏪 NGUỒN THU ĐẾN TỪ ĐÂU?</span>
+                <span class="card-tag purple">Phân kênh doanh thu</span>
+              </div>
+              <div class="payment-split-rows">
+                <div class="split-row">
+                  <div class="split-label-group">
+                    <span class="method-icon">🏬</span>
+                    <div>
+                      <div class="method-name">Bán tại cửa hàng (POS)</div>
+                      <div class="method-val">
+                        {{ formatPrice(currentStats.posRevenue) }} 
+                        <span class="badge-count-sm">({{ currentStats.posOrders || 0 }} đơn)</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="method-percent text-purple">
+                    {{ getPercent(currentStats.posRevenue, currentStats.revenue) }}%
+                  </div>
+                </div>
+
+                <div class="split-row">
+                  <div class="split-label-group">
+                    <span class="method-icon">🌐</span>
+                    <div>
+                      <div class="method-name">Bán Online (Website)</div>
+                      <div class="method-val">
+                        {{ formatPrice(currentStats.onlineRevenue) }} 
+                        <span class="badge-count-sm">({{ currentStats.onlineOrders || 0 }} đơn)</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="method-percent text-indigo">
+                    {{ getPercent(currentStats.onlineRevenue, currentStats.revenue) }}%
+                  </div>
+                </div>
+              </div>
+
+              <div class="progress-bar-track">
+                <div class="progress-fill pos-fill" :style="{ width: getPercent(currentStats.posRevenue, currentStats.revenue) + '%' }"></div>
+                <div class="progress-fill online-fill" :style="{ width: getPercent(currentStats.onlineRevenue, currentStats.revenue) + '%' }"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8 Core KPI Cards Grid -->
         <div class="stats-grid">
           <!-- Card 1: Doanh thu -->
           <div class="stat-card">
             <div class="stat-info">
-              <span class="stat-label">Doanh thu</span>
-              <span class="stat-value text-indigo">{{ formatPrice(currentStats.revenue) }}</span>
+              <span class="stat-label">Doanh thu kỳ chọn</span>
+              <span class="stat-value text-accent">{{ formatPrice(currentStats.revenue) }}</span>
             </div>
-            <div class="stat-icon-wrapper indigo">đ</div>
+            <div class="stat-icon-wrapper blue">💵</div>
           </div>
-          <!-- Card 1.5: Lợi nhuận gộp -->
+
+          <!-- Card 2: Lợi nhuận gộp -->
           <div class="stat-card">
             <div class="stat-info">
               <span class="stat-label">Lợi nhuận gộp</span>
               <span class="stat-value text-success">{{ formatPrice(currentStats.profit) }}</span>
+              <span class="stat-sub-badge">Margin: {{ currentStats.profitMarginPercent || 0 }}%</span>
             </div>
             <div class="stat-icon-wrapper green">📈</div>
           </div>
-          <!-- Card 2: Đơn hàng -->
+
+          <!-- Card 3: Giá vốn hàng bán (COGS) -->
           <div class="stat-card">
             <div class="stat-info">
-              <span class="stat-label">Số đơn hàng</span>
-              <span class="stat-value">{{ currentStats.orders.toLocaleString() }}</span>
+              <span class="stat-label">Giá vốn hàng bán</span>
+              <span class="stat-value text-amber">{{ formatPrice(currentStats.costOfGoodsSold || (currentStats.revenue - currentStats.profit)) }}</span>
             </div>
-            <div class="stat-icon-wrapper blue">🛒</div>
+            <div class="stat-icon-wrapper orange">📦</div>
           </div>
-          <!-- Card 3: Khách hàng -->
+
+          <!-- Card 4: Số đơn hàng -->
+          <div class="stat-card">
+            <div class="stat-info">
+              <span class="stat-label">Số lượng đơn hàng</span>
+              <span class="stat-value">{{ currentStats.orders }}</span>
+            </div>
+            <div class="stat-icon-wrapper purple">🛒</div>
+          </div>
+
+          <!-- Card 5: Khách hàng mới -->
           <div class="stat-card">
             <div class="stat-info">
               <span class="stat-label">Khách hàng mới</span>
-              <span class="stat-value text-success">{{ currentStats.customers.toLocaleString() }}</span>
+              <span class="stat-value">{{ currentStats.customers }}</span>
             </div>
-            <div class="stat-icon-wrapper green">👤</div>
+            <div class="stat-icon-wrapper teal">👥</div>
           </div>
-          <!-- Card 4: Giày đã bán -->
+
+          <!-- Card 6: Số sản phẩm đã bán -->
           <div class="stat-card">
             <div class="stat-info">
               <span class="stat-label">Sản phẩm đã bán</span>
-              <span class="stat-value text-warning">{{ currentStats.shoesSold.toLocaleString() }}</span>
+              <span class="stat-value">{{ currentStats.shoesSold }} đôi</span>
             </div>
-            <div class="stat-icon-wrapper yellow">👟</div>
+            <div class="stat-icon-wrapper indigo">👟</div>
           </div>
-          <!-- Card 5: Cảnh báo kho -->
-          <div class="stat-card" :class="{ 'warning-border': analyticsData.lowStockCount > 0 }">
+
+          <!-- Card 7: Phí vận chuyển thu được trong kỳ -->
+          <div class="stat-card">
+            <div class="stat-info">
+              <span class="stat-label">Tổng phí ship thu kỳ này</span>
+              <span class="stat-value text-blue">{{ formatPrice(currentStats.shippingFee) }}</span>
+            </div>
+            <div class="stat-icon-wrapper blue">🚚</div>
+          </div>
+
+          <!-- Card 8: Tồn kho cảnh báo & Giá trị kho -->
+          <div class="stat-card">
             <div class="stat-info">
               <span class="stat-label">Tồn kho cảnh báo</span>
               <span class="stat-value" :class="analyticsData.lowStockCount > 0 ? 'text-danger' : ''">
-                {{ analyticsData.lowStockCount }}
+                {{ analyticsData.lowStockCount || 0 }}
+              </span>
+              <span class="stat-sub-badge red" v-if="analyticsData.outOfStockCount > 0">
+                {{ analyticsData.outOfStockCount }} hết hàng
               </span>
             </div>
             <div class="stat-icon-wrapper red">⚠️</div>
           </div>
-          <!-- Card 6: Phí vận chuyển thu được -->
-          <div class="stat-card">
-            <div class="stat-info">
-              <span class="stat-label">Tổng phí ship thu</span>
-              <span class="stat-value text-blue">{{ formatPrice(shippingStats.totalShippingFee) }}</span>
-            </div>
-            <div class="stat-icon-wrapper blue">🚚</div>
-          </div>
         </div>
 
-        <!-- Charts Section -->
+        <!-- Dynamic Time Trend Charts Section (Monthly System-wide) -->
         <div class="charts-section-grid">
-          <!-- Monthly Revenue & Profit Line Chart -->
+          <!-- Dynamic Revenue & Profit Line Chart -->
           <div class="chart-panel col-span-2">
             <div class="chart-header flex justify-between items-center">
               <div>
-                <h3 class="chart-title">Xu hướng Doanh thu & Lợi nhuận gộp</h3>
-                <span class="chart-subtitle">Đơn vị: Triệu VND</span>
+                <h3 class="chart-title">Xu hướng Doanh thu & Lợi nhuận gộp theo Tháng (Toàn hệ thống {{ currentDisplayYear }})</h3>
+                <span class="chart-subtitle">Tổng hợp 12 tháng kinh doanh trên toàn bộ hệ thống</span>
               </div>
               <div class="chart-legends-inline">
                 <span><span class="legend-indicator blue"></span> Doanh thu</span>
@@ -117,7 +280,7 @@
                   </linearGradient>
                 </defs>
                 <!-- Grid Lines -->
-                <line v-for="i in 5" :key="i" x1="40" :y1="20 + (i-1)*40" x2="580" :y2="20 + (i-1)*40" stroke="#f1f5f9" stroke-width="1" />
+                <line v-for="i in 5" :key="i" x1="40" :y1="20 + (i-1)*35" x2="580" :y2="20 + (i-1)*35" stroke="#f1f5f9" stroke-width="1" />
                 
                 <!-- Revenue Area path -->
                 <path :d="revenueChartPaths.area" fill="url(#revenueGrad)" />
@@ -137,12 +300,12 @@
                   :key="'r-'+idx" 
                   :cx="pt.x" 
                   :cy="pt.y" 
-                  r="5" 
+                  r="4" 
                   fill="#ffffff" 
                   stroke="var(--accent-color)" 
                   stroke-width="2" 
                   class="chart-dot"
-                  @mouseover="hoveredPoint = { type: 'revenue', idx, x: pt.x, y: pt.y, val: pt.value }"
+                  @mouseover="hoveredPoint = { type: 'revenue', idx, x: pt.x, y: pt.y, val: pt.value, label: currentTimeLabels[idx] }"
                   @mouseleave="hoveredPoint = null"
                 />
 
@@ -152,18 +315,25 @@
                   :key="'p-'+idx" 
                   :cx="pt.x" 
                   :cy="pt.y" 
-                  r="5" 
+                  r="4" 
                   fill="#ffffff" 
                   stroke="#10b981" 
                   stroke-width="2" 
                   class="chart-dot"
-                  @mouseover="hoveredPoint = { type: 'profit', idx, x: pt.x, y: pt.y, val: pt.value }"
+                  @mouseover="hoveredPoint = { type: 'profit', idx, x: pt.x, y: pt.y, val: pt.value, label: currentTimeLabels[idx] }"
                   @mouseleave="hoveredPoint = null"
                 />
 
                 <!-- Text labels (X Axis) -->
-                <text v-for="(lbl, idx) in shortMonthLabels" :key="idx" :x="40 + idx*49" y="200" class="axis-text" text-anchor="middle">
-                  {{ lbl }}
+                <text 
+                  v-for="(lbl, idx) in displayedXLabels" 
+                  :key="idx" 
+                  :x="lbl.x" 
+                  y="195" 
+                  class="axis-text" 
+                  text-anchor="middle"
+                >
+                  {{ lbl.text }}
                 </text>
               </svg>
 
@@ -173,8 +343,8 @@
                 class="chart-tooltip"
                 :style="{ left: hoveredPoint.x + 'px', top: (hoveredPoint.y - 45) + 'px' }"
               >
-                <strong>{{ monthLabels[hoveredPoint.idx] }}</strong>
-                <div>Doanh thu: đ{{ (hoveredPoint.val / 1000000).toFixed(1) }}M</div>
+                <strong>{{ fullMonthLabels[hoveredPoint.idx] || hoveredPoint.label }}</strong>
+                <div>Doanh thu: {{ formatPrice(hoveredPoint.val) }}</div>
               </div>
 
               <!-- Profit Chart Tooltip -->
@@ -183,22 +353,22 @@
                 class="chart-tooltip profit-tooltip"
                 :style="{ left: hoveredPoint.x + 'px', top: (hoveredPoint.y - 45) + 'px' }"
               >
-                <strong>{{ monthLabels[hoveredPoint.idx] }}</strong>
-                <div>Lợi nhuận: đ{{ (hoveredPoint.val / 1000000).toFixed(1) }}M</div>
+                <strong>{{ fullMonthLabels[hoveredPoint.idx] || hoveredPoint.label }}</strong>
+                <div>Lợi nhuận: {{ formatPrice(hoveredPoint.val) }}</div>
               </div>
             </div>
           </div>
 
-          <!-- Monthly Orders Bar Chart -->
+          <!-- Dynamic Orders Bar Chart -->
           <div class="chart-panel">
             <div class="chart-header">
-              <h3 class="chart-title">Số lượng đơn hàng</h3>
-              <span class="chart-subtitle">Đơn vị: Đơn hàng</span>
+              <h3 class="chart-title">Số lượng đơn hàng theo Tháng</h3>
+              <span class="chart-subtitle">Tổng đơn hàng phát sinh trong 12 tháng (Toàn hệ thống)</span>
             </div>
             <div class="chart-body">
               <svg viewBox="0 0 300 220" class="svg-chart">
                 <!-- Grid Lines -->
-                <line v-for="i in 5" :key="i" x1="30" :y1="20 + (i-1)*40" x2="290" :y2="20 + (i-1)*40" stroke="#f1f5f9" stroke-width="1" />
+                <line v-for="i in 5" :key="i" x1="30" :y1="20 + (i-1)*35" x2="290" :y2="20 + (i-1)*35" stroke="#f1f5f9" stroke-width="1" />
                 
                 <!-- Bars -->
                 <rect 
@@ -211,13 +381,20 @@
                   rx="3"
                   fill="var(--color-success)"
                   class="chart-bar"
-                  @mouseover="hoveredPoint = { type: 'orders', idx, x: bar.x + bar.w/2 + 20, y: bar.y + 40, val: bar.value }"
+                  @mouseover="hoveredPoint = { type: 'orders', idx, x: bar.x + bar.w/2 + 10, y: bar.y + 30, val: bar.value, label: currentTimeLabels[idx] }"
                   @mouseleave="hoveredPoint = null"
                 />
 
-                <!-- Text labels (X Axis - alternate months) -->
-                <text v-for="(lbl, idx) in shortMonthLabels" :key="idx" :x="30 + idx*23 + 10" y="200" class="axis-text-sm" text-anchor="middle">
-                  <tspan v-if="idx % 2 === 0">{{ lbl }}</tspan>
+                <!-- Text labels (X Axis) -->
+                <text 
+                  v-for="(lbl, idx) in displayedOrdersXLabels" 
+                  :key="idx" 
+                  :x="lbl.x" 
+                  y="195" 
+                  class="axis-text-sm" 
+                  text-anchor="middle"
+                >
+                  {{ lbl.text }}
                 </text>
               </svg>
 
@@ -227,13 +404,16 @@
                 class="chart-tooltip"
                 :style="{ left: hoveredPoint.x + 'px', top: (hoveredPoint.y - 45) + 'px' }"
               >
-                <strong>{{ monthLabels[hoveredPoint.idx] }}</strong>
+                <strong>{{ fullMonthLabels[hoveredPoint.idx] || hoveredPoint.label }}</strong>
                 <div>{{ hoveredPoint.val }} đơn hàng</div>
               </div>
             </div>
           </div>
         </div>
 
+
+
+        <!-- Brands & Categories Distribution Row -->
         <div class="charts-section-grid">
           <!-- Brands Distribution (Donut Chart) -->
           <div class="chart-panel">
@@ -303,11 +483,14 @@
           </div>
         </div>
 
-        <!-- Tables Row -->
+        <!-- Tables Row 1: Top 5 Products & Low Stock Warnings -->
         <div class="analytics-tables-grid">
           <!-- Top 5 products -->
           <div class="table-panel">
-            <h3 class="panel-title">⭐ Top 5 sản phẩm bán chạy</h3>
+            <div class="flex justify-between items-center mb-3">
+              <h3 class="panel-title mb-0">⭐ Top 5 sản phẩm bán chạy (Toàn hệ thống)</h3>
+              <span class="card-tag purple">Toàn thời gian</span>
+            </div>
             <div class="table-wrapper-small">
               <table class="report-table">
                 <thead>
@@ -328,7 +511,7 @@
                     <td class="text-right text-indigo font-bold">{{ formatPrice(item.revenue) }}</td>
                   </tr>
                   <tr v-if="!analyticsData.topProducts || analyticsData.topProducts.length === 0">
-                    <td colspan="4" class="empty-table text-center text-muted">Chưa ghi nhận dữ liệu bán hàng.</td>
+                    <td colspan="4" class="empty-table text-center text-muted">Chưa ghi nhận dữ liệu bán hàng trên hệ thống.</td>
                   </tr>
                 </tbody>
               </table>
@@ -337,7 +520,10 @@
 
           <!-- Low Stock Warnings -->
           <div class="table-panel">
-            <h3 class="panel-title text-danger-title">⚠️ Cảnh báo tồn kho tối thiểu</h3>
+            <div class="flex justify-between items-center mb-3">
+              <h3 class="panel-title text-danger-title mb-0">⚠️ Cảnh báo tồn kho & Hết hàng</h3>
+              <span class="card-tag red">Cần nhập thêm</span>
+            </div>
             <div class="table-wrapper-small">
               <table class="report-table">
                 <thead>
@@ -345,7 +531,7 @@
                     <th>Mã SKU</th>
                     <th>Sản phẩm / Size / Màu</th>
                     <th class="text-center">Tồn kho</th>
-                    <th class="text-center">Hạn mức</th>
+                    <th class="text-center">Trạng thái</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -361,8 +547,13 @@
                         <span class="prod-attr-lbl text-muted text-xs">Size: {{ item.size }} | Màu: {{ item.color }}</span>
                       </div>
                     </td>
-                    <td class="text-center font-bold text-danger">{{ item.stock }} đôi</td>
-                    <td class="text-center text-muted">{{ item.minStock }} đôi</td>
+                    <td class="text-center font-bold" :class="item.stock === 0 ? 'text-danger' : 'text-amber'">
+                      {{ item.stock }} đôi
+                    </td>
+                    <td class="text-center">
+                      <span v-if="item.stock === 0" class="badge-status-danger">HẾT HÀNG</span>
+                      <span v-else class="badge-status-warning">SẮP HẾT (≤{{ item.minStock }})</span>
+                    </td>
                   </tr>
                   <tr v-if="!analyticsData.lowStockProducts || analyticsData.lowStockProducts.length === 0">
                     <td colspan="4" class="empty-table text-center text-success-text font-bold">
@@ -375,23 +566,115 @@
           </div>
         </div>
 
+        <!-- Row 2 Tables: Top KH & Top NV -->
+        <div class="analytics-tables-grid mt-6">
+          <!-- Top 5 Customers -->
+          <div class="table-panel">
+            <div class="flex justify-between items-center mb-3">
+              <h3 class="panel-title text-indigo-title mb-0">🏆 Top 5 Khách hàng Chi tiêu nhiều nhất (Toàn hệ thống)</h3>
+              <span class="card-tag blue">Toàn thời gian</span>
+            </div>
+            <div class="table-wrapper-small">
+              <table class="report-table">
+                <thead>
+                  <tr>
+                    <th>Khách hàng</th>
+                    <th>Liên hệ (SĐT / Email)</th>
+                    <th class="text-center">Số đơn mua</th>
+                    <th class="text-right">Tổng chi tiêu</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="cust in analyticsData.topCustomers" :key="cust.id">
+                    <td>
+                      <div class="user-info-flex">
+                        <img :src="cust.anhDaiDien || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=80&q=80'" class="avatar-sm" />
+                        <div>
+                          <div class="font-bold text-dark">{{ cust.hoTen || cust.tenDangNhap }}</div>
+                          <span class="tier-pill-sm">{{ cust.hangThanhVien || 'KIM CƯƠNG' }}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div class="text-xs font-bold text-dark">{{ cust.soDienThoai || '---' }}</div>
+                      <div class="text-xs text-muted">{{ cust.email }}</div>
+                    </td>
+                    <td class="text-center font-bold">{{ cust.orderCount }} đơn</td>
+                    <td class="text-right text-success font-bold">{{ formatPrice(cust.totalSpent) }}</td>
+                  </tr>
+                  <tr v-if="!analyticsData.topCustomers || analyticsData.topCustomers.length === 0">
+                    <td colspan="4" class="empty-table text-center text-muted">Chưa có dữ liệu khách hàng trên hệ thống.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Top 5 Staffs -->
+          <div class="table-panel">
+            <div class="flex justify-between items-center mb-3">
+              <h3 class="panel-title text-purple-title mb-0">🌟 Top 5 Nhân viên Bán hàng xuất sắc nhất (Toàn hệ thống)</h3>
+              <span class="card-tag purple">Toàn thời gian</span>
+            </div>
+            <div class="table-wrapper-small">
+              <table class="report-table">
+                <thead>
+                  <tr>
+                    <th>Mã & Tên Nhân viên</th>
+                    <th>Email / SĐT</th>
+                    <th class="text-center">Số đơn hoàn thành</th>
+                    <th class="text-right">Doanh thu đạt</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="staff in analyticsData.topStaffs" :key="staff.id">
+                    <td>
+                      <div class="user-info-flex">
+                        <code class="staff-code-badge">{{ staff.maNV }}</code>
+                        <div>
+                          <div class="font-bold text-dark">{{ staff.hoTen }}</div>
+                          <div class="text-xs text-muted">@{{ staff.tenDangNhap }}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div class="text-xs text-dark">{{ staff.email }}</div>
+                      <div class="text-xs text-muted">{{ staff.soDienThoai || '---' }}</div>
+                    </td>
+                    <td class="text-center font-bold">{{ staff.salesCount }} đơn</td>
+                    <td class="text-right text-purple font-bold">{{ formatPrice(staff.totalRevenue) }}</td>
+                  </tr>
+                  <tr v-if="!analyticsData.topStaffs || analyticsData.topStaffs.length === 0">
+                    <td colspan="4" class="empty-table text-center text-muted">Chưa ghi nhận dữ liệu nhân viên trên hệ thống.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
         <!-- Shipping Analytics Section -->
-        <div class="shipping-analytics-section">
+        <div class="shipping-analytics-section mt-6">
           <div class="chart-panel">
-            <div class="chart-header">
-              <h3 class="chart-title">🚚 Quản lý & Hiệu suất Đơn vị Vận chuyển</h3>
-              <span class="chart-subtitle">Phân tích tần suất giao hàng và phí vận chuyển thu hộ</span>
+            <div class="chart-header flex justify-between items-center">
+              <div>
+                <h3 class="chart-title">🚚 Quản lý & Hiệu suất Đơn vị Vận chuyển (Toàn hệ thống)</h3>
+                <span class="chart-subtitle">Tổng quan tần suất giao hàng và phí vận chuyển thu hộ trên toàn bộ hệ thống</span>
+              </div>
+              <div class="badge-shipping-total">
+                Tổng phí ship toàn hệ thống: <strong class="text-blue">{{ formatPrice(currentShippingStats.totalShippingFee) }}</strong>
+              </div>
             </div>
             <div class="shipping-stats-grid">
               <!-- Summary Metrics -->
               <div class="shipping-metric-cards">
                 <div class="metric-mini-card">
                   <span class="metric-lbl">Đơn hàng đang giao</span>
-                  <span class="metric-val text-warning">{{ shippingStats.activeShipments }} đơn</span>
+                  <span class="metric-val text-warning">{{ currentShippingStats.activeShipments || 0 }} đơn</span>
                 </div>
                 <div class="metric-mini-card">
                   <span class="metric-lbl">Phí ship trung bình</span>
-                  <span class="metric-val text-indigo">{{ formatPrice(shippingStats.averageFee) }}</span>
+                  <span class="metric-val text-indigo">{{ formatPrice(currentShippingStats.averageFee || 0) }}</span>
                 </div>
               </div>
               
@@ -407,18 +690,20 @@
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-for="(count, carrier) in shippingStats.carrierCounts" :key="carrier">
+                    <tr v-for="(count, carrier) in currentShippingStats.carrierCounts" :key="carrier">
                       <td>
-                        <span class="carrier-badge" :class="carrier.toLowerCase()">{{ carrier }}</span>
+                        <span class="carrier-badge" :class="getCarrierClass(carrier)">{{ carrier }}</span>
                       </td>
                       <td class="text-center font-bold">{{ count }} đơn</td>
-                      <td class="text-right text-indigo font-bold">{{ formatPrice(shippingStats.carrierFees[carrier]) }}</td>
+                      <td class="text-right text-indigo font-bold">{{ formatPrice(currentShippingStats.carrierFees[carrier] || 0) }}</td>
                       <td class="text-right font-bold text-success">
-                        {{ Math.round((shippingStats.carrierFees[carrier] / (shippingStats.totalShippingFee || 1)) * 100) }}%
+                        {{ Math.round(((currentShippingStats.carrierFees[carrier] || 0) / (currentShippingStats.totalShippingFee || 1)) * 100) }}%
                       </td>
                     </tr>
-                    <tr v-if="Object.keys(shippingStats.carrierCounts).length === 0">
-                      <td colspan="4" class="empty-table text-center text-muted">Chưa ghi nhận dữ liệu đơn vận chuyển.</td>
+                    <tr v-if="!currentShippingStats.carrierCounts || Object.keys(currentShippingStats.carrierCounts).length === 0">
+                      <td colspan="4" class="empty-table text-center text-muted">
+                        Chưa có đơn vận chuyển phát sinh trên hệ thống.
+                      </td>
                     </tr>
                   </tbody>
                 </table>
@@ -432,22 +717,46 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue';
+import { ref, onMounted, onBeforeUnmount, computed } from 'vue';
 import AdminLayout from '../components/AdminLayout.vue';
 import * as analyticsService from '../services/analyticsService';
-import * as orderService from '../services/orderService';
+import { formatPrice } from '../utils/format';
+import * as XLSX from 'xlsx';
+
+function formatDate(dateStr) {
+  if (!dateStr) return '---';
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const year = d.getFullYear();
+    const hours = String(d.getHours()).padStart(2, '0');
+    const mins = String(d.getMinutes()).padStart(2, '0');
+    return `${day}/${month}/${year} ${hours}:${mins}`;
+  } catch (e) {
+    return String(dateStr);
+  }
+}
 
 // Config
 const timeTabs = [
   { value: 'today', label: 'Hôm nay' },
+  { value: 'yesterday', label: 'Hôm qua' },
   { value: '7days', label: '7 ngày qua' },
+  { value: '30days', label: '30 ngày qua' },
   { value: 'month', label: 'Tháng này' },
-  { value: 'year', label: 'Năm nay' }
+  { value: 'last_month', label: 'Tháng trước' },
+  { value: 'year', label: 'Năm nay' },
+  { value: 'custom', label: '📅 Tùy chọn' }
 ];
 
 // State
 const loading = ref(true);
-const selectedPeriod = ref('year');
+const selectedPeriod = ref('today');
+const customStartDate = ref(new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10));
+const customEndDate = ref(new Date().toISOString().slice(0, 10));
+
 const analyticsData = ref({
   totalProducts: 0,
   totalOrders: 0,
@@ -455,27 +764,87 @@ const analyticsData = ref({
   totalRevenue: 0,
   totalProfit: 0,
   lowStockCount: 0,
+  outOfStockCount: 0,
+  totalInventoryQuantity: 0,
+  totalInventoryValue: 0,
   brandData: {},
   categoryData: {},
+  orderStatusBreakdown: {},
+  sizeSalesData: {},
+  colorSalesData: {},
+  timeSeriesLabels: [],
+  timeSeriesRevenue: [],
+  timeSeriesProfit: [],
+  timeSeriesOrders: [],
   monthlyRevenue: [],
   monthlyProfit: [],
   monthlyOrders: [],
   topProducts: [],
   lowStockProducts: [],
+  topCustomers: [],
+  topStaffs: [],
+  recentShifts: [],
+  periodShippingStats: {
+    totalShippingFee: 0,
+    carrierCounts: {},
+    carrierFees: {},
+    activeShipments: 0,
+    averageFee: 0
+  },
+  currentPeriodStats: null,
   todayStats: null,
+  yesterdayStats: null,
   last7DaysStats: null,
+  last30DaysStats: null,
   thisMonthStats: null,
+  lastMonthStats: null,
   thisYearStats: null
 });
+
 const hoveredPoint = ref(null);
 
-const shippingStats = ref({
-  totalShippingFee: 0,
-  carrierCounts: {},
-  carrierFees: {},
-  activeShipments: 0,
-  averageFee: 0
-});
+function getPercent(part, total) {
+  if (!total || total === 0) return 0;
+  return Math.round(((part || 0) / total) * 100);
+}
+
+function getPeriodLabel(period) {
+  if (period === 'today') return 'Hôm nay (' + new Date().toLocaleDateString('vi-VN') + ')';
+  if (period === 'yesterday') return 'Hôm qua';
+  if (period === '7days') return '7 ngày qua';
+  if (period === '30days') return '30 ngày qua';
+  if (period === 'month') return 'Tháng này';
+  if (period === 'last_month') return 'Tháng trước';
+  if (period === 'year') return 'Năm nay';
+  if (period === 'custom') return `Từ ${customStartDate.value} đến ${customEndDate.value}`;
+  return 'Hôm nay';
+}
+
+function getTimeAxisLabel() {
+  if (selectedPeriod.value === 'today' || selectedPeriod.value === 'yesterday') return 'khung giờ (24 giờ)';
+  if (selectedPeriod.value === '7days' || selectedPeriod.value === '30days' || selectedPeriod.value === 'month' || selectedPeriod.value === 'last_month') return 'từng ngày';
+  if (selectedPeriod.value === 'year') return '12 tháng';
+  return 'ngày được chọn';
+}
+
+function changePeriod(period) {
+  selectedPeriod.value = period;
+  if (period !== 'custom') {
+    fetchAnalytics();
+  }
+}
+
+function applyCustomDateFilter() {
+  if (!customStartDate.value || !customEndDate.value) {
+    alert('Vui lòng chọn đầy đủ ngày bắt đầu và ngày kết thúc.');
+    return;
+  }
+  if (new Date(customStartDate.value) > new Date(customEndDate.value)) {
+    alert('Ngày bắt đầu không được lớn hơn ngày kết thúc.');
+    return;
+  }
+  fetchAnalytics();
+}
 
 let adminDataBcChannel = null;
 
@@ -505,9 +874,18 @@ onBeforeUnmount(() => {
 async function fetchAnalytics() {
   loading.value = true;
   try {
-    const response = await analyticsService.getAnalytics();
-    analyticsData.value = response.value ? response.value : (response.data ? response.data : analyticsData.value);
-    await fetchShippingStats();
+    const params = {
+      period: selectedPeriod.value
+    };
+    if (selectedPeriod.value === 'custom') {
+      params.startDate = customStartDate.value;
+      params.endDate = customEndDate.value;
+    }
+    const response = await analyticsService.getAnalytics(params);
+    const data = response.value ? response.value : (response.data ? response.data : null);
+    if (data) {
+      analyticsData.value = data;
+    }
   } catch (error) {
     console.error('Lỗi nạp báo cáo thống kê:', error);
   } finally {
@@ -515,62 +893,26 @@ async function fetchAnalytics() {
   }
 }
 
-function parseShippingInfo(deliveryAddress) {
-  if (!deliveryAddress) return { carrier: 'Không rõ', fee: 0 };
-  const carrierMatch = deliveryAddress.match(/Vận chuyển:\s*([^-)]+)/);
-  const feeMatch = deliveryAddress.match(/Phí:\s*(\d+)đ/);
-  return {
-    carrier: carrierMatch ? carrierMatch[1].trim() : 'Mua tại quầy',
-    fee: feeMatch ? parseInt(feeMatch[1]) : 0
-  };
-}
-
-async function fetchShippingStats() {
-  try {
-    const response = await orderService.getOrders({ page: 0, size: 1000, orderType: 'WEB' });
-    const list = response.value ? response.value.content : (response.data ? response.data.content : []);
-    
-    let totalFee = 0;
-    let active = 0;
-    const counts = {};
-    const fees = {};
-    
-    list.forEach(order => {
-      if (order.status === 2) {
-        active++;
-      }
-      
-      const { carrier, fee } = parseShippingInfo(order.deliveryAddress);
-      if (fee > 0) {
-        totalFee += fee;
-        counts[carrier] = (counts[carrier] || 0) + 1;
-        fees[carrier] = (fees[carrier] || 0) + fee;
-      }
-    });
-    
-    shippingStats.value = {
-      totalShippingFee: totalFee,
-      carrierCounts: counts,
-      carrierFees: fees,
-      activeShipments: active,
-      averageFee: list.length > 0 ? Math.round(totalFee / list.filter(o => parseShippingInfo(o.deliveryAddress).fee > 0).length || 1) : 0
-    };
-  } catch (error) {
-    console.error('Lỗi khi tính toán thống kê vận chuyển:', error);
-  }
-}
-
-// Compute statistics dynamically based on time period using real backend stats DTO
+// Compute statistics dynamically based on time period
 const currentStats = computed(() => {
-  let statsObj = null;
+  if (analyticsData.value.currentPeriodStats) {
+    return analyticsData.value.currentPeriodStats;
+  }
   
+  let statsObj = null;
   if (selectedPeriod.value === 'today') {
     statsObj = analyticsData.value.todayStats;
+  } else if (selectedPeriod.value === 'yesterday') {
+    statsObj = analyticsData.value.yesterdayStats;
   } else if (selectedPeriod.value === '7days') {
     statsObj = analyticsData.value.last7DaysStats;
+  } else if (selectedPeriod.value === '30days') {
+    statsObj = analyticsData.value.last30DaysStats;
   } else if (selectedPeriod.value === 'month') {
     statsObj = analyticsData.value.thisMonthStats;
-  } else { // year
+  } else if (selectedPeriod.value === 'last_month') {
+    statsObj = analyticsData.value.lastMonthStats;
+  } else {
     statsObj = analyticsData.value.thisYearStats;
   }
   
@@ -580,17 +922,44 @@ const currentStats = computed(() => {
       profit: statsObj.profit || 0,
       orders: statsObj.orders || 0,
       customers: statsObj.customers || 0,
-      shoesSold: statsObj.shoesSold || 0
+      shoesSold: statsObj.shoesSold || 0,
+      cashRevenue: statsObj.cashRevenue || 0,
+      transferRevenue: statsObj.transferRevenue || 0,
+      posRevenue: statsObj.posRevenue || 0,
+      onlineRevenue: statsObj.onlineRevenue || 0,
+      posOrders: statsObj.posOrders || 0,
+      onlineOrders: statsObj.onlineOrders || 0,
+      shippingFee: statsObj.shippingFee || 0,
+      costOfGoodsSold: statsObj.costOfGoodsSold || 0,
+      profitMarginPercent: statsObj.profitMarginPercent || 0
     };
   }
   
-  // Fallback if statsObj is not present yet (during initial load)
   return {
     revenue: 0,
     profit: 0,
     orders: 0,
     customers: 0,
-    shoesSold: 0
+    shoesSold: 0,
+    cashRevenue: 0,
+    transferRevenue: 0,
+    posRevenue: 0,
+    onlineRevenue: 0,
+    posOrders: 0,
+    onlineOrders: 0,
+    shippingFee: 0,
+    costOfGoodsSold: 0,
+    profitMarginPercent: 0
+  };
+});
+
+const currentShippingStats = computed(() => {
+  return analyticsData.value.periodShippingStats || {
+    totalShippingFee: 0,
+    carrierCounts: {},
+    carrierFees: {},
+    activeShipments: 0,
+    averageFee: 0
   };
 });
 
@@ -637,23 +1006,45 @@ const categoryBars = computed(() => {
   }).sort((a, b) => b.count - a.count);
 });
 
-// Compute Revenue SVG Points
-const shortMonthLabels = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12'];
-const monthLabels = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'];
+// Time series labels & arrays (Monthly System-wide: 12 months)
+const currentDisplayYear = computed(() => {
+  return new Date().getFullYear();
+});
 
+const fullMonthLabels = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'];
+const monthShortLabels = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12'];
+
+const currentTimeLabels = computed(() => {
+  return monthShortLabels;
+});
+
+const currentRevenueList = computed(() => {
+  return analyticsData.value.monthlyRevenue || Array(12).fill(0);
+});
+
+const currentProfitList = computed(() => {
+  return analyticsData.value.monthlyProfit || Array(12).fill(0);
+});
+
+const currentOrdersList = computed(() => {
+  return analyticsData.value.monthlyOrders || Array(12).fill(0);
+});
+
+// Compute Revenue SVG Points
 const revenueChartPoints = computed(() => {
-  const list = analyticsData.value.monthlyRevenue || [];
+  const list = currentRevenueList.value;
   if (list.length === 0) return [];
   
-  const max = Math.max(...list) || 1;
+  const revMax = Math.max(...list, ...(currentProfitList.value || [])) || 1;
   const height = 200;
   const width = 600;
   const paddingY = 30;
   const paddingX = 40;
   
   return list.map((val, idx) => {
-    const x = paddingX + idx * ((width - 2 * paddingX) / (list.length - 1));
-    const y = height - paddingY - (val / max) * (height - 2 * paddingY);
+    const step = list.length > 1 ? (width - 2 * paddingX) / (list.length - 1) : 0;
+    const x = paddingX + idx * step;
+    const y = height - paddingY - (val / revMax) * (height - 2 * paddingY);
     return { x, y, value: val };
   });
 });
@@ -672,19 +1063,20 @@ const revenueChartPaths = computed(() => {
 });
 
 const profitChartPoints = computed(() => {
-  const revList = analyticsData.value.monthlyRevenue || [];
-  const list = analyticsData.value.monthlyProfit || [];
+  const revList = currentRevenueList.value;
+  const list = currentProfitList.value;
   if (list.length === 0) return [];
   
-  const max = Math.max(...revList) || 1;
+  const revMax = Math.max(...revList, ...list) || 1;
   const height = 200;
   const width = 600;
   const paddingY = 30;
   const paddingX = 40;
   
   return list.map((val, idx) => {
-    const x = paddingX + idx * ((width - 2 * paddingX) / (list.length - 1));
-    const y = height - paddingY - (val / max) * (height - 2 * paddingY);
+    const step = list.length > 1 ? (width - 2 * paddingX) / (list.length - 1) : 0;
+    const x = paddingX + idx * step;
+    const y = height - paddingY - (val / revMax) * (height - 2 * paddingY);
     return { x, y, value: val };
   });
 });
@@ -702,33 +1094,289 @@ const profitChartPaths = computed(() => {
   return { line: linePath, area: areaPath };
 });
 
+// X Axis labels for 12 months line chart
+const displayedXLabels = computed(() => {
+  const labels = currentTimeLabels.value;
+  const width = 600;
+  const paddingX = 40;
+  const total = labels.length;
+  if (total === 0) return [];
+  
+  return labels.map((lbl, idx) => {
+    const step = total > 1 ? (width - 2 * paddingX) / (total - 1) : 0;
+    const x = paddingX + idx * step;
+    return { text: lbl, x };
+  });
+});
+
 // Compute Orders SVG Bars
 const ordersChartBars = computed(() => {
-  const list = analyticsData.value.monthlyOrders || [];
+  const list = currentOrdersList.value;
   if (list.length === 0) return [];
   
   const max = Math.max(...list) || 1;
   const height = 200;
   const paddingY = 30;
-  const startX = 30;
-  const barGap = 6;
-  const barWidth = 16;
+  const startX = 35;
+  const availableWidth = 250;
+  const total = list.length;
+  
+  const barWidth = Math.max(4, Math.min(18, (availableWidth / total) * 0.7));
+  const barStep = total > 1 ? availableWidth / total : 0;
   
   return list.map((val, idx) => {
-    const x = startX + idx * (barWidth + barGap) + 5;
+    const x = startX + idx * barStep;
     const h = (val / max) * (height - 2 * paddingY);
     const y = height - paddingY - h;
     return {
       x,
       y,
       w: barWidth,
-      h,
+      h: Math.max(2, h),
       value: val
     };
   });
 });
 
-import { formatPrice } from '../utils/format';
+// X Axis labels for 12 months bar chart
+const displayedOrdersXLabels = computed(() => {
+  const labels = currentTimeLabels.value;
+  const total = labels.length;
+  if (total === 0) return [];
+  
+  let interval = 1;
+  if (total > 15) interval = Math.ceil(total / 6);
+  else if (total > 7) interval = 2;
+  
+  const startX = 35;
+  const availableWidth = 250;
+  const barStep = total > 1 ? availableWidth / total : 0;
+  
+  const result = [];
+  labels.forEach((lbl, idx) => {
+    if (idx % interval === 0 || idx === total - 1) {
+      const x = startX + idx * barStep + 5;
+      result.push({ text: lbl, x });
+    }
+  });
+  return result;
+});
+
+// Order Status Helpers
+const orderStatusMap = computed(() => {
+  return analyticsData.value.orderStatusBreakdown || {
+    CHO_XAC_NHAN: 0,
+    DA_XAC_NHAN: 0,
+    DANG_GIAO: 0,
+    HOAN_THANH: 0,
+    DA_HUY: 0
+  };
+});
+
+function getStatusLabel(key) {
+  const labels = {
+    CHO_XAC_NHAN: 'Chờ xác nhận',
+    DA_XAC_NHAN: 'Đã xác nhận',
+    DANG_GIAO: 'Đang giao hàng',
+    HOAN_THANH: 'Đã hoàn thành',
+    DA_HUY: 'Đã hủy đơn'
+  };
+  return labels[key] || key;
+}
+
+function getStatusClass(key) {
+  const classes = {
+    CHO_XAC_NHAN: 'amber',
+    DA_XAC_NHAN: 'blue',
+    DANG_GIAO: 'purple',
+    HOAN_THANH: 'green',
+    DA_HUY: 'red'
+  };
+  return classes[key] || 'blue';
+}
+
+function getOrderStatusPercent(count) {
+  const total = Object.values(orderStatusMap.value).reduce((s, v) => s + v, 0) || 1;
+  return Math.round((count / total) * 100);
+}
+
+// Size & Color Matrix
+const sizeBars = computed(() => {
+  const data = analyticsData.value.sizeSalesData || {};
+  const entries = Object.entries(data);
+  const total = entries.reduce((s, [_, v]) => s + v, 0) || 1;
+  return entries.map(([name, count]) => ({
+    name,
+    count,
+    percent: Math.round((count / total) * 100)
+  })).sort((a, b) => b.count - a.count);
+});
+
+const colorList = computed(() => {
+  const data = analyticsData.value.colorSalesData || {};
+  return Object.entries(data).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+});
+
+function getColorCode(colorName) {
+  if (!colorName) return '#94a3b8';
+  const c = colorName.toLowerCase();
+  if (c.includes('trắng') || c.includes('white')) return '#f8fafc';
+  if (c.includes('đen') || c.includes('black')) return '#1e293b';
+  if (c.includes('đỏ') || c.includes('red')) return '#ef4444';
+  if (c.includes('xanh') || c.includes('blue')) return '#3b82f6';
+  if (c.includes('xám') || c.includes('grey') || c.includes('gray')) return '#64748b';
+  if (c.includes('vàng') || c.includes('yellow')) return '#f59e0b';
+  if (c.includes('hồng') || c.includes('pink')) return '#ec4899';
+  if (c.includes('cam') || c.includes('orange')) return '#f97316';
+  return '#6366f1';
+}
+
+function getCarrierClass(carrier) {
+  const c = (carrier || '').toLowerCase();
+  if (c.includes('ghn')) return 'ghn';
+  if (c.includes('ghtk')) return 'ghtk';
+  if (c.includes('viettel')) return 'viettel';
+  if (c.includes('shopee') || c.includes('spx')) return 'spx';
+  return 'default';
+}
+
+// Comprehensive Multi-sheet Excel Export
+function exportToExcel() {
+  const wb = XLSX.utils.book_new();
+
+  // 1. Sheet Tổng Quan Doanh Thu & Nguồn Thu
+  const overviewData = [
+    { "Hạng mục": "Kỳ báo cáo", "Giá trị": getPeriodLabel(selectedPeriod.value) },
+    { "Hạng mục": "Ngày bắt đầu", "Giá trị": analyticsData.value.startDate || '---' },
+    { "Hạng mục": "Ngày kết thúc", "Giá trị": analyticsData.value.endDate || '---' },
+    { "Hạng mục": "Tổng Doanh Thu Thu Về", "Giá trị": currentStats.value.revenue },
+    { "Hạng mục": "Lợi Nhuận Gộp", "Giá trị": currentStats.value.profit },
+    { "Hạng mục": "Tỷ Suất Lợi Nhuận Gộp (%)", "Giá trị": (currentStats.value.profitMarginPercent || 0) + "%" },
+    { "Hạng mục": "Giá Vốn Hàng Bán (COGS)", "Giá trị": currentStats.value.costOfGoodsSold },
+    { "Hạng mục": "Tổng Số Đơn Hàng", "Giá trị": currentStats.value.orders },
+    { "Hạng mục": "Số Khách Hàng Mới", "Giá trị": currentStats.value.customers },
+    { "Hạng mục": "Sản Phẩm Đã Bán (Đôi)", "Giá trị": currentStats.value.shoesSold },
+    { "Hạng mục": "Thu Tiền Mặt (POS/COD)", "Giá trị": currentStats.value.cashRevenue },
+    { "Hạng mục": "Thu Chuyển Khoản/VNPAY", "Giá trị": currentStats.value.transferRevenue },
+    { "Hạng mục": "Bán Tại Cửa Hàng (POS) - Doanh Thu", "Giá trị": currentStats.value.posRevenue },
+    { "Hạng mục": "Bán Tại Cửa Hàng (POS) - Số Đơn", "Giá trị": currentStats.value.posOrders },
+    { "Hạng mục": "Bán Online (Website) - Doanh Thu", "Giá trị": currentStats.value.onlineRevenue },
+    { "Hạng mục": "Bán Online (Website) - Số Đơn", "Giá trị": currentStats.value.onlineOrders },
+    { "Hạng mục": "Tổng Phí Ship Thu Trong Kỳ", "Giá trị": currentStats.value.shippingFee },
+    { "Hạng mục": "Tổng Vốn Tồn Kho Toàn Shop", "Giá trị": analyticsData.value.totalInventoryValue },
+    { "Hạng mục": "Tổng Số Lượng Tồn Kho (Đôi)", "Giá trị": analyticsData.value.totalInventoryQuantity }
+  ];
+  const wsOverview = XLSX.utils.json_to_sheet(overviewData);
+  XLSX.utils.book_append_sheet(wb, wsOverview, "Tong_Quan_Doanh_Thu");
+
+  // 2. Sheet Doanh Thu & Lợi Nhuận Theo Tháng (Monthly Time Series)
+  if (fullMonthLabels.length > 0) {
+    const timeData = fullMonthLabels.map((lbl, idx) => ({
+      "Tháng": lbl,
+      "Doanh Thu (VND)": currentRevenueList.value[idx] || 0,
+      "Lợi Nhuận Gộp (VND)": currentProfitList.value[idx] || 0,
+      "Số Đơn Hàng": currentOrdersList.value[idx] || 0
+    }));
+    const wsTime = XLSX.utils.json_to_sheet(timeData);
+    XLSX.utils.book_append_sheet(wb, wsTime, "Doanh_Thu_Theo_Thang");
+  }
+
+  // 3. Sheet Top Sản Phẩm Bán Chạy
+  if (analyticsData.value.topProducts && analyticsData.value.topProducts.length > 0) {
+    const topProdData = analyticsData.value.topProducts.map((p, idx) => ({
+      "STT": idx + 1,
+      "Tên Sản Phẩm": p.productName,
+      "Thương Hiệu": p.brandName,
+      "Số Lượng Đã Bán": p.quantitySold,
+      "Doanh Thu (VND)": p.revenue
+    }));
+    const wsTopProd = XLSX.utils.json_to_sheet(topProdData);
+    XLSX.utils.book_append_sheet(wb, wsTopProd, "Top_San_Pham");
+  }
+
+  // 4. Sheet Top Khách Hàng Chi Tiêu
+  if (analyticsData.value.topCustomers && analyticsData.value.topCustomers.length > 0) {
+    const topCustData = analyticsData.value.topCustomers.map((c, idx) => ({
+      "STT": idx + 1,
+      "Họ và Tên": c.hoTen || c.tenDangNhap,
+      "Tên Đăng Nhập": c.tenDangNhap,
+      "Email": c.email,
+      "Số Điện Thoại": c.soDienThoai || '---',
+      "Hạng Thành Viên": c.hangThanhVien || 'MỚI',
+      "Số Đơn Mua": c.orderCount,
+      "Tổng Chi Tiêu (VND)": c.totalSpent
+    }));
+    const wsTopCust = XLSX.utils.json_to_sheet(topCustData);
+    XLSX.utils.book_append_sheet(wb, wsTopCust, "Top_Khach_Hang");
+  }
+
+  // 5. Sheet Top Nhân Viên Bán Hàng
+  if (analyticsData.value.topStaffs && analyticsData.value.topStaffs.length > 0) {
+    const topStaffData = analyticsData.value.topStaffs.map((s, idx) => ({
+      "STT": idx + 1,
+      "Mã Nhân Viên": s.maNV,
+      "Họ và Tên": s.hoTen,
+      "Tên Đăng Nhập": s.tenDangNhap,
+      "Email": s.email,
+      "Số Điện Thoại": s.soDienThoai || '---',
+      "Số Đơn Bán Hoàn Thành": s.salesCount,
+      "Doanh Thu Đạt (VND)": s.totalRevenue
+    }));
+    const wsTopStaff = XLSX.utils.json_to_sheet(topStaffData);
+    XLSX.utils.book_append_sheet(wb, wsTopStaff, "Top_Nhan_Vien");
+  }
+
+  // 6. Sheet Thống Kê Ca Bán Hàng
+  if (analyticsData.value.recentShifts && analyticsData.value.recentShifts.length > 0) {
+    const shiftData = analyticsData.value.recentShifts.map((sh, idx) => ({
+      "STT": idx + 1,
+      "Mã Ca": sh.maCa,
+      "Nhân Viên Trực": sh.tenNhanVien,
+      "Nhân Viên Nhận Ca": sh.tenNhanVienNhanCa || '---',
+      "Thời Gian Mở": formatDate(sh.thoiGianMo),
+      "Thời Gian Đóng": sh.thoiGianDong ? formatDate(sh.thoiGianDong) : 'Đang trực ca',
+      "Tiền Đầu Ca (VND)": sh.tienDauCa,
+      "Doanh Thu Tiền Mặt": sh.doanhThuTienMat,
+      "Doanh Thu CK/VNPAY": sh.doanhThuChuyenKhoan,
+      "Tiền Thực Tế Kết Ca": sh.tienCuoiCaThucTe || sh.tienCuoiCaHeThong,
+      "Chênh Lệch Quỹ": sh.chenhLech || 0,
+      "Trạng Thái": sh.trangThai === 1 ? 'Đang trực ca' : (sh.trangThai === 2 ? 'Chờ bàn giao' : 'Đã kết ca')
+    }));
+    const wsShifts = XLSX.utils.json_to_sheet(shiftData);
+    XLSX.utils.book_append_sheet(wb, wsShifts, "Ca_Ban_Hang");
+  }
+
+  // 7. Sheet Đơn Vị Vận Chuyển
+  if (currentShippingStats.value.carrierCounts && Object.keys(currentShippingStats.value.carrierCounts).length > 0) {
+    const shipData = Object.keys(currentShippingStats.value.carrierCounts).map((c, idx) => ({
+      "STT": idx + 1,
+      "Đơn Vị Vận Chuyển": c,
+      "Số Lượng Đơn": currentShippingStats.value.carrierCounts[c],
+      "Tổng Phí Thu Hộ (VND)": currentShippingStats.value.carrierFees[c] || 0
+    }));
+    const wsShip = XLSX.utils.json_to_sheet(shipData);
+    XLSX.utils.book_append_sheet(wb, wsShip, "Don_Vi_Van_Chuyen");
+  }
+
+  // 8. Sheet Cảnh Báo Tồn Kho
+  if (analyticsData.value.lowStockProducts && analyticsData.value.lowStockProducts.length > 0) {
+    const lowStockData = analyticsData.value.lowStockProducts.map((p, idx) => ({
+      "STT": idx + 1,
+      "Mã SKU": p.sku,
+      "Tên Sản Phẩm": p.productName,
+      "Kích Cỡ": p.size,
+      "Màu Sắc": p.color,
+      "Số Lượng Tồn Hiện Tại": p.stock,
+      "Mức Tồn Tối Thiểu": p.minStock,
+      "Tình Trạng": p.stock === 0 ? "HẾT HÀNG" : "SẮP HẾT"
+    }));
+    const wsLowStock = XLSX.utils.json_to_sheet(lowStockData);
+    XLSX.utils.book_append_sheet(wb, wsLowStock, "Canh_Bao_Ton_Kho");
+  }
+
+  const fileName = `Bao_Cao_Thong_Ke_GOFIT_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  XLSX.writeFile(wb, fileName);
+}
 </script>
 
 <style scoped>
@@ -744,26 +1392,49 @@ import { formatPrice } from '../utils/format';
   justify-content: space-between;
   align-items: center;
   gap: 1.5rem;
-}
-
-@media (max-width: 768px) {
-  .page-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
+  flex-wrap: wrap;
 }
 
 .page-title {
-  font-size: 1.8rem;
-  font-weight: 700;
-  color: #1e293b;
-  margin: 0 0 0.2rem 0;
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0 0 0.25rem 0;
+  letter-spacing: -0.02em;
 }
 
 .page-subtitle {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   color: #64748b;
   margin: 0;
+}
+
+.header-actions-flex {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.btn-excel-export {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  border: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.55rem 1rem;
+  border-radius: 8px;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.25);
+  transition: all 0.2s ease;
+}
+
+.btn-excel-export:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(16, 185, 129, 0.35);
 }
 
 /* Time tabs filters */
@@ -773,8 +1444,9 @@ import { formatPrice } from '../utils/format';
   border: 1px solid #cbd5e1;
   border-radius: 10px;
   padding: 0.25rem;
-  gap: 0.25rem;
+  gap: 0.2rem;
   box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+  flex-wrap: wrap;
 }
 
 .time-tab-btn {
@@ -783,10 +1455,11 @@ import { formatPrice } from '../utils/format';
   border: none;
   font-size: 0.82rem;
   font-weight: 600;
-  padding: 0.4rem 0.8rem;
+  padding: 0.4rem 0.75rem;
   border-radius: 7px;
   cursor: pointer;
   transition: all 0.2s ease;
+  white-space: nowrap;
 }
 
 .time-tab-btn:hover {
@@ -797,6 +1470,68 @@ import { formatPrice } from '../utils/format';
 .time-tab-btn.active {
   background-color: var(--accent-color);
   color: #ffffff;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+}
+
+/* Custom Date Range Bar */
+.custom-date-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.75rem 1.25rem;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.custom-date-inputs {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.input-group-date {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.date-input {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.85rem;
+  color: #1e293b;
+  background: #f8fafc;
+  outline: none;
+}
+
+.date-input:focus {
+  border-color: var(--accent-color);
+  background: #ffffff;
+}
+
+.btn-apply-date {
+  background: var(--accent-color);
+  color: #ffffff;
+  border: none;
+  padding: 0.45rem 1rem;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.btn-apply-date:hover {
+  opacity: 0.9;
 }
 
 .loading-state-panel {
@@ -828,202 +1563,405 @@ import { formatPrice } from '../utils/format';
   gap: 1.5rem;
 }
 
-/* Stats KPI Cards Grid */
-.stats-grid {
+/* EXECUTIVE SPOTLIGHT BANNER */
+.executive-spotlight-banner {
+  background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 60%, #1e293b 100%);
+  color: #ffffff;
+  border-radius: 16px;
+  padding: 1.5rem 1.75rem;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.3);
+  position: relative;
+  overflow: hidden;
+}
+
+.executive-spotlight-banner::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 300px;
+  height: 100%;
+  background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.18), transparent 70%);
+  pointer-events: none;
+}
+
+.spotlight-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.spotlight-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.spotlight-icon {
+  font-size: 1.75rem;
+}
+
+.spotlight-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  margin: 0;
+  color: #f8fafc;
+}
+
+.spotlight-subtitle {
+  font-size: 0.8rem;
+  color: #94a3b8;
+  margin: 0.15rem 0 0 0;
+}
+
+.spotlight-time-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(255, 255, 255, 0.1);
+  padding: 0.35rem 0.85rem;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.live-pulse {
+  width: 8px;
+  height: 8px;
+  background-color: #10b981;
+  border-radius: 50%;
+  box-shadow: 0 0 8px #10b981;
+}
+
+.cashflow-hero-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: 1.3fr 1.35fr 1.35fr;
   gap: 1.25rem;
 }
 
-@media (max-width: 1400px) {
-  .stats-grid {
-    grid-template-columns: repeat(3, 1fr);
+@media (max-width: 1100px) {
+  .cashflow-hero-grid {
+    grid-template-columns: 1fr;
   }
 }
 
-@media (max-width: 768px) {
+.hero-cash-card {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 1.15rem 1.25rem;
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.hero-cash-card.primary-total {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.2) 0%, rgba(16, 185, 129, 0.15) 100%);
+  border-color: rgba(99, 102, 241, 0.3);
+}
+
+.cash-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.6rem;
+}
+
+.card-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #cbd5e1;
+}
+
+.card-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+}
+
+.card-tag.green { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+.card-tag.blue { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+.card-tag.purple { background: rgba(168, 85, 247, 0.2); color: #c084fc; }
+.card-tag.red { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+
+.cash-card-main-val {
+  font-size: 2rem;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+  margin: 0.2rem 0 0.5rem 0;
+}
+
+.cash-card-sub-info {
+  font-size: 0.8rem;
+  color: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.payment-split-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
+.split-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.split-label-group {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.method-icon {
+  font-size: 1.1rem;
+}
+
+.method-name {
+  font-size: 0.76rem;
+  color: #94a3b8;
+}
+
+.method-val {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.method-percent {
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.text-amber { color: #fbbf24; }
+.text-blue { color: #60a5fa; }
+.text-purple { color: #c084fc; }
+.text-indigo { color: #818cf8; }
+
+.badge-count-sm {
+  font-size: 0.72rem;
+  font-weight: normal;
+  color: #94a3b8;
+}
+
+.progress-bar-track {
+  display: flex;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  transition: width 0.4s ease;
+}
+
+.cash-fill { background-color: #f59e0b; }
+.transfer-fill { background-color: #3b82f6; }
+.pos-fill { background-color: #a855f7; }
+.online-fill { background-color: #6366f1; }
+
+/* Stats KPI Cards Grid (8 items) */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+}
+
+@media (max-width: 1200px) {
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 600px) {
   .stats-grid {
     grid-template-columns: 1fr;
   }
 }
 
 .stat-card {
-  background-color: #ffffff;
-  border: 1px solid #e3e6f0;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 12px;
-  padding: 1.25rem;
+  padding: 1.15rem 1.25rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02);
-  transition: all 0.2s ease;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .stat-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 12px -2px rgba(78, 115, 223, 0.08);
-}
-
-.warning-border {
-  border-left: 4px solid #ef4444 !important;
+  box-shadow: 0 6px 12px rgba(0,0,0,0.05);
 }
 
 .stat-info {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.2rem;
 }
 
 .stat-label {
   font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--text-muted);
+  color: #64748b;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.02em;
 }
 
 .stat-value {
-  font-size: 1.4rem;
+  font-size: 1.45rem;
   font-weight: 800;
-  color: #3a3b45;
+  color: #0f172a;
+  letter-spacing: -0.01em;
 }
 
-.text-indigo { color: var(--accent-color) !important; }
-.text-success { color: var(--color-success) !important; }
-.text-warning { color: var(--color-warning) !important; }
-.text-danger { color: var(--color-error) !important; }
+.stat-sub-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #10b981;
+  background: #ecfdf5;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  width: fit-content;
+}
+
+.stat-sub-badge.red {
+  color: #ef4444;
+  background: #fef2f2;
+}
 
 .stat-icon-wrapper {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.1rem;
+  font-size: 1.25rem;
 }
 
-.stat-icon-wrapper.indigo { background-color: rgba(78, 115, 223, 0.1); color: var(--accent-color); font-weight: 800; }
-.stat-icon-wrapper.blue { background-color: rgba(37, 99, 235, 0.1); color: #2563eb; }
-.stat-icon-wrapper.green { background-color: rgba(28, 200, 138, 0.1); color: var(--color-success); }
-.stat-icon-wrapper.yellow { background-color: rgba(246, 194, 62, 0.1); color: var(--color-warning); }
-.stat-icon-wrapper.red { background-color: rgba(231, 74, 59, 0.1); color: var(--color-error); }
+.stat-icon-wrapper.blue { background: #eff6ff; }
+.stat-icon-wrapper.green { background: #ecfdf5; }
+.stat-icon-wrapper.orange { background: #fffbeb; }
+.stat-icon-wrapper.purple { background: #faf5ff; }
+.stat-icon-wrapper.teal { background: #f0fdfa; }
+.stat-icon-wrapper.indigo { background: #e0e7ff; }
+.stat-icon-wrapper.red { background: #fef2f2; }
 
-.chart-header.flex {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.chart-legends-inline {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #64748b;
-}
-
-.legend-indicator {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  display: inline-block;
-}
-
-.legend-indicator.blue {
-  background-color: var(--accent-color);
-}
-
-.legend-indicator.green {
-  background-color: #10b981;
-}
-
-.profit-tooltip {
-  border: 1px solid #10b981;
-}
-
-/* Charts Panels styling */
+/* Charts Layout Grid */
 .charts-section-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 1.25rem;
 }
 
-@media (max-width: 992px) {
+@media (max-width: 1000px) {
   .charts-section-grid {
     grid-template-columns: 1fr;
   }
-  .col-span-2 {
-    grid-column: span 1 / span 1 !important;
-  }
-}
-
-.col-span-2 {
-  grid-column: span 2 / span 2;
 }
 
 .chart-panel {
-  background-color: #ffffff;
-  border: 1px solid #e3e6f0;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 12px;
   padding: 1.25rem;
-  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.02);
   display: flex;
   flex-direction: column;
 }
 
+.chart-panel.col-span-2 {
+  grid-column: span 2;
+}
+
+@media (max-width: 1000px) {
+  .chart-panel.col-span-2 {
+    grid-column: span 1;
+  }
+}
+
 .chart-header {
-  margin-bottom: 1.2rem;
-  border-bottom: 1px solid #f1f5f9;
-  padding-bottom: 0.5rem;
+  margin-bottom: 1rem;
 }
 
 .chart-title {
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 700;
   color: #1e293b;
   margin: 0;
 }
 
 .chart-subtitle {
-  font-size: 0.72rem;
-  color: var(--text-muted);
+  font-size: 0.78rem;
+  color: #64748b;
 }
+
+.chart-legends-inline {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.legend-indicator {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 0.3rem;
+}
+
+.legend-indicator.blue { background-color: var(--accent-color); }
+.legend-indicator.green { background-color: #10b981; }
 
 .chart-body {
   position: relative;
-  flex-grow: 1;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .svg-chart {
   width: 100%;
   height: auto;
-  display: block;
+  overflow: visible;
 }
 
 .axis-text {
-  font-size: 8px;
+  font-size: 11px;
   fill: #64748b;
   font-weight: 600;
 }
 
 .axis-text-sm {
-  font-size: 7px;
+  font-size: 9px;
   fill: #64748b;
   font-weight: 600;
 }
 
-/* SVG interactive paths and elements */
 .chart-dot {
   cursor: pointer;
-  transition: r 0.15s ease;
+  transition: r 0.2s ease;
 }
 
 .chart-dot:hover {
@@ -1032,198 +1970,265 @@ import { formatPrice } from '../utils/format';
 
 .chart-bar {
   cursor: pointer;
-  transition: opacity 0.15s ease;
+  transition: opacity 0.2s ease;
 }
 
 .chart-bar:hover {
-  opacity: 0.85;
+  opacity: 0.8;
 }
 
-/* Chart interactive tooltip */
 .chart-tooltip {
   position: absolute;
-  background-color: #1e293b;
+  background: #0f172a;
   color: #ffffff;
-  padding: 0.4rem 0.6rem;
+  padding: 0.4rem 0.7rem;
   border-radius: 6px;
   font-size: 0.75rem;
   pointer-events: none;
-  box-shadow: 0 4px 6px rgba(0,0,0,0.15);
-  z-index: 50;
-  text-align: center;
   transform: translateX(-50%);
-  animation: tooltipFade 0.15s ease;
+  white-space: nowrap;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.15);
+  z-index: 10;
 }
 
-@keyframes tooltipFade {
-  from { opacity: 0; transform: translate(-50%, 5px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
+.chart-tooltip.profit-tooltip {
+  background: #065f46;
 }
 
-/* Donut diagram layout */
-.donut-body {
+/* Funnel & Order Status Widget */
+.funnel-body {
+  display: block;
+}
+
+.order-status-list {
   display: flex;
-  justify-content: center;
-  align-items: center;
+  flex-direction: column;
+  gap: 0.85rem;
 }
 
+.order-status-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.status-row-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+}
+
+.status-badge-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 0.4rem;
+}
+
+.status-badge-dot.amber { background-color: #f59e0b; }
+.status-badge-dot.blue { background-color: #3b82f6; }
+.status-badge-dot.purple { background-color: #a855f7; }
+.status-badge-dot.green { background-color: #10b981; }
+.status-badge-dot.red { background-color: #ef4444; }
+
+.progress-bar-bg {
+  height: 7px;
+  background: #f1f5f9;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progress-bar-fill.amber { background-color: #f59e0b; }
+.progress-bar-fill.blue { background-color: #3b82f6; }
+.progress-bar-fill.purple { background-color: #a855f7; }
+.progress-bar-fill.green { background-color: #10b981; }
+.progress-bar-fill.red { background-color: #ef4444; }
+.progress-bar-fill.bg-indigo { background-color: #6366f1; }
+
+/* Size and Color Matrix */
+.size-color-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  .size-color-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sub-column-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #334155;
+  margin: 0 0 0.75rem 0;
+}
+
+.size-bars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.size-bar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.size-bar-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+}
+
+.badge-size {
+  background: #e0e7ff;
+  color: #3730a3;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+
+.color-tags-flex {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.color-stat-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.78rem;
+}
+
+.color-swatch-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid #cbd5e1;
+}
+
+.inventory-valuation-box {
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  padding: 0.85rem;
+}
+
+.val-box-header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.val-number {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0.2rem 0;
+}
+
+/* Donut & Progress Category */
 .donut-container {
   display: flex;
   align-items: center;
   gap: 1.5rem;
   width: 100%;
-  justify-content: space-around;
-}
-
-@media (max-width: 480px) {
-  .donut-container {
-    flex-direction: column;
-    gap: 1rem;
-  }
-}
-
-.donut-slice {
-  transition: stroke-width 0.15s ease;
-  cursor: pointer;
-}
-
-.donut-slice:hover {
-  stroke-width: 14;
 }
 
 .donut-center-val {
   font-size: 18px;
   font-weight: 800;
-  fill: #1e293b;
+  fill: #0f172a;
 }
 
 .donut-center-lbl {
-  font-size: 8px;
-  fill: var(--text-muted);
-  text-transform: uppercase;
-  font-weight: 600;
-  letter-spacing: 0.5px;
+  font-size: 10px;
+  fill: #64748b;
 }
 
 .donut-legend {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
+  flex: 1;
 }
 
 .legend-item {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
   font-size: 0.78rem;
 }
 
 .legend-color {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 
 .legend-name {
   font-weight: 600;
-  color: #475569;
-}
-
-.legend-percent {
-  font-size: 0.72rem;
-}
-
-/* Categories Progress Bars list */
-.progress-body {
-  padding: 0.5rem 0;
+  color: #1e293b;
+  flex: 1;
 }
 
 .category-progress-list {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
-}
-
-.cat-progress-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.8rem;
+  width: 100%;
 }
 
 .cat-progress-labels {
   display: flex;
   justify-content: space-between;
-  font-size: 0.8rem;
-  color: #334155;
+  font-size: 0.82rem;
+  margin-bottom: 0.25rem;
 }
 
-.cat-name {
-  font-weight: 600;
-}
-
-.cat-values {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #64748b;
-}
-
-.progress-bar-bg {
-  height: 8px;
-  background-color: #f1f5f9;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.progress-bar-fill {
-  height: 100%;
-  border-radius: 4px;
-  transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.empty-chart-state {
-  text-align: center;
-  padding: 3rem;
-}
-
-/* Report Tables Row styling */
+/* Tables */
 .analytics-tables-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: 1fr 1fr;
   gap: 1.25rem;
 }
 
-@media (max-width: 992px) {
+@media (max-width: 900px) {
   .analytics-tables-grid {
     grid-template-columns: 1fr;
   }
 }
 
 .table-panel {
-  background-color: #ffffff;
-  border: 1px solid #e3e6f0;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 12px;
   padding: 1.25rem;
-  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.02);
 }
 
 .panel-title {
-  font-size: 0.95rem;
+  font-size: 0.98rem;
   font-weight: 700;
   color: #1e293b;
   margin: 0 0 1rem 0;
-  border-bottom: 2px solid #f1f5f9;
-  padding-bottom: 0.5rem;
-}
-
-.text-danger-title {
-  border-bottom-color: #fee2e2 !important;
-  color: #ef4444;
 }
 
 .table-wrapper-small {
-  max-height: 250px;
-  overflow-y: auto;
+  overflow-x: auto;
 }
 
 .report-table {
@@ -1233,103 +2238,136 @@ import { formatPrice } from '../utils/format';
 }
 
 .report-table th {
-  background-color: #f8f9fc;
-  color: #64748b;
-  font-weight: 700;
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  padding: 0.5rem 0.75rem;
   text-align: left;
+  padding: 0.6rem 0.75rem;
+  background: #f8fafc;
+  color: #64748b;
+  font-weight: 600;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .report-table td {
-  padding: 0.65rem 0.75rem;
+  padding: 0.7rem 0.75rem;
   border-bottom: 1px solid #f1f5f9;
-  text-align: left;
+  color: #334155;
 }
 
-.report-table tr:hover td {
-  background-color: #f8fafc;
-}
-
-.text-center { text-align: center !important; }
-.text-right { text-align: right !important; }
-
-.tag-brand {
-  display: inline-block;
-  background-color: #e0e7ff;
-  color: #4338ca;
-  padding: 0.15rem 0.35rem;
-  border-radius: 4px;
-  font-size: 0.68rem;
-  font-weight: 700;
+.report-table tr:last-child td {
+  border-bottom: none;
 }
 
 .sku-code {
+  background: #f1f5f9;
+  padding: 0.15rem 0.4rem;
+  border-radius: 4px;
   font-family: monospace;
-  background-color: #f1f5f9;
+  font-weight: 600;
   color: #0f172a;
-  padding: 0.1rem 0.3rem;
+}
+
+.sku-code.blue {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.tag-brand {
+  background: #f1f5f9;
+  color: #475569;
+  padding: 0.15rem 0.45rem;
   border-radius: 4px;
   font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.badge-status-danger {
+  background: #fef2f2;
+  color: #ef4444;
   font-weight: 700;
+  font-size: 0.7rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
 }
 
-.prod-desc-cell {
+.badge-status-warning {
+  background: #fffbeb;
+  color: #d97706;
+  font-weight: 700;
+  font-size: 0.7rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+}
+
+.user-info-flex {
   display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
+  align-items: center;
+  gap: 0.6rem;
 }
 
-.prod-name-lbl {
-  font-size: 0.8rem;
+.avatar-sm {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
-.prod-attr-lbl {
+.tier-pill-sm {
   font-size: 0.68rem;
+  font-weight: 700;
+  background: #f0fdf4;
+  color: #16a34a;
+  padding: 0.05rem 0.35rem;
+  border-radius: 4px;
 }
 
-.empty-table {
-  padding: 3rem !important;
+.staff-code-badge {
+  background: #faf5ff;
+  color: #7c3aed;
+  font-weight: 700;
+  padding: 0.15rem 0.4rem;
+  border-radius: 4px;
+  font-size: 0.72rem;
 }
 
-.text-success-text {
-  color: #10b981;
+.status-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
 }
 
-.sku-link-analytics {
-  text-decoration: none;
-}
-.sku-link-analytics:hover .sku-code {
-  background-color: rgba(59, 130, 246, 0.15);
-  color: #1d4ed8;
-}
+.status-badge.active-shift { background: #dcfce7; color: #15803d; }
+.status-badge.pending-shift { background: #fef9c3; color: #a16207; }
+.status-badge.closed-shift { background: #f1f5f9; color: #64748b; }
 
-/* Shipping Analytics */
-.shipping-analytics-section {
-  margin-top: 2rem;
+/* Shipping section */
+.badge-shipping-total {
+  font-size: 0.85rem;
+  color: #475569;
 }
 
 .shipping-stats-grid {
   display: grid;
-  grid-template-columns: 250px 1fr;
-  gap: 2rem;
-  align-items: start;
+  grid-template-columns: 200px 1fr;
+  gap: 1.25rem;
+}
+
+@media (max-width: 768px) {
+  .shipping-stats-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .shipping-metric-cards {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.75rem;
 }
 
 .metric-mini-card {
-  background-color: #ffffff;
-  border: 1px solid var(--glass-border);
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
-  padding: 1.25rem;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
+  padding: 0.85rem;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
@@ -1337,48 +2375,46 @@ import { formatPrice } from '../utils/format';
 
 .metric-lbl {
   font-size: 0.75rem;
-  color: var(--text-muted);
-  font-weight: 700;
-  text-transform: uppercase;
+  color: #64748b;
+  font-weight: 600;
 }
 
 .metric-val {
-  font-size: 1.25rem;
+  font-size: 1.2rem;
   font-weight: 800;
-}
-
-.carrier-performance-table-wrapper {
-  background-color: #ffffff;
-  border: 1px solid var(--glass-border);
-  border-radius: 8px;
-  overflow: hidden;
 }
 
 .carrier-badge {
-  display: inline-block;
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-weight: 700;
+  font-size: 0.78rem;
   padding: 0.2rem 0.5rem;
   border-radius: 4px;
-  text-transform: uppercase;
 }
 
-.carrier-badge.ghtk {
-  background-color: #e6f4ea;
-  color: #137333;
-  border: 1px solid #ceead6;
-}
+.carrier-badge.ghn { background: #fff7ed; color: #ea580c; }
+.carrier-badge.ghtk { background: #f0fdf4; color: #16a34a; }
+.carrier-badge.viettel { background: #fef2f2; color: #dc2626; }
+.carrier-badge.spx { background: #fff1f2; color: #e11d48; }
+.carrier-badge.default { background: #f1f5f9; color: #475569; }
 
-.carrier-badge.ghn {
-  background-color: #feefe3;
-  color: #b06000;
-  border: 1px solid #fad2b2;
-}
-
-@media (max-width: 768px) {
-  .shipping-stats-grid {
-    grid-template-columns: 1fr;
-    gap: 1rem;
-  }
-}
+/* Utility classes */
+.text-dark { color: #0f172a; }
+.text-accent { color: var(--accent-color); }
+.text-success { color: #10b981; }
+.text-danger { color: #ef4444; }
+.text-warning { color: #f59e0b; }
+.text-muted { color: #64748b; }
+.text-xs { font-size: 0.75rem; }
+.font-bold { font-weight: 700; }
+.font-medium { font-weight: 500; }
+.text-center { text-align: center; }
+.text-right { text-align: right; }
+.flex { display: flex; }
+.justify-between { justify-content: space-between; }
+.items-center { align-items: center; }
+.mt-4 { margin-top: 1rem; }
+.mt-6 { margin-top: 1.5rem; }
+.mb-0 { margin-bottom: 0 !important; }
+.mb-3 { margin-bottom: 0.75rem; }
+.mb-4 { margin-bottom: 1rem; }
 </style>

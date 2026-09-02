@@ -9,7 +9,12 @@
           </div>
           <div class="profile-meta">
             <h4 class="profile-name">{{ authStore.user?.hoTen || 'Khách Hàng' }}</h4>
-            <span class="profile-role">Thành viên GOFIT</span>
+            <div class="profile-tier-badge-container" v-if="authStore.user">
+              <span :class="['sidebar-tier-badge', getRankBadgeClass(customerStats.hangThanhVien || authStore.user?.hangThanhVien)]" @click="activeTab = 'membership'" style="cursor: pointer;" title="Nhấn để xem quyền lợi hạng">
+                {{ getRankBadgeIcon(customerStats.hangThanhVien || authStore.user?.hangThanhVien) }} {{ getRankNameVN(customerStats.hangThanhVien || authStore.user?.hangThanhVien) }}
+              </span>
+            </div>
+            <span v-else class="profile-role">Khách vãng lai</span>
           </div>
         </div>
 
@@ -141,6 +146,37 @@
                   <h4>Đơn hàng đã bị hủy</h4>
                   <p>Hóa đơn này không còn được xử lý giao hàng. Vui lòng liên hệ bộ phận hỗ trợ khách hàng GOFIT nếu có nhầm lẫn.</p>
                 </div>
+
+                <!-- Refund Notice for Online Paid Orders -->
+                <div v-if="isOnlinePaid(selectedOrder)" class="refund-notice-box" style="width: 100%; margin-top: 12px; padding: 12px 16px; background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; color: #1e40af;">
+                  <div style="font-weight: 700; font-size: 0.92rem; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;">
+                    <span>💳 THÔNG BÁO HOÀN TIỀN VNPAY / THẺ</span>
+                    <span style="background-color: #dbeafe; color: #1d4ed8; font-size: 0.75rem; padding: 2px 8px; border-radius: 4px; font-weight: 600;">Đã thanh toán {{ formatPrice(selectedOrder.totalAmount || selectedOrder.tongTien) }}</span>
+                  </div>
+                  <p style="margin: 0; font-size: 0.88rem; line-height: 1.5; color: #1e3a8a;">
+                    Đơn hàng này đã được thanh toán trực tuyến thành công. Do đơn hàng bị hủy, hệ thống đã tự động khởi tạo yêu cầu <strong>hoàn trả 100% số tiền ({{ formatPrice((selectedOrder.totalAmount || selectedOrder.tongTien || 0) + extractShippingFee(selectedOrder.deliveryAddress)) }})</strong> về tài khoản/thẻ ngân hàng ban đầu của quý khách trong vòng 1-3 ngày làm việc.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Delivery Failed Banner (Status 5) -->
+              <div v-else-if="selectedOrder.status === 5 || selectedOrder.trangThai === 5" class="order-cancelled-banner" style="background-color: #fff1f2; border-color: #fecdd3;">
+                <span class="cancelled-icon">🚫</span>
+                <div class="cancelled-details" style="width: 100%;">
+                  <h4 style="color: #e11d48;">Giao hàng không thành công</h4>
+                  <p style="color: #475569;">Đơn hàng không thể giao tới người nhận (khách từ chối nhận hoặc không liên lạc được). Toàn bộ sản phẩm đã được chuyển hoàn về kho của GOFIT.</p>
+                
+                  <!-- Refund Notice for Online Paid Orders -->
+                  <div v-if="isOnlinePaid(selectedOrder)" class="refund-notice-box" style="margin-top: 12px; padding: 12px 16px; background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; color: #1e40af;">
+                    <div style="font-weight: 700; font-size: 0.92rem; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;">
+                      <span>💳 THÔNG BÁO HOÀN TIỀN VNPAY / THẺ</span>
+                      <span style="background-color: #dbeafe; color: #1d4ed8; font-size: 0.75rem; padding: 2px 8px; border-radius: 4px; font-weight: 600;">Đã thanh toán {{ formatPrice(selectedOrder.totalAmount || selectedOrder.tongTien) }}</span>
+                    </div>
+                    <p style="margin: 0; font-size: 0.88rem; line-height: 1.5; color: #1e3a8a;">
+                      Đơn hàng này đã được thanh toán trực tuyến thành công. Do giao hàng không thành công / khách từ chối nhận, hệ thống đã khởi tạo quy trình <strong>hoàn trả 100% số tiền ({{ formatPrice((selectedOrder.totalAmount || selectedOrder.tongTien || 0) + extractShippingFee(selectedOrder.deliveryAddress)) }})</strong> về tài khoản/thẻ ngân hàng ban đầu của quý khách trong vòng 1-3 ngày làm việc.
+                    </p>
+                  </div>
+                </div>
               </div>
 
               <!-- Horizontal Stepper Timeline (Only active if not cancelled) -->
@@ -226,18 +262,7 @@
                 <div v-if="selectedOrder.deliveryAddress" class="order-preview-note-box shipping-address-box">
                   <div style="margin-bottom: 6px;"><strong>Đơn vị vận chuyển:</strong> {{ extractCarrierName(selectedOrder.deliveryAddress) }}</div>
                   <div><strong>Địa chỉ nhận hàng:</strong> {{ getCleanAddress(selectedOrder.deliveryAddress) }}</div>
-                </div>
-
-                <!-- Yêu cầu Đổi/Trả hàng buttons for completed orders -->
-                <div v-if="selectedOrder.status === 3 || selectedOrder.trangThai === 3" class="order-action-buttons mt-4" style="display: flex; gap: 12px; margin-top: 20px;">
-                  <button class="btn-action-exchange" @click="openExchangeModal(selectedOrder)" style="flex: 1; padding: 10px 16px; border: 1.5px solid #0284c7; background-color: #f0f9ff; color: #0284c7; font-weight: 600; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: all 0.2s;">
-                    🔄 Yêu cầu đổi sản phẩm
-                  </button>
-                  <button class="btn-action-return" @click="openReturnModal(selectedOrder)" style="flex: 1; padding: 10px 16px; border: 1.5px solid #dc2626; background-color: #fef2f2; color: #dc2626; font-weight: 600; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: all 0.2s;">
-                    💵 Yêu cầu trả hàng hoàn tiền
-                  </button>
-                </div>
-              </div>
+                </div>              </div>
             </div>
 
             <!-- Order History Table list -->
@@ -288,6 +313,15 @@
                         >
                           {{ selectedOrder?.id === order.id ? 'Đang theo dõi' : '🔎 Theo dõi' }}
                         </button>
+                        <button 
+                          v-if="(order.status === 3 || order.trangThai === 3)"
+                          @click.stop="openWriteReviewModal(order)"
+                          class="btn-write-review-customer"
+                          style="margin-left: 0.5rem; background: #fef3c7; color: #d97706; border: 1px solid #fde68a; padding: 0.35rem 0.75rem; border-radius: 8px; font-weight: 700; font-size: 0.8rem; cursor: pointer;"
+                          title="Viết đánh giá cho sản phẩm trong đơn hàng này"
+                        >
+                          ⭐ Đánh giá
+                        </button>
                       </td>
                     </tr>
                   </tbody>
@@ -297,23 +331,473 @@
           </div>
         </div>
 
+        <!-- 1.5 GUEST ORDER TRACKING TAB -->
+        <div v-if="activeTab === 'guest-track'" class="tab-panel">
+          <h2 class="tab-title">🔍 Tra cứu trạng thái đơn hàng bằng Gmail</h2>
+          <p style="color: #64748b; font-size: 0.95rem; margin-bottom: 20px;">
+            Dành cho khách hàng mua hàng online không đăng nhập. Nhập Gmail bạn đã cung cấp khi đặt hàng để xem hành trình giao hàng và trạng thái đơn hàng real-time.
+          </p>
+
+          <form @submit.prevent="handleGuestTrack" style="background: #ffffff; padding: 24px; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 2px 10px rgba(0,0,0,0.03); margin-bottom: 24px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+              <div>
+                <label style="display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; color: #1e293b;">Email mua hàng (*)</label>
+                <input 
+                  type="email" 
+                  v-model="guestSearchEmail" 
+                  required 
+                  placeholder="Ví dụ: tenemailcuaban@gmail.com" 
+                  style="width: 100%; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;"
+                />
+              </div>
+              <div>
+                <label style="display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; color: #1e293b;">Mã đơn hàng (Tùy chọn)</label>
+                <input 
+                  type="text" 
+                  v-model="guestSearchOrderCode" 
+                  placeholder="Ví dụ: HD-WEB-58E004DB" 
+                  style="width: 100%; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;"
+                />
+              </div>
+            </div>
+            <button type="submit" :disabled="guestTrackLoading" style="background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); color: white; border: none; padding: 10px 26px; border-radius: 8px; font-weight: 600; font-size: 0.95rem; cursor: pointer;">
+              {{ guestTrackLoading ? '⏳ Đang tra cứu...' : '🔍 TRA CỨU NGAY' }}
+            </button>
+          </form>
+
+          <div v-if="guestTrackLoading" class="orders-loading-spinner">
+            <div class="spinner"></div>
+            <p>Đang tra cứu dữ liệu đơn hàng từ máy chủ...</p>
+          </div>
+
+          <div v-else-if="guestTrackSearched && guestTrackResults.length === 0" class="empty-orders-panel" style="background: #fff; padding: 36px; border-radius: 12px; border: 1px dashed #cbd5e1; text-align: center;">
+            <div class="empty-icon" style="font-size: 44px; margin-bottom: 12px;">🔍</div>
+            <h3 style="font-size: 1.1rem; color: #1e293b; margin-bottom: 8px;">Không tìm thấy đơn hàng nào</h3>
+            <p style="color: #64748b; font-size: 0.9rem;">Hệ thống không tìm thấy hóa đơn nào trùng khớp với địa chỉ email <b>{{ guestSearchEmail }}</b>. Vui lòng kiểm tra lại chính xác email đã điền khi đặt hàng.</p>
+          </div>
+
+          <div v-else-if="guestTrackResults.length > 0">
+            <div v-if="guestTrackResults.length > 1" style="margin-bottom: 20px; background: #f8fafc; padding: 14px 18px; border-radius: 8px; border: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between;">
+              <span style="font-weight: 600; font-size: 0.9rem; color: #1e293b;">Tìm thấy <strong>{{ guestTrackResults.length }}</strong> đơn hàng theo email:</span>
+              <select :value="selectedOrder?.id" @change="e => selectedOrder = guestTrackResults.find(o => o.id == e.target.value)" style="padding: 8px 14px; border-radius: 6px; border: 1px solid #cbd5e1; font-weight: 600; color: #0284c7;">
+                <option v-for="ord in guestTrackResults" :key="ord.id" :value="ord.id">
+                  #{{ ord.orderCode || ord.maHoaDon }} - {{ formatDateTimeStr(ord.createdDate || ord.ngayTao) }} ({{ formatPrice(ord.totalAmount || ord.tongTien) }})
+                </option>
+              </select>
+            </div>
+
+            <div v-if="selectedOrder" class="active-order-card">
+              <div class="order-header-row">
+                <div class="order-id-block">
+                  <span class="muted-label">Mã đơn hàng</span>
+                  <span class="order-id-val">#{{ selectedOrder.orderCode || selectedOrder.maHoaDon }}</span>
+                </div>
+                
+                <div class="order-meta-item">
+                  <span class="muted-label">Ngày mua hàng</span>
+                  <span class="meta-val">{{ formatDateTimeStr(selectedOrder.createdDate || selectedOrder.ngayTao) }}</span>
+                </div>
+                
+                <div class="order-meta-item">
+                  <span class="muted-label">Phương thức</span>
+                  <span class="meta-val">{{ truncatePaymentMethod(selectedOrder.paymentMethod) }}</span>
+                </div>
+
+                <div class="order-meta-item total">
+                  <span class="muted-label">Tổng số tiền</span>
+                  <span class="meta-val price-highlight">{{ formatPrice((selectedOrder.totalAmount || selectedOrder.tongTien || 0) + extractShippingFee(selectedOrder.deliveryAddress)) }}</span>
+                </div>
+              </div>
+
+              <!-- Cancelled Order Banner -->
+              <div v-if="selectedOrder.status === 4 || selectedOrder.trangThai === 4" class="order-cancelled-banner">
+                <span class="cancelled-icon">⚠️</span>
+                <div class="cancelled-details" v-if="(selectedOrder.note || selectedOrder.ghiChu || '').includes('HẾT HÀNG CONCURRENT')">
+                  <h4 style="color: #ef4444;">Đơn hàng đã bị hủy (Hết hàng)</h4>
+                  <p style="color: #1e293b; font-weight: 500; line-height: 1.5; font-size: 0.95rem;">
+                    💌 <strong>Thông báo từ GOFIT:</strong> Rất tiếc, sản phẩm trong đơn hàng COD của bạn hiện đã hết hàng do có khách hàng khác hoàn tất thanh toán trước đó. CSKH GOFIT sẽ sớm liên hệ với bạn để hỗ trợ.
+                  </p>
+                </div>
+                <div class="cancelled-details" v-else>
+                  <h4>Đơn hàng đã bị hủy</h4>
+                  <p>Hóa đơn này không còn được xử lý giao hàng. Vui lòng liên hệ bộ phận hỗ trợ khách hàng GOFIT nếu có thắc mắc.</p>
+                </div>
+              </div>
+
+              <!-- Real-time Progress Stepper -->
+              <div v-else class="order-tracker-timeline">
+                <h4 class="section-subtitle">HÀNH TRÌNH VẬN CHUYỂN REAL-TIME</h4>
+                
+                <div class="stepper-bar">
+                  <div 
+                    v-for="(stage, idx) in timelineStages" 
+                    :key="stage.id"
+                    :class="['stepper-step', { 
+                      completed: currentStageIdx > idx, 
+                      active: currentStageIdx === idx,
+                      pending: currentStageIdx < idx
+                    }]"
+                  >
+                    <div class="step-icon-wrapper">
+                      <span class="step-icon">{{ stage.icon }}</span>
+                      <span v-if="currentStageIdx > idx" class="check-mark">✓</span>
+                    </div>
+                    <span class="step-name">{{ stage.name }}</span>
+                    <span class="step-timestamp" v-if="getStageTime(stage.id, idx)">{{ getStageTime(stage.id, idx) }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Order Details Products List -->
+              <div class="order-items-preview">
+                <h4 class="section-subtitle">SẢN PHẨM ĐÃ ĐẶT ({{ selectedOrder.orderDetails?.length || selectedOrder.chiTietHoaDons?.length || 0 }} MÓN)</h4>
+                
+                <div class="items-list-table">
+                  <div 
+                    v-for="item in (selectedOrder.orderDetails || selectedOrder.chiTietHoaDons || [])" 
+                    :key="item.id"
+                    class="item-row-card"
+                  >
+                    <div class="product-thumb">
+                      <img :src="item.image || getDetailImage(item)" :alt="item.productName" />
+                    </div>
+                    
+                    <div class="item-info">
+                      <h5 class="item-title">{{ item.productName || item.sanPhamChiTiet?.sanPham?.tenSanPham || 'Giày Thể Thao GOFIT' }}</h5>
+                      <div class="variant-meta">
+                        Size: <strong>{{ item.size || item.sanPhamChiTiet?.kichCo?.giaTri || '-' }}</strong> | 
+                        Màu sắc: <strong>{{ item.color || item.sanPhamChiTiet?.mauSac?.tenMau || '-' }}</strong>
+                      </div>
+                      <div class="item-qty">Số lượng: {{ item.quantity || item.soLuong }} đôi</div>
+                    </div>
+                    
+                    <div class="item-price-block">
+                      <span class="unit-price">{{ formatPrice(item.unitPrice || item.donGia) }}</span>
+                      <span class="subtotal-price">{{ formatPrice((item.subTotal || ((item.unitPrice || item.donGia) * (item.quantity || item.soLuong)))) }}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div v-if="selectedOrder.deliveryAddress" class="order-preview-note-box shipping-address-box" style="margin-top: 16px;">
+                <div style="margin-bottom: 6px;"><strong>Đơn vị vận chuyển:</strong> {{ extractCarrierName(selectedOrder.deliveryAddress) }}</div>
+                <div><strong>Địa chỉ nhận hàng:</strong> {{ getCleanAddress(selectedOrder.deliveryAddress) }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MEMBERSHIP / LOYALTY TIER TAB -->
+        <div v-else-if="activeTab === 'membership'" class="tab-panel membership-tab-panel">
+          <div class="membership-header-row">
+            <div>
+              <h2 class="tab-title">💎 Hạng Thành Viên & Đặc Quyền VIP</h2>
+              <p class="tab-subtitle">Hệ thống xếp hạng tích lũy chi tiêu và số đơn hàng thành công kèm chiết khấu độc quyền trên toàn hệ thống GOFIT.</p>
+            </div>
+            <button @click="loadCustomerLoyaltyData" class="btn-refresh-loyalty" title="Làm mới dữ liệu">
+              <span v-if="loadingMembershipData">⏳ Đang tải...</span>
+              <span v-else>🔄 Đồng bộ dữ liệu</span>
+            </button>
+          </div>
+
+          <!-- Digital VIP Card -->
+          <div :class="['vip-member-card', getRankCardTheme(customerStats.hangThanhVien || authStore.user?.hangThanhVien)]">
+            <div class="card-bg-pattern"></div>
+            <div class="vip-card-top">
+              <div class="brand-logo-area">
+                <span class="brand-name">GOFIT PREMIUM SPORT</span>
+                <span class="card-sub-brand">VIP MEMBERSHIP PASS</span>
+              </div>
+              <div class="tier-badge-gold-shine">
+                <span class="tier-icon">{{ getRankBadgeIcon(customerStats.hangThanhVien || authStore.user?.hangThanhVien) }}</span>
+                <span class="tier-name">{{ (customerStats.hangThanhVien || authStore.user?.hangThanhVien || 'BRONZE').toUpperCase() }}</span>
+              </div>
+            </div>
+
+            <div class="vip-card-middle">
+              <div class="member-name-label">CHỦ SỞ HỮU THẺ</div>
+              <div class="member-name-val">{{ authStore.user?.hoTen || authStore.user?.tenDangNhap || 'HỘI VIÊN GOFIT' }}</div>
+              <div class="member-privilege-text">
+                Đặc quyền hiện tại: <strong>Giảm {{ customerStats.chietKhauHang || getMemberDiscountRateText(customerStats.hangThanhVien || authStore.user?.hangThanhVien) }}</strong> trên mọi hóa đơn mua hàng
+              </div>
+            </div>
+
+            <div class="vip-card-bottom">
+              <div class="card-bottom-col">
+                <span class="c-lbl">MÃ HỘI VIÊN</span>
+                <span class="c-val font-mono">#MEM-{{ String(customerStats.id || authStore.user?.id || 1).padStart(4, '0') }}</span>
+              </div>
+              <div class="card-bottom-col">
+                <span class="c-lbl">ĐIỂM TÍCH LŨY</span>
+                <span class="c-val font-bold text-amber-300">{{ customerStats.diemTichLuy || authStore.user?.diemTichLuy || 0 }} pts</span>
+              </div>
+              <div class="card-bottom-col">
+                <span class="c-lbl">TRẠNG THÁI</span>
+                <span class="c-val text-emerald-300">Đang hoạt động ✓</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Loyalty 3 KPI Cards -->
+          <div class="loyalty-kpi-grid">
+            <div class="loyalty-kpi-card spend-kpi">
+              <div class="kpi-icon-wrap">💳</div>
+              <div class="kpi-text-wrap">
+                <span class="kpi-label">Tổng chi tiêu tích lũy</span>
+                <span class="kpi-value">{{ formatPrice(customerStats.tongChiTieu || 0) }}</span>
+              </div>
+            </div>
+
+            <div class="loyalty-kpi-card orders-kpi">
+              <div class="kpi-icon-wrap">📦</div>
+              <div class="kpi-text-wrap">
+                <span class="kpi-label">Số đơn hoàn thành</span>
+                <span class="kpi-value">{{ customerStats.soDonHang || 0 }} đơn hàng</span>
+              </div>
+            </div>
+
+            <div class="loyalty-kpi-card points-kpi">
+              <div class="kpi-icon-wrap">🎁</div>
+              <div class="kpi-text-wrap">
+                <span class="kpi-label">Điểm thưởng khả dụng</span>
+                <span class="kpi-value">{{ customerStats.diemTichLuy || 0 }} điểm</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Next Tier Upgrade Progress Box -->
+          <div class="tier-section-card upgrade-card">
+            <div class="tier-section-header">
+              <div class="tier-section-title">
+                <span class="sec-icon">🚀</span>
+                <div v-if="(customerStats.hangThanhVien || authStore.user?.hangThanhVien) !== 'DIAMOND'">
+                  <h4>Hành trình thăng hạng lên <strong>{{ getRankNameVN(customerStats.hangTiepTheo || 'BẠC') }}</strong></h4>
+                  <p class="sec-desc">Đạt đủ 2 điều kiện dưới đây để tự động thăng hạng và kích hoạt mức chiết khấu cao hơn.</p>
+                </div>
+                <div v-else>
+                  <h4>Bạn đang ở cấp bậc cao nhất: <strong>HỘI VIÊN KIM CƯƠNG 💎</strong></h4>
+                  <p class="sec-desc">Tận hưởng tối đa 10% chiết khấu và toàn bộ đặc quyền VIP nhất của hệ thống GOFIT.</p>
+                </div>
+              </div>
+              <span class="progress-percent-pill" v-if="(customerStats.hangThanhVien || authStore.user?.hangThanhVien) !== 'DIAMOND'">
+                {{ Math.round(customerStats.tiLeTienTrinh || 0) }}% Tiến trình
+              </span>
+            </div>
+
+            <div v-if="(customerStats.hangThanhVien || authStore.user?.hangThanhVien) !== 'DIAMOND'" class="progress-body">
+              <div class="progress-track-large">
+                <div class="progress-fill-large" :style="{ width: `${Math.min(100, Math.max(0, customerStats.tiLeTienTrinh || 0))}%` }"></div>
+              </div>
+
+              <div class="tier-criteria-grid">
+                <div class="criteria-box" :class="{ achieved: (customerStats.tienCanDeLenHang || 0) <= 0 }">
+                  <div class="crit-icon">{{ (customerStats.tienCanDeLenHang || 0) <= 0 ? '✅' : '💰' }}</div>
+                  <div class="crit-info">
+                    <span class="crit-lbl">Chi tiêu tích lũy</span>
+                    <span class="crit-val" v-if="(customerStats.tienCanDeLenHang || 0) > 0">
+                      Cần thêm <strong>{{ formatPrice(customerStats.tienCanDeLenHang) }}</strong>
+                    </span>
+                    <span class="crit-val text-emerald-600 font-bold" v-else>
+                      Đã đạt điều kiện chi tiêu ✓
+                    </span>
+                  </div>
+                </div>
+
+                <div class="criteria-box" :class="{ achieved: (customerStats.donCanDeLenHang || 0) <= 0 }">
+                  <div class="crit-icon">{{ (customerStats.donCanDeLenHang || 0) <= 0 ? '✅' : '📦' }}</div>
+                  <div class="crit-info">
+                    <span class="crit-lbl">Số đơn hàng thành công</span>
+                    <span class="crit-val" v-if="(customerStats.donCanDeLenHang || 0) > 0">
+                      Cần thêm <strong>{{ customerStats.donCanDeLenHang }} đơn</strong>
+                    </span>
+                    <span class="crit-val text-emerald-600 font-bold" v-else>
+                      Đã đạt điều kiện số đơn ✓
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div v-else class="max-tier-crown-banner">
+              👑 Xin chúc mừng! Bạn đang là khách hàng VIP Kim Cương. Mọi đơn hàng của bạn được giảm ngay 10% và mở khóa toàn bộ mã giảm giá VIP.
+            </div>
+          </div>
+
+          <!-- Maintenance & Downgrade Alert Box -->
+          <div class="tier-section-card maintenance-card">
+            <div class="tier-section-header">
+              <div class="tier-section-title">
+                <span class="sec-icon">⏳</span>
+                <div>
+                  <h4>Chu kỳ & Quy định duy trì hạng (60 ngày)</h4>
+                  <p class="sec-desc">Hệ thống xét duyệt hoạt động mua sắm mỗi 60 ngày để duy trì sự gắn kết thành viên.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="maintenance-meta-grid">
+              <div class="m-meta-item">
+                <span class="m-meta-lbl">Đơn hàng thành công gần nhất:</span>
+                <span class="m-meta-val font-semibold">{{ formatDateTimeStr(customerStats.ngayMuaGanNhat) || 'Chưa phát sinh' }}</span>
+              </div>
+              <div class="m-meta-item">
+                <span class="m-meta-lbl">Số ngày chưa phát sinh đơn:</span>
+                <span :class="['m-meta-val font-bold', customerStats.soNgayChuaMua >= 45 ? 'text-red-600' : 'text-slate-800']">
+                  {{ customerStats.soNgayChuaMua || 0 }} ngày
+                </span>
+              </div>
+              <div class="m-meta-item">
+                <span class="m-meta-lbl">Hạn chót duy trì hạng:</span>
+                <span class="m-meta-val font-semibold text-sky-700">{{ formatDateTimeStr(customerStats.hanDuyTriHang) || 'Vĩnh viễn (Hạng Đồng)' }}</span>
+              </div>
+            </div>
+
+            <!-- Urgent downgrade warning if applicable -->
+            <div v-if="customerStats.canhBaoGiamHang || (customerStats.soNgayChuaMua >= 45 && (customerStats.hangThanhVien || authStore.user?.hangThanhVien) !== 'BRONZE')" class="downgrade-alert-banner">
+              <div class="alert-icon-big">⚠️</div>
+              <div class="alert-text-body">
+                <h5>CẢNH BÁO NGUY CƠ HẠ HẠNG THÀNH VIÊN</h5>
+                <p>Bạn đã <strong>{{ customerStats.soNgayChuaMua }} ngày</strong> chưa phát sinh đơn hàng mới! Nếu quá 60 ngày không mua hàng, hạng của bạn sẽ bị giảm 1 bậc (mất ưu đãi chiết khấu {{ customerStats.chietKhauHang }}). Hãy mua sắm thêm ít nhất 1 đơn hàng trước <strong>{{ formatDateTimeStr(customerStats.hanDuyTriHang) }}</strong> để bảo lưu đặc quyền.</p>
+                <router-link to="/products" class="btn-shop-maintain-rank">MUA SẮM DUY TRÌ HẠNG NGAY 👟</router-link>
+              </div>
+            </div>
+            <!-- Safe notice -->
+            <div v-else class="safe-status-banner">
+              <span class="safe-icon">🛡️</span>
+              <div class="safe-text">
+                <strong>Hạng thành viên của bạn đang ở trạng thái an toàn!</strong>
+                <span v-if="(customerStats.hangThanhVien || authStore.user?.hangThanhVien) !== 'BRONZE'">
+                  Bạn chỉ cần phát sinh ít nhất 1 đơn hàng trong vòng 60 ngày kể từ đơn gần nhất để tiếp tục giữ vững đặc quyền.
+                </span>
+                <span v-else>
+                  Hạng ĐỒNG là hạng khởi đầu vĩnh viễn. Hãy mua sắm để nâng cấp lên Hạng Bạc và nhận ưu đãi giảm 2%!
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Exclusive Rank Vouchers -->
+          <div class="tier-section-card vouchers-card">
+            <div class="tier-section-header">
+              <div class="tier-section-title">
+                <span class="sec-icon">🎟️</span>
+                <div>
+                  <h4>Kho Voucher Ưu Đãi Độc Quyền Dành Cho Bạn</h4>
+                  <p class="sec-desc">Các mã giảm giá mở khóa tương ứng theo cấp bậc hội viên của bạn.</p>
+                </div>
+              </div>
+              <router-link to="/products" class="btn-use-all-vouchers">Dùng mã mua sắm 🛍️</router-link>
+            </div>
+
+            <div v-if="exclusiveVouchers.length > 0" class="exclusive-vouchers-customer-grid">
+              <div v-for="v in exclusiveVouchers" :key="v.id" class="customer-voucher-ticket">
+                <div class="ticket-badge-tier">{{ getTierBadgeName(v.hangThanhVienApDung) }}</div>
+                <div class="ticket-left">
+                  <div class="v-discount-large">{{ v.loaiVoucher === 1 ? formatPrice(v.giaTriGiam) : `${v.giaTriGiam}%` }}</div>
+                  <div class="v-discount-sub">GIẢM GIÁ</div>
+                </div>
+                <div class="ticket-right">
+                  <div class="v-name-title">{{ v.tenVoucher }}</div>
+                  <div class="v-min-cond">Đơn tối thiểu: <strong>{{ formatPrice(v.donToiThieu) }}</strong></div>
+                  <div class="v-expiry">Hạn dùng: {{ formatDateTimeStr(v.ngayKetThuc) }}</div>
+                  <div class="v-action-row">
+                    <span class="v-code-tag">{{ v.maVoucher }}</span>
+                    <button @click="copyVoucherCode(v.maVoucher)" class="btn-copy-ticket" title="Sao chép mã">
+                      Sao chép 📋
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div v-else class="empty-exclusive-vouchers">
+              <span>🎟️</span>
+              <p>Hiện tại chưa có voucher độc quyền riêng cho hạng của bạn. Hãy theo dõi các thông báo ưu đãi sắp tới từ GOFIT nhé!</p>
+            </div>
+          </div>
+
+          <!-- Loyalty Policy Matrix Table -->
+          <div class="tier-section-card policy-card">
+            <div class="tier-section-header">
+              <div class="tier-section-title">
+                <span class="sec-icon">📜</span>
+                <div>
+                  <h4>Bảng So Sánh Quyền Lợi 4 Hạng Thành Viên</h4>
+                  <p class="sec-desc">Chi tiết điều kiện thăng hạng, quyền lợi chiết khấu và quy định duy trì.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="policy-matrix-table-wrap">
+              <table class="cust-policy-table">
+                <thead>
+                  <tr>
+                    <th>Hạng Thành Viên</th>
+                    <th>Điều Kiện Thăng Hạng</th>
+                    <th>Chiết Khấu Mọi Đơn</th>
+                    <th>Ưu Đãi Voucher</th>
+                    <th>Duy Trì Hạng</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr :class="{ 'highlight-current-tier': (customerStats.hangThanhVien || authStore.user?.hangThanhVien) === 'BRONZE' }">
+                    <td><span class="t-badge t-bronze">🟤 ĐỒNG (BRONZE)</span></td>
+                    <td>0đ / 0 đơn (Mặc định)</td>
+                    <td>Tích điểm 100k = 1đ</td>
+                    <td>Voucher thành viên mới</td>
+                    <td>Vĩnh viễn</td>
+                  </tr>
+                  <tr :class="{ 'highlight-current-tier': (customerStats.hangThanhVien || authStore.user?.hangThanhVien) === 'SILVER' }">
+                    <td><span class="t-badge t-silver">🥈 BẠC (SILVER)</span></td>
+                    <td><strong>≥ 2.000.000đ</strong> & <strong>≥ 2 đơn</strong></td>
+                    <td><strong class="text-rose-600">Giảm 2%</strong></td>
+                    <td>Mở khóa Voucher Hạng Bạc</td>
+                    <td>1 đơn trong 60 ngày</td>
+                  </tr>
+                  <tr :class="{ 'highlight-current-tier': (customerStats.hangThanhVien || authStore.user?.hangThanhVien) === 'GOLD' }">
+                    <td><span class="t-badge t-gold">🥇 VÀNG (GOLD)</span></td>
+                    <td><strong>≥ 6.000.000đ</strong> & <strong>≥ 4 đơn</strong></td>
+                    <td><strong class="text-rose-600">Giảm 5%</strong></td>
+                    <td>Mở khóa Voucher Hạng Vàng</td>
+                    <td>1 đơn trong 60 ngày</td>
+                  </tr>
+                  <tr :class="{ 'highlight-current-tier': (customerStats.hangThanhVien || authStore.user?.hangThanhVien) === 'DIAMOND' }">
+                    <td><span class="t-badge t-diamond">💎 KIM CƯƠNG (DIAMOND)</span></td>
+                    <td><strong>≥ 15.000.000đ</strong> & <strong>≥ 8 đơn</strong></td>
+                    <td><strong class="text-rose-600">Giảm 10%</strong></td>
+                    <td>Mở toàn bộ Voucher VIP</td>
+                    <td>1 đơn trong 60 ngày</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
         <!-- 2. NOTIFICATIONS TAB -->
         <div v-else-if="activeTab === 'notifications'" class="tab-panel">
           <div class="notif-panel-header">
-            <h2 class="tab-title">🔔 Trung tâm thông báo</h2>
+            <h2 class="tab-title">🔔 Trung tâm thông báo & Ưu đãi</h2>
             <button @click="clearAllNotifs" class="btn-clear-all-notifs">Đánh dấu tất cả đã đọc</button>
           </div>
           
           <div class="notifications-list-stack">
             <div 
-              v-for="alert in localNotifications" 
+              v-for="alert in allCustomerNotifications" 
               :key="alert.id" 
-              :class="['notif-card-item', { unread: alert.unread }]"
+              :class="['notif-card-item', { unread: alert.unread, 'rank-notif-highlight': alert.id && String(alert.id).startsWith('rank') }]"
             >
               <span class="notif-badge-icon">{{ alert.icon }}</span>
               <div class="notif-card-body">
                 <h4 class="notif-card-title">{{ alert.title }}</h4>
                 <p class="notif-card-desc">{{ alert.desc }}</p>
+                <div v-if="alert.id === 'rank-warning'" style="margin-top: 8px;">
+                  <button @click="activeTab = 'membership'" class="btn-mini-link">Xem chi tiết chu kỳ duy trì ➔</button>
+                </div>
+                <div v-else-if="alert.id === 'rank-vouchers'" style="margin-top: 8px;">
+                  <button @click="activeTab = 'membership'" class="btn-mini-link">Xem kho voucher độc quyền ➔</button>
+                </div>
+                <div v-else-if="alert.id === 'rank-privilege'" style="margin-top: 8px;">
+                  <button @click="activeTab = 'membership'" class="btn-mini-link">Xem thẻ hội viên VIP ➔</button>
+                </div>
               </div>
               <span class="notif-card-time">{{ alert.time }}</span>
             </div>
@@ -430,191 +914,131 @@
             <button type="submit" class="btn-mock-update">CẬP NHẬT MẬT KHẨU</button>
           </form>
         </div>
-
-        <!-- 5. MY RETURNS/EXCHANGES TAB -->
-        <div v-else-if="activeTab === 'returns'" class="tab-panel animate-fade-in">
-          <h2 class="tab-title">🔄 Yêu cầu Đổi / Trả hàng của tôi</h2>
-          
-          <div v-if="loadingCustomerReturns" class="orders-loading-spinner">
-            <div class="spinner"></div>
-            <p>Đang tải danh sách yêu cầu...</p>
-          </div>
-
-          <div v-else-if="customerReturnsList.length === 0" class="empty-orders-state" style="text-align: center; padding: 40px 20px;">
-            <div class="empty-icon" style="font-size: 3rem; margin-bottom: 12px;">📄</div>
-            <h3 style="font-size: 1.15rem; font-weight: 600; color: #1e293b;">Bạn chưa có yêu cầu đổi trả nào</h3>
-            <p style="color: #64748b; margin-top: 6px; font-size: 0.9rem;">Các yêu cầu đổi size, đổi màu hoặc trả hàng hoàn tiền sẽ xuất hiện ở đây sau khi bạn gửi.</p>
-          </div>
-
-          <div v-else class="returns-list-container" style="display: flex; flex-direction: column; gap: 16px;">
-            <div v-for="item in customerReturnsList" :key="item.id" class="return-request-card" style="border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; background-color: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-              <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #e2e8f0; padding-bottom: 10px; margin-bottom: 12px;">
-                <div>
-                  <strong style="font-size: 1rem; color: #1e293b;">Yêu cầu: #{{ item.maYeuCau }}</strong>
-                  <span style="font-size: 0.85rem; color: #64748b; margin-left: 10px;">Ngày tạo: {{ formatDateTimeStr(item.createdDate) }}</span>
-                </div>
-                <span :class="['status-badge', item.requestType === 1 ? 'status-processing' : 'status-pending']" style="font-size: 0.8rem; padding: 4px 8px; border-radius: 6px; font-weight: 600;">
-                  {{ item.requestType === 1 ? '🔄 Đổi hàng' : '💵 Trả hàng' }}
-                </span>
-              </div>
-              
-              <div class="card-body" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;">
-                <div class="return-item-info" style="flex: 1; min-width: 250px;">
-                  <div style="font-size: 0.95rem; font-weight: 600; color: #1e293b; margin-bottom: 4px;">
-                    {{ item.productName }}
-                  </div>
-                  <div style="font-size: 0.85rem; color: #64748b;">
-                    Size: <span style="font-weight: 600; color: #334155;">{{ item.size }}</span> | 
-                    Màu: <span style="font-weight: 600; color: #334155;">{{ item.color }}</span> | 
-                    Số lượng: <span style="font-weight: 600; color: #334155;">{{ item.quantity }} đôi</span>
-                  </div>
-                  <div style="font-size: 0.85rem; color: #64748b; margin-top: 6px;">
-                    <strong>Lý do:</strong> "{{ item.reason }}"
-                  </div>
-                  <div v-if="item.requestType === 1 && item.newSku" style="margin-top: 10px; padding: 10px; background-color: #f0f9ff; border-radius: 8px; border: 1.5px solid #bae6fd; font-size: 0.85rem; color: #0369a1;">
-                    👉 <strong>Đổi sang:</strong> {{ item.newProductName }} (Size: {{ item.newSize }} | Màu: {{ item.newColor }} | SKU: {{ item.newSku }})
-                  </div>
-                </div>
-                
-                <div class="return-pricing-status" style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px; min-width: 140px;">
-                  <span :class="['status-badge', getReturnStatusClass(item.status)]">
-                    {{ getReturnStatusText(item.status) }}
-                  </span>
-                  
-                  <div style="text-align: right; margin-top: 4px;">
-                    <div style="font-size: 0.8rem; color: #64748b;">Số tiền hoàn/thu:</div>
-                    <strong :style="{ fontSize: '1.05rem', color: item.tienHoanTra >= 0 ? '#10b981' : '#ef4444' }">
-                      {{ formatPrice(item.tienHoanTra) }}
-                    </strong>
-                    <div v-if="item.phiDoiTra > 0" style="font-size: 0.75rem; color: #94a3b8;">
-                      (Phí dịch vụ: {{ formatPrice(item.phiDoiTra) }})
-                    </div>
-                  </div>
-                </div>
-              </div>
-              
-              <div v-if="item.note" class="card-footer" style="margin-top: 12px; padding: 8px 12px; border-top: 1px solid #f1f5f9; font-size: 0.85rem; color: #475569; background-color: #f8fafc; border-radius: 6px;">
-                💡 <strong>Phản hồi từ shop:</strong> "{{ item.note }}"
-              </div>
-            </div>
-          </div>
-        </div>
       </main>
     </div>
 
-    <!-- RETURN REQUEST MODAL -->
-    <div v-if="showReturnModal" class="modal-overlay" @click.self="showReturnModal = false">
-      <div class="modal-content-container">
-        <div class="modal-header">
-          <h3 class="modal-title">💵 Yêu cầu Trả hàng / Hoàn tiền</h3>
-          <button class="btn-close-modal" @click="showReturnModal = false">&times;</button>
+    <!-- WRITE REVIEW MODAL FOR COMPLETED ORDERS -->
+    <div v-if="showCustomerReviewModal" class="modal-overlay" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(4px); z-index: 999; display: flex; align-items: center; justify-content: center; padding: 1rem;">
+      <div class="modal-box" style="background: #ffffff; border-radius: 20px; width: 100%; max-width: 550px; padding: 1.75rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.85rem;">
+          <h3 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #0f172a;">⭐ ĐÁNH GIÁ SẢN PHẨM</h3>
+          <button @click="showCustomerReviewModal = false" style="background: transparent; border: none; font-size: 1.5rem; color: #64748b; cursor: pointer;">×</button>
         </div>
-        <div class="modal-body">
-          <div class="form-group-modal">
-            <label class="form-label-modal">Chọn sản phẩm muốn trả <span class="text-danger">*</span></label>
-            <select v-model="returnForm.orderDetailId" class="form-control-modal" @change="recalculateReturnRefund" style="height: 42px;">
-              <option v-for="d in selectedOrder?.orderDetails" :key="d.id" :value="d.id">
-                {{ d.productName }} (Size: {{ d.size }} | Màu: {{ d.color }} | Đơn giá: {{ formatPrice(d.unitPrice) }})
+
+        <div style="display: flex; flex-direction: column; gap: 1rem;">
+          <!-- Product Selector if order has multiple products -->
+          <div>
+            <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 0.35rem;">Sản phẩm cần đánh giá:</label>
+            <select v-model="selectedReviewProduct" style="width: 100%; padding: 0.6rem; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.88rem; font-weight: 600;">
+              <option v-for="item in reviewOrder?.orderDetails" :key="item.id" :value="item">
+                {{ item.productName }} ({{ item.size || 'F' }}, {{ item.color || 'Đen' }})
               </option>
             </select>
           </div>
-          
-          <div class="form-group-modal">
-            <label class="form-label-modal">Số lượng trả <span class="text-danger">*</span></label>
-            <select v-model="returnForm.quantity" class="form-control-modal" @change="recalculateReturnRefund" style="height: 42px;">
-              <option v-for="n in returnMaxQty" :key="n" :value="n">{{ n }} đôi</option>
-            </select>
-          </div>
-          
-          <div class="form-group-modal">
-            <label class="form-label-modal">Lý do trả hàng <span class="text-danger">*</span></label>
-            <textarea v-model="returnForm.reason" class="form-control-modal" rows="3" placeholder="Ví dụ: Giày bị lỗi bong keo, không giống hình ảnh mô tả..." style="resize: vertical;"></textarea>
-          </div>
 
-          <div style="margin-top: 20px; padding: 12px; background-color: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-size: 0.9rem; color: #475569; font-weight: 500;">Số tiền hoàn trả dự kiến:</span>
-            <strong style="font-size: 1.15rem; color: #10b981;">{{ formatPrice(returnForm.tienHoanTra) }}</strong>
-          </div>
-          <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 4px; padding-left: 4px;">
-            * Lưu ý: Số tiền hoàn lại đã khấu trừ theo tỉ lệ mã giảm giá voucher được sử dụng cho đơn hàng gốc (nếu có).
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button class="btn-secondary" @click="showReturnModal = false" style="padding: 8px 16px; border: 1px solid #cbd5e1; border-radius: 8px; background: #ffffff; cursor: pointer;">Hủy bỏ</button>
-          <button class="btn-primary" @click="submitReturnRequest" :disabled="returnForm.submitting" style="padding: 8px 16px; border: none; border-radius: 8px; background: #dc2626; color: #ffffff; cursor: pointer; font-weight: 600;">
-            {{ returnForm.submitting ? 'Đang gửi...' : 'Gửi yêu cầu trả hàng' }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- EXCHANGE REQUEST MODAL -->
-    <div v-if="showExchangeModal" class="modal-overlay" @click.self="showExchangeModal = false">
-      <div class="modal-content-container">
-        <div class="modal-header">
-          <h3 class="modal-title">🔄 Yêu cầu Đổi size / màu sắc giày</h3>
-          <button class="btn-close-modal" @click="showExchangeModal = false">&times;</button>
-        </div>
-        <div class="modal-body">
-          <div class="form-group-modal">
-            <label class="form-label-modal">Chọn sản phẩm muốn đổi <span class="text-danger">*</span></label>
-            <select v-model="exchangeForm.orderDetailId" class="form-control-modal" @change="loadCustomerExchangeVariants" style="height: 42px;">
-              <option v-for="d in selectedOrder?.orderDetails" :key="d.id" :value="d.id">
-                {{ d.productName }} (Size: {{ d.size }} | Màu: {{ d.color }})
-              </option>
-            </select>
-          </div>
-          
-          <div class="form-group-modal">
-            <label class="form-label-modal">Số lượng đổi <span class="text-danger">*</span></label>
-            <select v-model="exchangeForm.quantity" class="form-control-modal" @change="recalculateExchangeDifference" style="height: 42px;">
-              <option v-for="n in exchangeMaxQty" :key="n" :value="n">{{ n }} đôi</option>
-            </select>
-          </div>
-
-          <!-- Select new size/color grid -->
-          <div class="form-group-modal">
-            <label class="form-label-modal">Chọn Size / Màu sắc muốn đổi sang <span class="text-danger">*</span></label>
-            
-            <div v-if="loadingVariants" style="text-align: center; padding: 12px; color: #64748b; font-size: 0.9rem;">
-              ⏳ Đang tải danh sách kích cỡ có sẵn...
-            </div>
-            <div v-else-if="exchangeVariants.length === 0" style="padding: 12px; background-color: #fef2f2; border: 1px solid #fee2e2; border-radius: 8px; color: #ef4444; font-size: 0.9rem;">
-              ⚠️ Không tìm thấy biến thể size/màu khác còn tồn kho cho sản phẩm này.
-            </div>
-            <div v-else class="variants-grid-modal">
-              <div 
-                v-for="v in exchangeVariants" 
-                :key="v.id"
-                :class="['variant-card-modal', { active: exchangeForm.newProductVariantId === v.id, disabled: v.soLuongTon === 0 }]"
-                @click="selectCustomerNewVariant(v)"
+          <!-- Interactive Star Rating Picker (1 to 5 Stars) -->
+          <div style="text-align: center; margin: 0.5rem 0;">
+            <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 0.5rem;">Chọn số sao chất lượng:</label>
+            <div style="font-size: 2.25rem; color: #cbd5e1; cursor: pointer; display: flex; justify-content: center; gap: 0.35rem;">
+              <span 
+                v-for="s in 5" 
+                :key="s" 
+                @click="reviewStar = s"
+                :style="{ color: s <= reviewStar ? '#f59e0b' : '#cbd5e1', transition: 'transform 0.15s' }"
               >
-                <div style="font-weight: 600; font-size: 0.85rem; color: #1e293b;">Size {{ v.giaTriKichCo }} | {{ v.tenMauSac }}</div>
-                <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">Còn: {{ v.soLuongTon }} đôi</div>
-                <div style="font-size: 0.8rem; font-weight: 700; color: #0284c7; margin-top: 4px;">{{ formatPrice(v.giaBan) }}</div>
+                ★
+              </span>
+            </div>
+            <span style="font-size: 0.85rem; font-weight: 700; color: #d97706; margin-top: 0.25rem; display: inline-block;">
+              {{ reviewStar === 5 ? '5/5 - Rất tuyệt vời' : reviewStar === 4 ? '4/5 - Hài lòng' : reviewStar === 3 ? '3/5 - Bình thường' : reviewStar === 2 ? '2/5 - Chưa tốt' : '1/5 - Rất tệ' }}
+            </span>
+          </div>
+
+          <!-- Review Content Textarea -->
+          <div>
+            <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 0.35rem;">Nội dung nhận xét & cảm nhận:</label>
+            <textarea 
+              v-model="reviewContent" 
+              placeholder="Hãy chia sẻ cảm nhận của bạn về chất lượng đôi giày, độ vừa vặn, màu sắc và thái độ phục vụ..."
+              rows="4"
+              style="width: 100%; padding: 0.65rem; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.88rem; outline: none;"
+            ></textarea>
+          </div>
+
+          <!-- Upload Review Photos -->
+          <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+              <label style="font-size: 0.85rem; font-weight: 700; color: #334155; display: flex; align-items: center; gap: 0.35rem; margin: 0;">
+                <span>📷</span> Hình ảnh sản phẩm thực tế (tùy chọn):
+              </label>
+              <span style="font-size: 0.75rem; color: #64748b;">(Tối đa 5 ảnh)</span>
+            </div>
+
+            <!-- Upload box & Preview Grid -->
+            <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+              <!-- Preview list if any -->
+              <div v-if="reviewUploadedImages.length > 0" style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+                <div 
+                  v-for="(imgUrl, imgIdx) in reviewUploadedImages" 
+                  :key="imgIdx" 
+                  style="position: relative; width: 72px; height: 72px; border-radius: 10px; overflow: hidden; border: 1.5px solid #cbd5e1; box-shadow: 0 1px 3px rgba(0,0,0,0.05);"
+                >
+                  <img :src="imgUrl" style="width: 100%; height: 100%; object-fit: cover;" />
+                  <button 
+                    @click.stop="removeReviewUploadedImage(imgIdx)" 
+                    type="button"
+                    style="position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: rgba(15,23,42,0.8); color: #ffffff; border: none; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; cursor: pointer; line-height: 1;"
+                    title="Xóa ảnh này"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+
+              <!-- Dropzone / File Picker Button -->
+              <div 
+                v-if="reviewUploadedImages.length < 5"
+                @click="triggerReviewFileInput"
+                @dragover.prevent="isDraggingReviewFiles = true"
+                @dragleave.prevent="isDraggingReviewFiles = false"
+                @drop.prevent="handleReviewFileDrop"
+                :style="{
+                  border: isDraggingReviewFiles ? '2px dashed #2563eb' : '2px dashed #cbd5e1',
+                  background: isDraggingReviewFiles ? '#eff6ff' : '#f8fafc'
+                }"
+                style="padding: 1.1rem; border-radius: 12px; text-align: center; cursor: pointer; transition: all 0.2s;"
+              >
+                <input 
+                  ref="reviewFileInputRef" 
+                  type="file" 
+                  multiple 
+                  accept="image/*" 
+                  style="display: none;" 
+                  @change="handleReviewFileSelect"
+                />
+                <div v-if="uploadingReviewImages" style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; color: #2563eb; font-weight: 700; font-size: 0.85rem;">
+                  <span>⏳ Đang tải ảnh lên hệ thống...</span>
+                </div>
+                <div v-else>
+                  <div style="font-size: 1.5rem; margin-bottom: 0.2rem;">📁</div>
+                  <p style="margin: 0; font-size: 0.88rem; font-weight: 700; color: #2563eb;">
+                    Nhấp để chọn file ảnh hoặc kéo thả ảnh vào đây
+                  </p>
+                  <span style="font-size: 0.75rem; color: #94a3b8;">Hỗ trợ định dạng JPG, PNG, WEBP, HEIC từ thiết bị của bạn</span>
+                </div>
               </div>
             </div>
           </div>
-          
-          <div class="form-group-modal">
-            <label class="form-label-modal">Lý do đổi hàng <span class="text-danger">*</span></label>
-            <textarea v-model="exchangeForm.reason" class="form-control-modal" rows="3" placeholder="Ví dụ: Giày bị chật quá, muốn đổi tăng lên 1 size..." style="resize: vertical;"></textarea>
-          </div>
-
-          <div style="margin-top: 20px; padding: 12px; background-color: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 6px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem;">
-              <span style="color: #475569;">Phí chênh lệch giá giày (đổi sang):</span>
-              <strong :style="{ color: exchangeForm.tienHoanTra >= 0 ? '#10b981' : '#ef4444' }">
-                {{ exchangeForm.tienHoanTra >= 0 ? 'Được hoàn trả: ' : 'Phải thanh toán thêm: ' }}
-                {{ formatPrice(Math.abs(exchangeForm.tienHoanTra)) }}
-              </strong>
-            </div>
-          </div>
         </div>
-        <div class="modal-footer">
-          <button class="btn-secondary" @click="showExchangeModal = false" style="padding: 8px 16px; border: 1px solid #cbd5e1; border-radius: 8px; background: #ffffff; cursor: pointer;">Hủy bỏ</button>
-          <button class="btn-primary" @click="submitExchangeRequest" :disabled="exchangeForm.submitting" style="padding: 8px 16px; border: none; border-radius: 8px; background: #0284c7; color: #ffffff; cursor: pointer; font-weight: 600;">
-            {{ exchangeForm.submitting ? 'Đang gửi...' : 'Gửi yêu cầu đổi hàng' }}
+
+        <div style="display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 1.5rem; border-top: 1px solid #e2e8f0; padding-top: 1rem;">
+          <button @click="showCustomerReviewModal = false" style="padding: 0.5rem 1.25rem; border: 1px solid #cbd5e1; border-radius: 8px; background: #ffffff; cursor: pointer; font-weight: 600;">Hủy bỏ</button>
+          <button 
+            @click="submitCustomerReview" 
+            :disabled="submittingCustomerReview" 
+            style="padding: 0.5rem 1.5rem; border: none; border-radius: 8px; background: #2563eb; color: #ffffff; cursor: pointer; font-weight: 700;"
+          >
+            {{ submittingCustomerReview ? 'Đang gửi...' : 'Gửi Đánh Giá' }}
           </button>
         </div>
       </div>
@@ -628,25 +1052,314 @@ import { useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import * as orderService from '../services/orderService';
 import * as productService from '../services/productService';
-import * as returnService from '../services/returnService';
+import * as customerService from '../services/customerService';
 
 const route = useRoute();
 const authStore = useAuthStore();
 
-const activeTab = ref('orders');
+const activeTab = ref(authStore.user ? 'orders' : 'guest-track');
 const isLoading = ref(false);
 const fetchOrdersError = ref('');
 const ordersList = ref([]);
 const selectedOrder = ref(null);
 const showAllDemoOrders = ref(false);
 
-const tabs = [
-  { id: 'orders', name: 'Đơn hàng của tôi', icon: '📦' },
-  { id: 'returns', name: 'Yêu cầu đổi/trả', icon: '🔄' },
-  { id: 'notifications', name: 'Thông báo nhận', icon: '🔔' },
-  { id: 'profile', name: 'Hồ sơ tài khoản', icon: '👤' },
-  { id: 'security', name: 'Bảo mật & mật khẩu', icon: '🔒' }
-];
+// Guest Order Tracking states
+const guestSearchEmail = ref('');
+const guestSearchOrderCode = ref('');
+const guestTrackResults = ref([]);
+const guestTrackLoading = ref(false);
+const guestTrackError = ref('');
+const guestTrackSearched = ref(false);
+
+async function handleGuestTrack() {
+  if (!guestSearchEmail.value || !guestSearchEmail.value.trim()) {
+    alert('Vui lòng nhập địa chỉ Email đã điền khi đặt hàng.');
+    return;
+  }
+  console.log('[OrderTracking] Bắt đầu tra cứu guest order cho email:', guestSearchEmail.value);
+  guestTrackLoading.value = true;
+  guestTrackError.value = '';
+  guestTrackSearched.value = true;
+
+  // Timeout safety fallback (5s) to guarantee spinner never hangs indefinitely
+  const safetyTimer = setTimeout(() => {
+    if (guestTrackLoading.value) {
+      console.warn('[OrderTracking] Safety timer triggered: forcing guestTrackLoading to false');
+      guestTrackLoading.value = false;
+    }
+  }, 5000);
+
+  try {
+    const res = await orderService.trackGuestOrder({
+      email: guestSearchEmail.value.trim(),
+      orderCode: guestSearchOrderCode.value.trim() || undefined
+    });
+    console.log('[OrderTracking] Kết quả tra cứu API:', res);
+    const rawData = res.data ? res.data : res;
+    const list = Array.isArray(rawData) ? rawData : (rawData?.content || rawData?.data || []);
+    guestTrackResults.value = list;
+    if (list.length > 0) {
+      selectedOrder.value = list[0];
+    } else {
+      selectedOrder.value = null;
+    }
+  } catch (err) {
+    console.error('Lỗi tra cứu đơn hàng bằng Gmail:', err);
+    guestTrackError.value = 'Không thể tra cứu dữ liệu đơn hàng. Vui lòng kiểm tra lại địa chỉ Email.';
+    guestTrackResults.value = [];
+    selectedOrder.value = null;
+  } finally {
+    clearTimeout(safetyTimer);
+    guestTrackLoading.value = false;
+  }
+}
+
+const tabs = computed(() => {
+  if (!authStore.user) {
+    return [
+      { id: 'guest-track', name: 'Tra cứu đơn bằng Gmail', icon: '🔍' }
+    ];
+  }
+  return [
+    { id: 'orders', name: 'Đơn hàng của tôi', icon: '📦' },
+    { id: 'membership', name: 'Hạng thành viên & Đặc quyền', icon: '💎' },
+    { id: 'notifications', name: 'Thông báo & Ưu đãi', icon: '🔔' },
+    { id: 'guest-track', name: 'Tra cứu theo Gmail', icon: '🔍' },
+    { id: 'profile', name: 'Hồ sơ tài khoản', icon: '👤' },
+    { id: 'security', name: 'Bảo mật & mật khẩu', icon: '🔒' }
+  ];
+});
+
+// Membership Loyalty States
+const customerStats = ref({
+  id: null,
+  hoTen: '',
+  tenDangNhap: '',
+  email: '',
+  soDienThoai: '',
+  hangThanhVien: 'BRONZE',
+  diemTichLuy: 0,
+  tongChiTieu: 0,
+  soDonHang: 0,
+  ngayMuaGanNhat: null,
+  soNgayChuaMua: 0,
+  hanDuyTriHang: null,
+  canhBaoGiamHang: false,
+  tienCanDeLenHang: 2000000,
+  donCanDeLenHang: 2,
+  hangTiepTheo: 'SILVER',
+  tiLeTienTrinh: 0,
+  chietKhauHang: '0%'
+});
+const exclusiveVouchers = ref([]);
+const loadingMembershipData = ref(false);
+const membershipNotifications = ref([]);
+
+// Tier UI Helper functions
+function getRankBadgeClass(rank) {
+  if (!rank) return 'tier-bronze';
+  const upper = rank.trim().toUpperCase();
+  if (upper === 'DIAMOND') return 'tier-diamond';
+  if (upper === 'GOLD') return 'tier-gold';
+  if (upper === 'SILVER') return 'tier-silver';
+  return 'tier-bronze';
+}
+
+function getRankBadgeIcon(rank) {
+  if (!rank) return '🟤';
+  const upper = rank.trim().toUpperCase();
+  if (upper === 'DIAMOND') return '💎';
+  if (upper === 'GOLD') return '🥇';
+  if (upper === 'SILVER') return '🥈';
+  return '🟤';
+}
+
+function getRankNameVN(rank) {
+  if (!rank) return 'ĐỒNG';
+  const upper = rank.trim().toUpperCase();
+  if (upper === 'DIAMOND') return 'KIM CƯƠNG (DIAMOND)';
+  if (upper === 'GOLD') return 'VÀNG (GOLD)';
+  if (upper === 'SILVER') return 'BẠC (SILVER)';
+  return 'ĐỒNG (BRONZE)';
+}
+
+function getRankCardTheme(rank) {
+  if (!rank) return 'card-theme-bronze';
+  const upper = rank.trim().toUpperCase();
+  if (upper === 'DIAMOND') return 'card-theme-diamond';
+  if (upper === 'GOLD') return 'card-theme-gold';
+  if (upper === 'SILVER') return 'card-theme-silver';
+  return 'card-theme-bronze';
+}
+
+function getMemberDiscountRateText(rank) {
+  if (!rank) return '0%';
+  const upper = rank.trim().toUpperCase();
+  if (upper === 'DIAMOND') return '10%';
+  if (upper === 'GOLD') return '5%';
+  if (upper === 'SILVER') return '2%';
+  return '0%';
+}
+
+function getTierBadgeName(tier) {
+  if (!tier || tier === 'ALL') return '🌐 Toàn bộ thành viên';
+  const upper = tier.trim().toUpperCase();
+  if (upper === 'DIAMOND') return '💎 Độc quyền Kim Cương';
+  if (upper === 'GOLD') return '🥇 Dành cho Vàng+';
+  if (upper === 'SILVER') return '🥈 Dành cho Bạc+';
+  return tier;
+}
+
+function copyVoucherCode(code) {
+  if (!code) return;
+  navigator.clipboard.writeText(code).then(() => {
+    alert(`Đã sao chép mã voucher '${code}' vào bộ nhớ tạm! Nhập mã khi thanh toán để được giảm giá.`);
+  }).catch(() => {
+    prompt('Sao chép mã voucher:', code);
+  });
+}
+
+// Build dynamic loyalty notifications
+function buildMembershipNotifications() {
+  const notifs = [];
+  const rank = customerStats.value.hangThanhVien || authStore.user?.hangThanhVien || 'BRONZE';
+  const discount = customerStats.value.chietKhauHang || getMemberDiscountRateText(rank);
+
+  // 1. Welcome / Active Privilege
+  notifs.push({
+    id: 'rank-privilege',
+    title: `Đặc quyền Hội viên ${getRankNameVN(rank)}`,
+    desc: `Tài khoản của bạn đang được hưởng chiết khấu giảm ${discount} trên toàn bộ đơn hàng tại GOFIT.`,
+    time: 'Vừa xong',
+    icon: getRankBadgeIcon(rank),
+    unread: true
+  });
+
+  // 2. Urgent maintenance / downgrade warning
+  if (customerStats.value.canhBaoGiamHang || (customerStats.value.soNgayChuaMua >= 45 && rank !== 'BRONZE')) {
+    notifs.push({
+      id: 'rank-warning',
+      title: `Cảnh báo nguy cơ hạ Hạng ${getRankNameVN(rank)}`,
+      desc: `Bạn đã ${customerStats.value.soNgayChuaMua} ngày chưa mua hàng! Hãy đặt 1 đơn hàng trước ${formatDateTimeStr(customerStats.value.hanDuyTriHang)} để duy trì đặc quyền giảm ${discount}.`,
+      time: '1 giờ trước',
+      icon: '⚠️',
+      unread: true
+    });
+  } else if (rank !== 'BRONZE' && customerStats.value.hanDuyTriHang) {
+    notifs.push({
+      id: 'rank-safe',
+      title: `Hạng ${getRankNameVN(rank)} đang ở trạng thái an toàn`,
+      desc: `Chu kỳ duy trì hạng của bạn còn hiệu lực đến ngày ${formatDateTimeStr(customerStats.value.hanDuyTriHang)}.`,
+      time: 'Hôm nay',
+      icon: '🛡️',
+      unread: false
+    });
+  }
+
+  // 3. Next Rank Progress Goal
+  if (rank !== 'DIAMOND' && customerStats.value.hangTiepTheo) {
+    notifs.push({
+      id: 'rank-next-goal',
+      title: `Mục tiêu thăng hạng ${getRankNameVN(customerStats.value.hangTiepTheo)}`,
+      desc: `Chi tiêu thêm ${formatPrice(customerStats.value.tienCanDeLenHang || 0)} và hoàn thành thêm ${customerStats.value.donCanDeLenHang || 0} đơn để nâng hạng!`,
+      time: 'Hôm qua',
+      icon: '🚀',
+      unread: false
+    });
+  }
+
+  // 4. Exclusive Vouchers notice
+  if (exclusiveVouchers.value.length > 0) {
+    notifs.push({
+      id: 'rank-vouchers',
+      title: `Ưu đãi Voucher độc quyền cho hạng ${getRankNameVN(rank)}`,
+      desc: `Bạn có ${exclusiveVouchers.value.length} mã giảm giá đặc quyền đang sẵn sàng sử dụng. Hãy chọn mã và mua sắm ngay!`,
+      time: '2 ngày trước',
+      icon: '🎁',
+      unread: true
+    });
+  }
+
+  membershipNotifications.value = notifs;
+}
+
+// Load Customer Loyalty Data from Backend
+async function loadCustomerLoyaltyData() {
+  if (!authStore.user) return;
+  loadingMembershipData.value = true;
+  try {
+    let customerId = authStore.user.id;
+    
+    // Always query customer from backend by username / email / phone to get exact ID and live data
+    const searchKey = authStore.user.tenDangNhap || authStore.user.email || authStore.user.soDienThoai;
+    if (searchKey) {
+      try {
+        const resList = await customerService.getCustomers({ keyword: searchKey, page: 0, size: 5 });
+        const cList = resList.data?.content || resList.value?.content || resList.data || [];
+        if (Array.isArray(cList) && cList.length > 0) {
+          const matched = cList.find(c => 
+            (c.tenDangNhap && c.tenDangNhap.toLowerCase() === authStore.user.tenDangNhap?.toLowerCase()) ||
+            (c.email && c.email.toLowerCase() === authStore.user.email?.toLowerCase()) ||
+            (c.soDienThoai && c.soDienThoai === authStore.user.soDienThoai)
+          ) || cList[0];
+          if (matched) {
+            customerId = matched.id;
+          }
+        }
+      } catch (errSearch) {
+        console.warn('Lỗi tra cứu thông tin khách hàng đồng bộ:', errSearch);
+      }
+    }
+
+    if (customerId) {
+      const res = await customerService.getCustomer(customerId);
+      const data = res.data || res.value || res;
+      if (data) {
+        // If account is locked/inactive in DB, immediately log out and redirect
+        if (data.trangThaiHoatDong === false || data.trangThaiHoatDong === 0) {
+          authStore.logout();
+          alert('⚠️ Thông báo: Tài khoản của bạn hiện đang bị KHÓA hoặc NGỪNG HOẠT ĐỘNG bởi quản trị viên. Hệ thống sẽ tự động đăng xuất.');
+          router.push('/login');
+          return;
+        }
+
+        customerStats.value = { ...customerStats.value, ...data };
+        if (authStore.user) {
+          authStore.user.id = data.id;
+          authStore.user.hoTen = data.hoTen;
+          authStore.user.soDienThoai = data.soDienThoai;
+          authStore.user.email = data.email;
+          authStore.user.hangThanhVien = data.hangThanhVien;
+          authStore.user.diemTichLuy = data.diemTichLuy;
+          authStore.user.trangThaiHoatDong = data.trangThaiHoatDong;
+          localStorage.setItem('user', JSON.stringify(authStore.user));
+        }
+
+        profileForm.value.hoTen = data.hoTen || profileForm.value.hoTen;
+        profileForm.value.phone = data.soDienThoai || profileForm.value.phone;
+        profileForm.value.email = data.email || profileForm.value.email;
+        if (data.diaChiMacDinh) {
+          profileForm.value.diaChi = data.diaChiMacDinh;
+        }
+      }
+
+      // Fetch exclusive vouchers
+      const vRes = await customerService.getExclusiveVouchers(customerId);
+      const vData = vRes.data || vRes.value || vRes;
+      exclusiveVouchers.value = Array.isArray(vData) ? vData : [];
+    }
+  } catch (error) {
+    console.error('Lỗi tải thông tin hội viên & voucher đặc quyền:', error);
+  } finally {
+    loadingMembershipData.value = false;
+    buildMembershipNotifications();
+  }
+}
+
+const allCustomerNotifications = computed(() => {
+  return [...membershipNotifications.value, ...localNotifications.value];
+});
 
 const timelineStages = [
   { id: 'placed', name: 'Chờ xác nhận', icon: '📝' },
@@ -677,324 +1390,281 @@ const localNotifications = ref([
   { id: 3, title: 'Khởi tạo đơn hàng', desc: 'Hệ thống GOFIT đã tiếp nhận thông tin đơn hàng mới của bạn.', time: '10 phút trước', icon: '📝', unread: false }
 ]);
 
-// Return/Exchange states
-const customerReturnsList = ref([]);
-const loadingCustomerReturns = ref(false);
+// --- WRITE REVIEW MODAL LOGIC & FILE UPLOADS ---
+const showCustomerReviewModal = ref(false);
+const reviewOrder = ref(null);
+const selectedReviewProduct = ref(null);
+const reviewStar = ref(5);
+const reviewContent = ref('');
+const reviewUploadedImages = ref([]);
+const uploadingReviewImages = ref(false);
+const isDraggingReviewFiles = ref(false);
+const reviewFileInputRef = ref(null);
+const submittingCustomerReview = ref(false);
 
-const showReturnModal = ref(false);
-const returnForm = reactive({
-  orderDetailId: null,
-  quantity: 1,
-  reason: '',
-  tienHoanTra: 0,
-  submitting: false
-});
+function triggerReviewFileInput() {
+  if (reviewFileInputRef.value) {
+    reviewFileInputRef.value.click();
+  }
+}
 
-const returnMaxQty = computed(() => {
-  if (!selectedOrder.value || !returnForm.orderDetailId) return 1;
-  const detail = selectedOrder.value.orderDetails.find(d => d.id === returnForm.orderDetailId);
-  return detail ? detail.quantity : 1;
-});
+async function handleReviewFileSelect(e) {
+  const files = e.target.files;
+  if (files && files.length > 0) {
+    await uploadReviewFiles(Array.from(files));
+  }
+  if (reviewFileInputRef.value) {
+    reviewFileInputRef.value.value = '';
+  }
+}
 
-const showExchangeModal = ref(false);
-const exchangeForm = reactive({
-  orderDetailId: null,
-  quantity: 1,
-  newProductVariantId: null,
-  reason: '',
-  phiDoiTra: 0,
-  tienHoanTra: 0,
-  submitting: false
-});
+async function handleReviewFileDrop(e) {
+  isDraggingReviewFiles.value = false;
+  const files = e.dataTransfer?.files;
+  if (files && files.length > 0) {
+    await uploadReviewFiles(Array.from(files));
+  }
+}
 
-const exchangeMaxQty = computed(() => {
-  if (!selectedOrder.value || !exchangeForm.orderDetailId) return 1;
-  const detail = selectedOrder.value.orderDetails.find(d => d.id === exchangeForm.orderDetailId);
-  return detail ? detail.quantity : 1;
-});
+async function uploadReviewFiles(files) {
+  const imageFiles = files.filter(f => f.type.startsWith('image/'));
+  if (imageFiles.length === 0) {
+    alert('Vui lòng chọn file hình ảnh (JPG, PNG, WEBP,...)');
+    return;
+  }
 
-const loadingVariants = ref(false);
-const exchangeVariants = ref([]);
-const selectedNewVariantObj = ref(null);
+  const remainingSlots = 5 - reviewUploadedImages.value.length;
+  if (remainingSlots <= 0) {
+    alert('Bạn chỉ có thể tải lên tối đa 5 hình ảnh cho mỗi đánh giá!');
+    return;
+  }
 
-async function fetchCustomerReturns() {
-  loadingCustomerReturns.value = true;
+  const filesToUpload = imageFiles.slice(0, remainingSlots);
+
   try {
-    const params = {
-      page: 0,
-      size: 1000
-    };
-    const response = await returnService.getReturns(params);
-    const allList = response.data.content || response.data || [];
-    customerReturnsList.value = allList.filter(r => 
-      (authStore.user?.soDienThoai && r.customerPhone === authStore.user.soDienThoai) || 
-      (authStore.user?.hoTen && r.customerName === authStore.user.hoTen)
-    );
-  } catch (err) {
-    console.error('Lỗi tải đổi trả:', err);
-  } finally {
-    loadingCustomerReturns.value = false;
-  }
-}
+    uploadingReviewImages.value = true;
+    for (const file of filesToUpload) {
+      const formData = new FormData();
+      formData.append('file', file);
 
-watch(activeTab, (newTab) => {
-  if (newTab === 'returns') {
-    fetchCustomerReturns();
-  }
-});
+      const res = await fetch('/api/images/upload', {
+        method: 'POST',
+        body: formData
+      });
 
-function recalculateReturnRefund() {
-  if (!selectedOrder.value || !returnForm.orderDetailId) return;
-  const detail = selectedOrder.value.orderDetails.find(d => d.id === returnForm.orderDetailId);
-  if (!detail) return;
-  
-  const originalAmount = detail.unitPrice * returnForm.quantity;
-  const orderSubtotal = selectedOrder.value.orderDetails.reduce((sum, item) => sum + (item.subTotal || (item.unitPrice * item.quantity)), 0);
-  
-  let voucherDiscountProportion = 0;
-  const totalDiscount = selectedOrder.value.tienGiamGia || 0;
-  const memberDiscount = selectedOrder.value.tienGiamGiaThanhVien || 0;
-  const voucherDiscount = Math.max(0, totalDiscount - memberDiscount);
-  
-  if (orderSubtotal > 0 && voucherDiscount > 0) {
-    voucherDiscountProportion = (voucherDiscount * originalAmount) / orderSubtotal;
-  }
-  
-  returnForm.tienHoanTra = Math.max(0, Math.round(originalAmount - voucherDiscountProportion));
-}
-
-function recalculateExchangeDifference() {
-  if (!selectedOrder.value || !exchangeForm.orderDetailId) return;
-  const detail = selectedOrder.value.orderDetails.find(d => d.id === exchangeForm.orderDetailId);
-  if (!detail) return;
-  
-  const originalAmount = detail.unitPrice * exchangeForm.quantity;
-  let newAmount = originalAmount;
-  
-  if (selectedNewVariantObj.value) {
-    newAmount = selectedNewVariantObj.value.giaBan * exchangeForm.quantity;
-  }
-  
-  exchangeForm.tienHoanTra = Math.round(originalAmount - newAmount - exchangeForm.phiDoiTra);
-}
-
-function openReturnModal(order) {
-  selectedOrder.value = order;
-  if (order.orderDetails && order.orderDetails.length > 0) {
-    returnForm.orderDetailId = order.orderDetails[0].id;
-    returnForm.quantity = 1;
-    returnForm.reason = '';
-    returnForm.tienHoanTra = 0;
-    recalculateReturnRefund();
-    showReturnModal.value = true;
-  } else {
-    alert('Không tìm thấy sản phẩm trong đơn hàng.');
-  }
-}
-
-function openExchangeModal(order) {
-  selectedOrder.value = order;
-  if (order.orderDetails && order.orderDetails.length > 0) {
-    exchangeForm.orderDetailId = order.orderDetails[0].id;
-    exchangeForm.quantity = 1;
-    exchangeForm.newProductVariantId = null;
-    exchangeForm.reason = '';
-    exchangeForm.phiDoiTra = 0;
-    exchangeForm.tienHoanTra = 0;
-    selectedNewVariantObj.value = null;
-    exchangeVariants.value = [];
-    showExchangeModal.value = true;
-    loadCustomerExchangeVariants();
-  } else {
-    alert('Không tìm thấy sản phẩm trong đơn hàng.');
-  }
-}
-
-async function loadCustomerExchangeVariants() {
-  if (!selectedOrder.value || !exchangeForm.orderDetailId) return;
-  const detail = selectedOrder.value.orderDetails.find(d => d.id === exchangeForm.orderDetailId);
-  if (!detail) return;
-  
-  loadingVariants.value = true;
-  exchangeVariants.value = [];
-  exchangeForm.newProductVariantId = null;
-  selectedNewVariantObj.value = null;
-  
-  try {
-    const resProducts = await productService.getProducts({ page: 0, size: 1000 });
-    const products = resProducts.data.content || resProducts.data || [];
-    
-    let currentProduct = null;
-    for (const p of products) {
-      const vList = p.bienTheList || [];
-      if (vList.some(v => v.maSku === detail.sku)) {
-        currentProduct = p;
-        break;
+      if (res.ok) {
+        const data = await res.json();
+        if (data.url) {
+          reviewUploadedImages.value.push(data.url);
+        }
+      } else {
+        console.error('Lỗi upload ảnh:', file.name);
       }
     }
-    
-    if (currentProduct) {
-      exchangeVariants.value = (currentProduct.bienTheList || []).filter(v => v.maSku !== detail.sku);
+  } catch (err) {
+    console.error('Lỗi khi tải file ảnh:', err);
+    alert('Có lỗi xảy ra khi tải ảnh lên máy chủ!');
+  } finally {
+    uploadingReviewImages.value = false;
+  }
+}
+
+function removeReviewUploadedImage(index) {
+  reviewUploadedImages.value.splice(index, 1);
+}
+
+function openWriteReviewModal(order) {
+  reviewOrder.value = order;
+  if (order.orderDetails && order.orderDetails.length > 0) {
+    selectedReviewProduct.value = order.orderDetails[0];
+  } else {
+    selectedReviewProduct.value = null;
+  }
+  reviewStar.value = 5;
+  reviewContent.value = '';
+  reviewUploadedImages.value = [];
+  showCustomerReviewModal.value = true;
+}
+
+async function submitCustomerReview() {
+  if (!reviewOrder.value || !selectedReviewProduct.value) {
+    alert('Vui lòng chọn sản phẩm cần đánh giá!');
+    return;
+  }
+  if (!reviewContent.value.trim()) {
+    alert('Vui lòng nhập nội dung đánh giá!');
+    return;
+  }
+
+  try {
+    submittingCustomerReview.value = true;
+    const targetProductId = selectedReviewProduct.value.productId 
+      || selectedReviewProduct.value.sanPhamChiTiet?.sanPham?.id
+      || selectedReviewProduct.value.productVariantId 
+      || selectedReviewProduct.value.idSanPham 
+      || selectedReviewProduct.value.id;
+
+    const reqBody = {
+      idSanPham: targetProductId,
+      idNguoiDung: authStore.user?.id || null,
+      idHoaDon: reviewOrder.value.id,
+      soSao: reviewStar.value,
+      noiDung: reviewContent.value.trim(),
+      hinhAnh: reviewUploadedImages.value.length > 0 ? JSON.stringify(reviewUploadedImages.value) : null
+    };
+
+    const res = await fetch('/api/customer/danh-gia', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(reqBody)
+    });
+
+    if (res.ok) {
+      alert('🎉 Đã gửi đánh giá sản phẩm thành công! Cảm ơn ý kiến đóng góp của bạn.');
+      showCustomerReviewModal.value = false;
+    } else {
+      alert('Không thể gửi đánh giá. Vui lòng thử lại sau.');
     }
-  } catch (err) {
-    console.error('Lỗi khi tải biến thể đổi hàng:', err);
+  } catch (e) {
+    console.error('Lỗi gửi đánh giá sản phẩm:', e);
+    alert('Có lỗi xảy ra khi gửi đánh giá!');
   } finally {
-    loadingVariants.value = false;
-    recalculateExchangeDifference();
+    submittingCustomerReview.value = false;
   }
 }
 
-function selectCustomerNewVariant(v) {
-  if (v.soLuongTon === 0) return;
-  exchangeForm.newProductVariantId = v.id;
-  selectedNewVariantObj.value = v;
-  recalculateExchangeDifference();
+function isOnlinePaid(order) {
+  if (!order) return false;
+  const method = (order.paymentMethod || order.phuongThucThanhToan || '').toUpperCase();
+  return method.includes('VNPAY') || method.includes('BANK') || method.includes('ONLINE') || method.includes('CHUYỂN KHOẢN') || method.includes('ATM') || method.includes('NCB');
 }
 
-async function submitReturnRequest() {
-  if (!returnForm.reason.trim()) {
-    alert('Vui lòng nhập lý do trả hàng.');
-    return;
-  }
-  
-  returnForm.submitting = true;
-  try {
-    const payload = {
-      orderId: selectedOrder.value.id || selectedOrder.value.maHoaDon,
-      orderDetailId: returnForm.orderDetailId,
-      quantity: returnForm.quantity,
-      requestType: 0,
-      reason: returnForm.reason,
-      newProductVariantId: null,
-      phiDoiTra: 0,
-      tienHoanTra: returnForm.tienHoanTra,
-      note: 'Yêu cầu từ Khách hàng Online',
-      staffUserId: null
-    };
-    
-    await returnService.createReturn(payload);
-    alert('Gửi yêu cầu trả hàng thành công! Cửa hàng sẽ xét duyệt sớm nhất.');
-    showReturnModal.value = false;
-    activeTab.value = 'returns';
-    fetchCustomerReturns();
-  } catch (err) {
-    console.error('Lỗi gửi yêu cầu trả hàng:', err);
-    alert(err.response?.data?.message || 'Không thể gửi yêu cầu trả hàng. Vui lòng thử lại.');
-  } finally {
-    returnForm.submitting = false;
-  }
-}
-
-async function submitExchangeRequest() {
-  if (!exchangeForm.newProductVariantId) {
-    alert('Vui lòng chọn size/màu sắc muốn đổi sang.');
-    return;
-  }
-  if (!exchangeForm.reason.trim()) {
-    alert('Vui lòng nhập lý do đổi hàng.');
-    return;
-  }
-  
-  exchangeForm.submitting = true;
-  try {
-    const payload = {
-      orderId: selectedOrder.value.id || selectedOrder.value.maHoaDon,
-      orderDetailId: exchangeForm.orderDetailId,
-      quantity: exchangeForm.quantity,
-      requestType: 1,
-      reason: exchangeForm.reason,
-      newProductVariantId: exchangeForm.newProductVariantId,
-      phiDoiTra: exchangeForm.phiDoiTra,
-      tienHoanTra: exchangeForm.tienHoanTra,
-      note: 'Yêu cầu từ Khách hàng Online',
-      staffUserId: null
-    };
-    
-    await returnService.createReturn(payload);
-    alert('Gửi yêu cầu đổi hàng thành công! Cửa hàng sẽ xét duyệt sớm nhất.');
-    showExchangeModal.value = false;
-    activeTab.value = 'returns';
-    fetchCustomerReturns();
-  } catch (err) {
-    console.error('Lỗi gửi yêu cầu đổi hàng:', err);
-    alert(err.response?.data?.message || 'Không thể gửi yêu cầu đổi hàng. Vui lòng thử lại.');
-  } finally {
-    exchangeForm.submitting = false;
-  }
-}
-
-function getReturnStatusText(status) {
-  switch (status) {
-    case 0: return 'Chờ xử lý';
-    case 1: return 'Đang xử lý';
-    case 2: return 'Đã hoàn thành';
-    case 3: return 'Đã từ chối';
-    default: return 'Không rõ';
-  }
-}
-
-function getReturnStatusClass(status) {
-  switch (status) {
-    case 0: return 'status-pending';
-    case 1: return 'status-processing';
-    case 2: return 'status-completed';
-    case 3: return 'status-cancelled';
-    default: return '';
-  }
-}
+let customerDataBcChannel = null;
 
 onMounted(async () => {
+  try {
+    customerDataBcChannel = new BroadcastChannel('admin_data_channel');
+    customerDataBcChannel.onmessage = async (event) => {
+      if (event.data.type === 'ORDER_UPDATED' || event.data.type === 'INVOICE_UPDATED' || event.data.type === 'CUSTOMER_UPDATED') {
+        console.log('[Customer OrderTracking] Real-time broadcast received. Refreshing order & loyalty list...');
+        if (activeTab.value === 'guest-track' && guestSearchEmail.value) {
+          await handleGuestTrack();
+        } else {
+          await loadOrders();
+          await loadCustomerLoyaltyData();
+        }
+      }
+    };
+  } catch (err) {
+    console.error('Lỗi khi khởi tạo BroadcastChannel ở màn hình khách hàng:', err);
+  }
+
+  // Handle route tab if provided
+  if (route.query.tab) {
+    activeTab.value = route.query.tab;
+  }
+
   // Sync profileForm with authStore user if exists
   if (authStore.user) {
     profileForm.value.hoTen = authStore.user.hoTen || '';
-    profileForm.value.phone = authStore.user.soDienThoai || '0901234567';
-    profileForm.value.email = authStore.user.email || 'customer@gofit.vn';
-    profileForm.value.diaChi = authStore.user.diaChi || 'Số 12, Đường Lê Lợi, Quận 1, TP. Hồ Chí Minh';
+    profileForm.value.phone = authStore.user.soDienThoai || '';
+    profileForm.value.email = authStore.user.email || '';
+    profileForm.value.diaChi = authStore.user.diaChi || authStore.user.diaChiMacDinh || '';
+
+    if (authStore.user.id) {
+      customerService.getCustomerAddresses(authStore.user.id).then(res => {
+        const list = res.data || res.value || res || [];
+        if (Array.isArray(list) && list.length > 0) {
+          const def = list.find(a => a.isDefault || a.laMacDinh) || list[0];
+          if (def) {
+            profileForm.value.diaChi = def.fullAddress || def.diaChiDayDu || def.address;
+          }
+        }
+      }).catch(err => console.error('Lỗi nạp địa chỉ profile:', err));
+    }
+
+    await loadCustomerLoyaltyData();
+  } else {
+    activeTab.value = 'guest-track';
   }
-  await loadOrders();
-  await fetchCustomerReturns();
+
+  const urlEmail = route.query.email || route.query.guestEmail;
+  const urlCode = route.query.orderCode;
+  if (urlEmail) {
+    guestSearchEmail.value = urlEmail;
+    if (urlCode) guestSearchOrderCode.value = urlCode;
+    activeTab.value = 'guest-track';
+    await handleGuestTrack();
+  } else if (authStore.user) {
+    await loadOrders();
+  }
+});
+
+// Watch tab change to load data
+watch(activeTab, async (newTab) => {
+  if (newTab === 'membership') {
+    await loadCustomerLoyaltyData();
+  }
 });
 
 // Sync profileForm and reload orders when authStore user changes
-watch(() => authStore.user, (newVal) => {
+watch(() => authStore.user, async (newVal) => {
   if (newVal) {
     profileForm.value.hoTen = newVal.hoTen || '';
-    profileForm.value.phone = newVal.soDienThoai || '0901234567';
-    profileForm.value.email = newVal.email || 'customer@gofit.vn';
-    profileForm.value.diaChi = newVal.diaChi || 'Số 12, Đường Lê Lợi, Quận 1, TP. Hồ Chí Minh';
-    loadOrders();
+    profileForm.value.phone = newVal.soDienThoai || '';
+    profileForm.value.email = newVal.email || '';
+    profileForm.value.diaChi = newVal.diaChi || newVal.diaChiMacDinh || '';
+    if (newVal.id) {
+      customerService.getCustomerAddresses(newVal.id).then(res => {
+        const list = res.data || res.value || res || [];
+        if (Array.isArray(list) && list.length > 0) {
+          const def = list.find(a => a.isDefault || a.laMacDinh) || list[0];
+          if (def) {
+            profileForm.value.diaChi = def.fullAddress || def.diaChiDayDu || def.address;
+          }
+        }
+      }).catch(err => console.error('Lỗi nạp địa chỉ profile:', err));
+    }
+    await loadCustomerLoyaltyData();
+    if (activeTab.value === 'orders') {
+      await loadOrders();
+    }
   }
 }, { immediate: true, deep: true });
 
 // Reload orders list whenever user navigates back to /account
 watch(() => route.path, (newPath) => {
-  if (newPath === '/account') {
+  if (newPath === '/account' && authStore.user && activeTab.value === 'orders') {
     loadOrders();
   }
 });
 
 async function loadOrders() {
+  if (!authStore.user) {
+    isLoading.value = false;
+    return;
+  }
   isLoading.value = true;
   fetchOrdersError.value = '';
   try {
-    const params = {};
-    if (authStore.user) {
-      const userRole = authStore.user.vaiTro || '';
-      const isAdminOrStaff = userRole === 'ADMIN' || userRole === 'ROLE_ADMIN' || userRole === 'STAFF' || userRole === 'ROLE_STAFF';
-      if (!isAdminOrStaff) {
-        // Lọc theo tên đăng nhập hoặc số điện thoại của tài khoản khách hàng thực
-        params.keyword = authStore.user.tenDangNhap || authStore.user.soDienThoai;
-      }
-    }
-    params.size = 100; // Tăng kích thước để đảm bảo tải đủ đơn hàng thực
+    const params = {
+      page: 0,
+      size: 200
+    };
     const response = await orderService.getOrders(params);
     const allOrders = response.data?.content || response.data || [];
     ordersList.value = allOrders;
 
-    // Thiết lập đơn hàng được theo dõi ban đầu
+    // Thiết lập đơn hàng được theo dõi ban đầu & giữ nguyên đơn đang được chọn
     const filtered = filteredOrders.value;
     if (filtered.length > 0) {
-      selectedOrder.value = filtered[0];
+      if (selectedOrder.value && selectedOrder.value.id) {
+        const currentId = selectedOrder.value.id;
+        const updated = filtered.find(o => o.id === currentId);
+        selectedOrder.value = updated ? updated : filtered[0];
+      } else {
+        selectedOrder.value = filtered[0];
+      }
     } else {
       selectedOrder.value = null;
     }
@@ -1021,12 +1691,14 @@ const filteredOrders = computed(() => {
   }
   
   const currentUsername = (authStore.user.tenDangNhap || '').toLowerCase();
+  const currentEmail = (authStore.user.email || '').toLowerCase();
   const currentPhone = authStore.user.soDienThoai;
   
   const results = allOrders.filter(o => {
     const matchUser = o.customerUsername && o.customerUsername.toLowerCase() === currentUsername;
-    const matchPhone = o.customerPhone && o.customerPhone === currentPhone;
-    return matchUser || matchPhone;
+    const matchEmail = currentEmail && o.email && o.email.toLowerCase() === currentEmail;
+    const matchPhone = currentPhone && o.customerPhone && o.customerPhone === currentPhone;
+    return matchUser || matchEmail || matchPhone;
   });
 
   return [...results].sort((a, b) => b.id - a.id);
@@ -1035,7 +1707,7 @@ const filteredOrders = computed(() => {
 const currentStageIdx = computed(() => {
   if (!selectedOrder.value) return -1;
   const status = selectedOrder.value.status !== undefined ? selectedOrder.value.status : selectedOrder.value.trangThai;
-  if (status === 4) return -1; // Cancelled
+  if (status === 4 || status === 5) return -1; // Cancelled or Failed delivery
   return status; // 0, 1, 2, 3 maps directly to index 0, 1, 2, 3
 });
 
@@ -1082,6 +1754,7 @@ function getStatusLabel(status) {
     case 2: return 'Đang vận chuyển';
     case 3: return 'Đã giao hàng';
     case 4: return 'Đã hủy';
+    case 5: return 'Giao thất bại';
     default: return 'Không rõ';
   }
 }
@@ -1093,6 +1766,7 @@ function getStatusClass(status) {
     case 2: return 'status-shipping';
     case 3: return 'status-completed';
     case 4: return 'status-cancelled';
+    case 5: return 'status-cancelled';
     default: return '';
   }
 }
@@ -1207,7 +1881,7 @@ function getDetailImage(detail) {
   if (detail && detail.imageUrl) {
     return resolveImageUrl(detail.imageUrl);
   }
-  const name = detail.productName || '';
+  const name = detail?.productName || '';
   if (!name) return '/gofit_default_shoe.png';
   const nameLower = name.toLowerCase();
   if (nameLower.includes('nike')) {
@@ -1218,6 +1892,10 @@ function getDetailImage(detail) {
     return '/bitis_hunter.png';
   }
   return '/gofit_default_shoe.png';
+}
+
+function getProductImage(detail) {
+  return getDetailImage(detail);
 }
 
 function handleImageError(e) {
@@ -1283,7 +1961,7 @@ function startTrackingPolling() {
   if (!selectedOrder.value || !selectedOrder.value.id) return;
   
   const status = selectedOrder.value.status !== undefined ? selectedOrder.value.status : selectedOrder.value.trangThai;
-  if (status === 3 || status === 4) return; // Completed or cancelled, no need to poll
+  if (status === 3 || status === 4 || status === 5) return; // Completed, cancelled, or failed, no need to poll
   
   trackingPollingInterval = setInterval(async () => {
     if (!selectedOrder.value || !selectedOrder.value.id) return;
@@ -1301,7 +1979,7 @@ function startTrackingPolling() {
         }
         
         const currentStatus = data.status !== undefined ? data.status : data.trangThai;
-        if (currentStatus === 3 || currentStatus === 4) {
+        if (currentStatus === 3 || currentStatus === 4 || currentStatus === 5) {
           clearInterval(trackingPollingInterval);
         }
       }
@@ -1327,6 +2005,9 @@ watch(() => selectedOrder.value?.id, (newId) => {
 
 onUnmounted(() => {
   stopTrackingPolling();
+  if (customerDataBcChannel) {
+    customerDataBcChannel.close();
+  }
 });
 // formatDateTime is imported globally
 
@@ -1347,7 +2028,7 @@ function getOrderLogs(order) {
     class: 'completed'
   });
   
-  if (status >= 1 && status !== 4) {
+  if (status >= 1 && status !== 4 && status !== 5) {
     const confTime = new Date(createdDate.getTime() + 2 * 60 * 1000);
     logs.push({
       title: 'Đã xác nhận đơn hàng',
@@ -1358,7 +2039,7 @@ function getOrderLogs(order) {
     });
   }
   
-  if (status >= 2 && status !== 4) {
+  if (status >= 2 && status !== 4 && status !== 5) {
     const shipTime = new Date(createdDate.getTime() + 5 * 60 * 1000);
     logs.push({
       title: 'Đơn hàng đang được giao',
@@ -1387,6 +2068,17 @@ function getOrderLogs(order) {
       desc: 'Hệ thống ghi nhận trạng thái HỦY đơn hàng. Tồn kho biến thể đã được tự động cộng trả lại.',
       time: formatDateTime(cancelTime),
       icon: '❌',
+      class: 'cancelled'
+    });
+  }
+
+  if (status === 5) {
+    const failTime = new Date(createdDate.getTime() + 10 * 60 * 1000);
+    logs.push({
+      title: 'Giao hàng không thành công',
+      desc: 'Người nhận từ chối nhận hàng hoặc không liên lạc được. Toàn bộ sản phẩm đã được tự động chuyển hoàn về kho.',
+      time: formatDateTime(failTime),
+      icon: '🚫',
       class: 'cancelled'
     });
   }
@@ -2477,5 +3169,657 @@ function getOrderLogs(order) {
 @keyframes slideUp {
   from { transform: translateY(20px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
+}
+
+/* ===================================================
+   MEMBERSHIP & LOYALTY PRIVILEGES STYLING
+   =================================================== */
+
+.profile-tier-badge-container {
+  margin-top: 6px;
+}
+
+.sidebar-tier-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transition: transform 0.2s ease;
+}
+.sidebar-tier-badge:hover {
+  transform: translateY(-1px);
+}
+
+.membership-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.membership-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.tab-subtitle {
+  color: #64748b;
+  font-size: 0.9rem;
+  margin-top: 4px;
+  line-height: 1.5;
+}
+
+.btn-refresh-loyalty {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+.btn-refresh-loyalty:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+/* Digital VIP Card Themes */
+.vip-member-card {
+  position: relative;
+  border-radius: 16px;
+  padding: 1.75rem 2rem;
+  color: #ffffff;
+  overflow: hidden;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25), 0 8px 10px -6px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 220px;
+}
+
+.card-bg-pattern {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background-image: radial-gradient(circle at 80% 20%, rgba(255,255,255,0.15) 0%, transparent 60%),
+                    radial-gradient(circle at 20% 80%, rgba(255,255,255,0.1) 0%, transparent 50%);
+  pointer-events: none;
+}
+
+.card-theme-bronze {
+  background: linear-gradient(135deg, #78350f 0%, #b45309 50%, #d97706 100%);
+  border: 1px solid #b45309;
+}
+
+.card-theme-silver {
+  background: linear-gradient(135deg, #334155 0%, #475569 50%, #64748b 100%);
+  border: 1px solid #94a3b8;
+}
+
+.card-theme-gold {
+  background: linear-gradient(135deg, #854d0e 0%, #ca8a04 50%, #eab308 100%);
+  border: 1px solid #fde047;
+}
+
+.card-theme-diamond {
+  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 40%, #4338ca 70%, #6366f1 100%);
+  border: 1px solid #a5b4fc;
+}
+
+.vip-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: relative;
+  z-index: 1;
+}
+
+.brand-logo-area {
+  display: flex;
+  flex-direction: column;
+}
+
+.brand-name {
+  font-weight: 900;
+  font-size: 1.15rem;
+  letter-spacing: 0.1em;
+}
+
+.card-sub-brand {
+  font-size: 0.68rem;
+  letter-spacing: 0.15em;
+  opacity: 0.85;
+}
+
+.tier-badge-gold-shine {
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  padding: 4px 12px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+}
+
+.vip-card-middle {
+  margin: 1.25rem 0;
+  position: relative;
+  z-index: 1;
+}
+
+.member-name-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  opacity: 0.75;
+  margin-bottom: 2px;
+}
+
+.member-name-val {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.3);
+}
+
+.member-privilege-text {
+  font-size: 0.88rem;
+  margin-top: 4px;
+  opacity: 0.95;
+}
+
+.vip-card-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  position: relative;
+  z-index: 1;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  padding-top: 0.85rem;
+}
+
+.card-bottom-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.c-lbl {
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  opacity: 0.75;
+}
+
+.c-val {
+  font-size: 0.92rem;
+}
+
+/* Loyalty KPI Cards */
+.loyalty-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+
+.loyalty-kpi-card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 1.2rem 1.4rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+}
+
+.spend-kpi { border-left: 4px solid #10b981; }
+.orders-kpi { border-left: 4px solid #3b82f6; }
+.points-kpi { border-left: 4px solid #f59e0b; }
+
+.kpi-icon-wrap {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.kpi-text-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.kpi-label {
+  font-size: 0.8rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.kpi-value {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+/* Tier Sections */
+.tier-section-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1.5rem;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+}
+
+.tier-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1.25rem;
+}
+
+.tier-section-title {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.tier-section-title .sec-icon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.tier-section-title h4 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.tier-section-title .sec-desc {
+  margin: 4px 0 0 0;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.progress-percent-pill {
+  background: #eff6ff;
+  color: #2563eb;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  font-weight: 700;
+  font-size: 0.8rem;
+  border: 1px solid #bfdbfe;
+  white-space: nowrap;
+}
+
+/* Upgrade Progress */
+.progress-track-large {
+  width: 100%;
+  height: 12px;
+  background: #e2e8f0;
+  border-radius: 9999px;
+  overflow: hidden;
+  margin-bottom: 1.25rem;
+}
+
+.progress-fill-large {
+  height: 100%;
+  background: linear-gradient(90deg, #3b82f6 0%, #8b5cf6 50%, #ec4899 100%);
+  border-radius: 9999px;
+  transition: width 0.5s ease;
+}
+
+.tier-criteria-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+}
+
+.criteria-box {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.9rem 1.1rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.criteria-box.achieved {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.crit-icon {
+  font-size: 1.5rem;
+}
+
+.crit-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.crit-lbl {
+  font-size: 0.78rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.crit-val {
+  font-size: 0.92rem;
+  color: #1e293b;
+}
+
+.max-tier-crown-banner {
+  padding: 1rem 1.25rem;
+  background: linear-gradient(135deg, #fdf4ff 0%, #fae8ff 100%);
+  border: 1px solid #f0abfc;
+  border-radius: 10px;
+  color: #86198f;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+/* Maintenance Grid & Alerts */
+.maintenance-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  background: #f8fafc;
+  padding: 1rem 1.25rem;
+  border-radius: 10px;
+  margin-bottom: 1.25rem;
+  border: 1px solid #e2e8f0;
+}
+
+.m-meta-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.m-meta-lbl {
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.m-meta-val {
+  font-size: 0.95rem;
+  margin-top: 2px;
+}
+
+.downgrade-alert-banner {
+  display: flex;
+  gap: 1rem;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  padding: 1.2rem 1.4rem;
+  color: #991b1b;
+}
+
+.alert-icon-big {
+  font-size: 2.2rem;
+  line-height: 1;
+}
+
+.alert-text-body h5 {
+  margin: 0 0 4px 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #991b1b;
+}
+
+.alert-text-body p {
+  margin: 0 0 12px 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #7f1d1d;
+}
+
+.btn-shop-maintain-rank {
+  display: inline-block;
+  background: #ef4444;
+  color: #ffffff;
+  padding: 8px 18px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+.btn-shop-maintain-rank:hover {
+  background: #dc2626;
+}
+
+.safe-status-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+  padding: 0.9rem 1.25rem;
+  color: #166534;
+  font-size: 0.88rem;
+}
+
+.safe-icon {
+  font-size: 1.5rem;
+}
+
+.safe-text {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Exclusive Vouchers Grid */
+.btn-use-all-vouchers {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #2563eb;
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.btn-use-all-vouchers:hover {
+  background: #dbeafe;
+}
+
+.exclusive-vouchers-customer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+}
+
+.customer-voucher-ticket {
+  position: relative;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+  display: flex;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+}
+
+.ticket-badge-tier {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: #fee2e2;
+  color: #991b1b;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.ticket-left {
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  border-right: 2px dashed #cbd5e1;
+  padding: 1.2rem 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 110px;
+  text-align: center;
+}
+
+.v-discount-large {
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: #1d4ed8;
+  line-height: 1.1;
+}
+
+.v-discount-sub {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.08em;
+  margin-top: 2px;
+}
+
+.ticket-right {
+  padding: 1rem 1.2rem;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.v-name-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 4px;
+  padding-right: 80px;
+}
+
+.v-min-cond {
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.v-expiry {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.v-action-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.v-code-tag {
+  font-family: monospace;
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: #2563eb;
+  background: #ffffff;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid #bfdbfe;
+}
+
+.btn-copy-ticket {
+  border: none;
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 5px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+.btn-copy-ticket:hover {
+  background: #1d4ed8;
+}
+
+.empty-exclusive-vouchers {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  color: #94a3b8;
+  font-size: 0.9rem;
+}
+.empty-exclusive-vouchers span {
+  font-size: 2.5rem;
+  display: block;
+  margin-bottom: 8px;
+}
+
+/* Policy Matrix Table */
+.policy-matrix-table-wrap {
+  overflow-x: auto;
+}
+
+.cust-policy-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.cust-policy-table th {
+  background: #f1f5f9;
+  color: #475569;
+  font-weight: 600;
+  padding: 10px 14px;
+  border: 1px solid #e2e8f0;
+  text-align: left;
+}
+
+.cust-policy-table td {
+  padding: 10px 14px;
+  border: 1px solid #e2e8f0;
+  color: #1e293b;
+}
+
+.cust-policy-table tr.highlight-current-tier {
+  background-color: #f0fdf4;
+  border-left: 3px solid #10b981;
+}
+
+.t-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-weight: 700;
+  font-size: 0.75rem;
+}
+
+.t-bronze { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+.t-silver { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+.t-gold { background: #fef08a; color: #854d0e; border: 1px solid #facc15; }
+.t-diamond { background: #e0e7ff; color: #4338ca; border: 1px solid #a5b4fc; }
+
+.btn-mini-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #2563eb;
+  font-weight: 600;
+  font-size: 0.8rem;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.rank-notif-highlight {
+  border-left: 4px solid #8b5cf6 !important;
+  background-color: #faf5ff !important;
 }
 </style>

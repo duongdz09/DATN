@@ -3,8 +3,9 @@
     <div class="auth-card">
       <!-- Logo Header -->
       <div class="auth-logo-header">
-        <router-link to="/" class="auth-logo">GO<span class="sublogo">FIT</span></router-link>
-        <p class="auth-subtitle">Hệ thống Đồ án Bán Giày Thể Thao Cao Cấp</p>
+        <img src="/logoXoaNen.png" alt="GOFIT Logo" style="height: 44px; width: auto; object-fit: contain; margin-bottom: 0.5rem;" />
+        <h2 style="font-size: 1.15rem; font-weight: 800; color: #0f172a; margin: 0 0 0.25rem;">HỆ THỐNG QUẢN TRỊ & BÁN HÀNG POS</h2>
+        <p class="auth-subtitle" style="margin: 0;">Đăng nhập dành cho Quản trị viên & Nhân viên thu ngân</p>
       </div>
 
       <!-- Tab Switcher -->
@@ -61,12 +62,16 @@
             <a href="#" @click.prevent="forgotPassword" class="forgot-pass-link">Quên mật khẩu?</a>
           </div>
 
+          <div v-if="loginErrorMsg" class="login-alert-danger">
+            ⚠️ {{ loginErrorMsg }}
+          </div>
+
           <button 
             type="submit" 
             class="btn-auth-submit"
-            :disabled="!isLoginFormValid"
+            :disabled="loading || !isLoginFormValid"
           >
-            ĐĂNG NHẬP
+            {{ loading ? 'ĐANG ĐĂNG NHẬP...' : 'ĐĂNG NHẬP' }}
           </button>
         </form>
 
@@ -325,109 +330,44 @@ const isSignupFormValid = computed(() => {
   return signupVal.nameValid && signupVal.identifierValid && signupVal.passwordValid && signupVal.confirmPasswordValid;
 });
 
+const loading = ref(false);
+const loginErrorMsg = ref('');
+
+function quickFillLogin(username, password) {
+  loginForm.identifier = username;
+  loginForm.password = password;
+  loginVal.identifierValid = true;
+  loginVal.identifierError = '';
+  loginVal.passwordValid = true;
+  loginVal.passwordError = '';
+}
+
 // Actions
 async function handleLoginSubmit() {
-  validateLoginIdentifier();
-  validateLoginPassword();
+  await validateLoginIdentifier();
+  await validateLoginPassword();
   if (!isLoginFormValid.value) return;
 
   try {
-    const identifierLower = loginForm.identifier.trim().toLowerCase();
-    const password = loginForm.password;
-    
-    // Check if matches a registered user in localStorage
-    const registered = JSON.parse(localStorage.getItem('registered_users') || '[]');
-    const matchedUser = registered.find(u => u.identifier.toLowerCase() === identifierLower);
+    loading.value = true;
+    loginErrorMsg.value = '';
 
-    let role = 'CUSTOMER';
-    let hoTen = 'Khách hàng';
-    let id = Math.floor(1000 + Math.random() * 9000);
-    let email = 'customer@gofit.vn';
-    let phone = '0901234567';
+    const result = await authStore.login(loginForm.identifier, loginForm.password);
+    const userRole = result.user?.vaiTro || authStore.user?.vaiTro;
 
-    if (matchedUser) {
-      if (matchedUser.password !== password) {
-        alert('Mật khẩu nhập vào không chính xác!');
-        return;
-      }
-      hoTen = matchedUser.fullName;
-      if (matchedUser.identifier.includes('@')) {
-        email = matchedUser.identifier;
-      } else {
-        phone = matchedUser.identifier;
-      }
+    const redirectPath = router.currentRoute.value.query.redirect;
+    if (redirectPath) {
+      router.push(redirectPath);
+    } else if (userRole === 'ADMIN') {
+      router.push('/admin');
     } else {
-      // Default mock user credentials matching
-      if (identifierLower === 'admin') {
-        role = 'ADMIN';
-        hoTen = 'Quản trị viên';
-        id = 1;
-        email = 'admin@shoeshop.com';
-        phone = '0999999999';
-      } else if (identifierLower === 'staff1') {
-        role = 'STAFF';
-        hoTen = 'Nguyễn Văn Nhân';
-        id = 2;
-        email = 'staff1@shoeshop.com';
-        phone = '0988888888';
-      } else if (identifierLower === 'staff2') {
-        role = 'STAFF';
-        hoTen = 'Lê Thị Viên';
-        id = 3;
-        email = 'staff2@shoeshop.com';
-        phone = '0977777777';
-      } else if (identifierLower.startsWith('staff')) {
-        role = 'STAFF';
-        hoTen = 'Nguyễn Văn Nhân';
-        id = 2;
-        email = 'staff1@shoeshop.com';
-        phone = '0988888888';
-      } else if (identifierLower === 'khiemnv') {
-        role = 'CUSTOMER';
-        hoTen = 'Nguyễn Văn Khiêm';
-        id = 4;
-        email = 'khiemnv@gmail.com';
-        phone = '0912345678';
-      } else if (identifierLower === 'hoangth') {
-        role = 'CUSTOMER';
-        hoTen = 'Trần Huy Hoàng';
-        id = 5;
-        email = 'hoangth@gmail.com';
-        phone = '0987654321';
-      } else if (identifierLower === 'phuongltt') {
-        role = 'CUSTOMER';
-        hoTen = 'Lê Thị Thanh Phương';
-        id = 6;
-        email = 'phuongltt@gmail.com';
-        phone = '0934567890';
-      } else if (loginForm.identifier.includes('@')) {
-        hoTen = loginForm.identifier.split('@')[0];
-        email = loginForm.identifier;
-      } else {
-        hoTen = loginForm.identifier;
-      }
+      router.push('/admin/pos');
     }
-
-    // Clear logged out status
-    localStorage.removeItem('logged_out');
-
-    authStore.user = {
-      id: id,
-      tenDangNhap: loginForm.identifier,
-      hoTen: hoTen,
-      vaiTro: role,
-      email: email,
-      soDienThoai: phone
-    };
-    authStore.token = role === 'ADMIN' ? 'mock-admin-token' : (role === 'STAFF' ? 'mock-staff-token' : 'mock-customer-token');
-    
-    localStorage.setItem('user', JSON.stringify(authStore.user));
-    localStorage.setItem('token', authStore.token);
-
-    alert(`Đăng nhập thành công với quyền: ${role}!`);
-    router.push('/');
   } catch (error) {
-    alert('Đăng nhập thất bại, vui lòng kiểm tra lại!');
+    console.error('Login error:', error);
+    loginErrorMsg.value = error.response?.data?.message || error.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại tài khoản và mật khẩu!';
+  } finally {
+    loading.value = false;
   }
 }
 
@@ -790,4 +730,15 @@ onMounted(() => {
   opacity: 0;
   transform: translateY(-10px);
 }
+.login-alert-danger {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  margin-bottom: 1rem;
+  font-weight: 600;
+}
+
 </style>

@@ -27,7 +27,7 @@ public class StaffServiceImpl implements StaffService {
 
     @Transactional(readOnly = true)
     public Page<StaffResponse> getStaffs(String keyword, Boolean active, Pageable pageable) {
-        Page<NguoiDung> users = nguoiDungRepository.searchUsersByRole(ROLE_STAFF, keyword, active, null, pageable);
+        Page<NguoiDung> users = nguoiDungRepository.searchStaffs(null, keyword, active, pageable);
         return users.map(this::mapToResponse);
     }
 
@@ -47,12 +47,17 @@ public class StaffServiceImpl implements StaffService {
             throw new BadRequestException("Email đã được đăng ký bởi tài khoản khác");
         }
 
-        VaiTro role = vaiTroRepository.findByTenVaiTro(ROLE_STAFF)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vai trò nhân viên 'STAFF' trong hệ thống"));
+        String targetRole = (request.getVaiTro() != null && request.getVaiTro().toUpperCase().contains("ADMIN")) ? "ADMIN" : "STAFF";
+        VaiTro role = vaiTroRepository.findByTenVaiTro(targetRole)
+                .orElseGet(() -> vaiTroRepository.findByTenVaiTro("ROLE_" + targetRole)
+                        .orElseGet(() -> vaiTroRepository.findAll().stream()
+                                .filter(v -> v.getTenVaiTro().toUpperCase().contains(targetRole))
+                                .findFirst()
+                                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vai trò '" + targetRole + "' trong hệ thống"))));
 
         NguoiDung user = NguoiDung.builder()
                 .tenDangNhap(request.getTenDangNhap())
-                .matKhau(request.getMatKhau() != null ? request.getMatKhau() : "123456") // Mật khẩu mặc định
+                .matKhau((request.getMatKhau() != null && !request.getMatKhau().trim().isEmpty()) ? request.getMatKhau() : "123456") // Mật khẩu mặc định
                 .email(request.getEmail())
                 .hoTen(request.getHoTen())
                 .soDienThoai(request.getSoDienThoai())
@@ -93,6 +98,17 @@ public class StaffServiceImpl implements StaffService {
         user.setSoDienThoai(request.getSoDienThoai());
         user.setAnhDaiDien(request.getAnhDaiDien());
         
+        if (request.getVaiTro() != null && !request.getVaiTro().trim().isEmpty()) {
+            String targetRole = request.getVaiTro().toUpperCase().contains("ADMIN") ? "ADMIN" : "STAFF";
+            VaiTro role = vaiTroRepository.findByTenVaiTro(targetRole)
+                    .orElseGet(() -> vaiTroRepository.findByTenVaiTro("ROLE_" + targetRole)
+                            .orElseGet(() -> vaiTroRepository.findAll().stream()
+                                    .filter(v -> v.getTenVaiTro().toUpperCase().contains(targetRole))
+                                    .findFirst()
+                                    .orElse(user.getVaiTro())));
+            user.setVaiTro(role);
+        }
+
         if (request.getTrangThaiHoatDong() != null) {
             user.setTrangThaiHoatDong(request.getTrangThaiHoatDong());
         }
@@ -104,26 +120,43 @@ public class StaffServiceImpl implements StaffService {
     @Transactional
     public void deleteStaff(Long id) {
         NguoiDung user = getStaffEntity(id);
-        nguoiDungRepository.delete(user);
+        try {
+            nguoiDungRepository.delete(user);
+        } catch (Exception ex) {
+            // Soft delete if referenced by foreign keys
+            user.setTrangThaiHoatDong(false);
+            nguoiDungRepository.save(user);
+        }
     }
 
     private NguoiDung getStaffEntity(Long id) {
         NguoiDung user = nguoiDungRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhân viên với ID: " + id));
-        if (!ROLE_STAFF.equals(user.getVaiTro().getTenVaiTro())) {
-            throw new BadRequestException("Người dùng có ID: " + id + " không phải là nhân viên");
+        String role = user.getVaiTro() != null ? user.getVaiTro().getTenVaiTro().toUpperCase() : "";
+        if (!role.contains("STAFF") && !role.contains("ADMIN") && !role.contains("NHAN_VIEN")) {
+            throw new BadRequestException("Người dùng có ID: " + id + " không phải là nhân viên hoặc quản trị viên");
         }
         return user;
     }
 
     private StaffResponse mapToResponse(NguoiDung u) {
+        String code = "NV" + String.format("%05d", u.getId());
+        if (u.getId() != null && u.getId() < 100) {
+            code = "NV" + String.format("%03d", u.getId());
+        }
+        String roleName = (u.getVaiTro() != null && "ADMIN".equalsIgnoreCase(u.getVaiTro().getTenVaiTro())) ? "Admin" : "Nhân viên";
+
         return StaffResponse.builder()
                 .id(u.getId())
+                .maNV(code)
                 .tenDangNhap(u.getTenDangNhap())
                 .email(u.getEmail())
                 .hoTen(u.getHoTen())
                 .soDienThoai(u.getSoDienThoai())
                 .anhDaiDien(u.getAnhDaiDien())
+                .gioiTinh("Nam")
+                .diaChi("TĐP Vĩnh Thịnh 1, Tích Sơn, Vĩnh Yên, Vĩnh Phúc")
+                .vaiTro(roleName)
                 .trangThaiHoatDong(u.getTrangThaiHoatDong())
                 .ngayTao(u.getNgayTao())
                 .build();

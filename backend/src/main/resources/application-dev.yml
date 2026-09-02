@@ -1,20 +1,26 @@
 spring:
   datasource:
-    url: jdbc:sqlserver://localhost:1433;databaseName=DB_Web_Viet;encrypt=true;trustServerCertificate=true
+    url: jdbc:sqlserver://127.0.0.1:1433;databaseName=DB_Web_Viet;encrypt=true;trustServerCertificate=true
     username: sa
     password: 123
+    hikari:
+      maximum-pool-size: 30
+      minimum-idle: 5
+      connection-timeout: 20000
+      idle-timeout: 300000
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: validate # Kiểm tra schema trong môi trường dev
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
-        format_sql: true
+        format_sql: false
   mail:
     host: smtp.gmail.com
     port: 587
-    username: ${SPRING_MAIL_USERNAME:quyentq118@gmail.com}
-    password: ${SPRING_MAIL_PASSWORD:murljmefxefwrnkd}
+    username: ${SPRING_MAIL_USERNAME:tqqthptgt2021@gmail.com}
+    password: ${SPRING_MAIL_PASSWORD:jsckaapmkfaitvqd}
     properties:
       mail:
         smtp:

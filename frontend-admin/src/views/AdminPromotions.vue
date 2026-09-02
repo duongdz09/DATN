@@ -1,81 +1,175 @@
 <template>
   <AdminLayout>
     <div class="admin-promotions-page">
-      <!-- Page Header -->
-      <div class="page-header">
-        <div>
-          <h1 class="page-title">Quản lý Đợt Giảm Giá</h1>
-          <p class="page-subtitle">Tạo và cấu hình các chương trình khuyến mại áp dụng giảm giá trực tiếp theo % cho sản phẩm giày.</p>
+      <!-- Filter Card Section ("Bộ lọc") -->
+      <div class="card-panel filter-panel">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="filter-icon-svg">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+              </svg>
+            </span>
+            <h2 class="card-title">Bộ lọc</h2>
+          </div>
         </div>
-        <button @click="openCreateModal" class="btn-primary-admin">+ Thêm chiến dịch mới</button>
+
+        <div class="filter-grid">
+          <!-- Input Tìm kiếm -->
+          <div class="filter-item flex-1">
+            <label class="filter-label">Tìm kiếm</label>
+            <div class="search-input-wrapper">
+              <span class="search-icon-svg">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+              </span>
+              <input 
+                type="text" 
+                v-model="filters.keyword" 
+                @input="handleSearch" 
+                placeholder="Tìm theo tên chiến dịch, mã SKU, tên giày..." 
+                class="form-control input-with-icon"
+              />
+            </div>
+          </div>
+
+          <!-- Select Trạng thái -->
+          <div class="filter-item">
+            <label class="filter-label">Trạng thái</label>
+            <div class="select-wrapper">
+              <select v-model="filters.status" @change="handleFilterChange" class="form-control select-control">
+                <option value="all">Tất cả trạng thái</option>
+                <option value="active">Đang hoạt động</option>
+                <option value="upcoming">Sắp diễn ra</option>
+                <option value="expired">Hết hạn</option>
+                <option value="inactive">Đã tạm dừng</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Select Mức giảm giá -->
+          <div class="filter-item">
+            <label class="filter-label">Mức giảm giá</label>
+            <div class="select-wrapper">
+              <select v-model="filters.discountRange" @change="handleFilterChange" class="form-control select-control">
+                <option value="all">Tất cả mức giảm</option>
+                <option value="1-10">Dưới 10%</option>
+                <option value="10-20">10% - 20%</option>
+                <option value="20-30">20% - 30%</option>
+                <option value="30-50">30% - 50%</option>
+                <option value="50-100">Trên 50%</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Input Ngày bắt đầu -->
+          <div class="filter-item">
+            <label class="filter-label">Từ ngày</label>
+            <div class="date-input-wrapper">
+              <input 
+                type="date" 
+                v-model="filters.startDate" 
+                @change="handleFilterChange" 
+                class="form-control"
+              />
+              <span class="date-icon-svg">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+              </span>
+            </div>
+          </div>
+
+          <!-- Input Ngày kết thúc -->
+          <div class="filter-item">
+            <label class="filter-label">Đến ngày</label>
+            <div class="date-input-wrapper">
+              <input 
+                type="date" 
+                v-model="filters.endDate" 
+                @change="handleFilterChange" 
+                class="form-control"
+              />
+              <span class="date-icon-svg">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+              </span>
+            </div>
+          </div>
+
+          <!-- Filter Action Buttons -->
+          <div class="filter-actions-group">
+            <button type="button" @click="resetFilters" class="btn btn-outline-danger btn-filter-action" title="Xóa tất cả các bộ lọc">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                <path d="M3 3v5h5"></path>
+              </svg>
+              Đặt lại
+            </button>
+
+            <router-link to="/admin/promotions/new" class="btn btn-outline-rose btn-filter-action" title="Thêm đợt giảm giá mới">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              Thêm mới
+            </router-link>
+          </div>
+        </div>
       </div>
 
-
-      <!-- Filter & Search Bar -->
-      <div class="filter-card">
-        <div class="search-box">
-          <span class="search-icon-inline">🔍</span>
-          <input 
-            type="text" 
-            v-model="filters.keyword" 
-            @input="handleSearch" 
-            placeholder="Tìm theo tên chiến dịch hoặc mã SKU, tên giày..." 
-            class="filter-input-search"
-          />
+      <!-- Main Promotions Panel ("Danh sách đợt giảm giá") -->
+      <div class="card-panel table-panel">
+        <div class="panel-header-row">
+          <div class="card-title-group">
+            <span class="panel-icon-svg">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                <line x1="7" y1="7" x2="7.01" y2="7"></line>
+              </svg>
+            </span>
+            <h2 class="card-title">Danh sách đợt giảm giá</h2>
+          </div>
         </div>
-        
-        <div class="filter-actions flex-wrap">
-          <div class="filter-group">
-            <label class="filter-label">Trạng thái:</label>
-            <select v-model="filters.status" @change="fetchPromotions" class="filter-select">
-              <option value="all">Tất cả</option>
-              <option value="active">Đang hoạt động</option>
-              <option value="upcoming">Sắp diễn ra</option>
-              <option value="expired">Hết hạn</option>
-              <option value="inactive">Đã tạm khóa</option>
-            </select>
-          </div>
-          <div class="filter-group">
-            <label class="filter-label">Từ ngày:</label>
-            <input type="datetime-local" v-model="filters.startDate" @change="fetchPromotions" class="filter-input-date" />
-          </div>
-          <div class="filter-group">
-            <label class="filter-label">Đến ngày:</label>
-            <input type="datetime-local" v-model="filters.endDate" @change="fetchPromotions" class="filter-input-date" />
-          </div>
-          <button @click="resetFilters" class="btn-reset-filters" type="button">Đặt lại</button>
-        </div>
-      </div>
 
-      <!-- Listing Panel -->
-      <div class="promotions-panel">
         <div v-if="loading" class="loading-state">
           <div class="spinner"></div>
           <p>Đang tải danh sách đợt giảm giá...</p>
         </div>
-        
+
         <div v-else class="table-wrapper">
           <table class="promotions-table">
             <thead>
               <tr>
                 <th class="col-expand"></th>
-                <th class="col-id">ID</th>
+                <th class="col-id">STT</th>
                 <th>CHIẾN DỊCH GIẢM GIÁ</th>
-                <th class="col-discount">% GIẢM</th>
+                <th class="col-discount text-center">% GIẢM</th>
                 <th>THỜI GIAN HIỆU LỰC</th>
-                <th class="col-status">TRẠNG THÁI</th>
-                <th class="col-actions">THAO TÁC</th>
+                <th class="col-status text-center">TRẠNG THÁI</th>
+                <th class="col-actions text-center">THAO TÁC</th>
               </tr>
             </thead>
             <tbody>
-              <template v-for="p in filteredPromotions" :key="p.id">
-                <tr>
+              <template v-for="(p, index) in filteredPromotions" :key="p.id">
+                <tr class="promo-row">
                   <td class="col-expand-cell">
-                    <button @click="toggleExpand(p.id)" class="btn-expand" type="button">
-                      {{ expandedPromoIds.includes(p.id) ? '▼' : '▶' }}
+                    <button @click="toggleExpand(p.id)" class="btn-expand" type="button" :title="expandedPromoIds.includes(p.id) ? 'Thu gọn chi tiết' : 'Xem biến thể áp dụng'">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" :style="{ transform: expandedPromoIds.includes(p.id) ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease' }">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                      </svg>
                     </button>
                   </td>
-                  <td>#{{ p.id }}</td>
+                  <td class="col-stt-val">{{ pageIndex * pageSize + index + 1 }}</td>
                   <td>
                     <div class="campaign-cell">
                       <div class="campaign-name font-bold text-dark">{{ p.tenChienDich }}</div>
@@ -93,12 +187,12 @@
                             +{{ p.variantNames.length - 2 }} biến thể khác
                           </span>
                         </span>
-                        <span v-else class="text-danger-custom font-bold">Không có biến thể nào được áp dụng</span>
+                        <span v-else class="text-danger-custom font-semibold">Không có biến thể nào được áp dụng</span>
                       </div>
                     </div>
                   </td>
-                  <td>
-                    <span class="discount-badge">-{{ p.giaTriGiam }}%</span>
+                  <td class="text-center">
+                    <span class="discount-badge-rose">-{{ p.giaTriGiam }}%</span>
                   </td>
                   <td>
                     <div class="time-range">
@@ -106,8 +200,8 @@
                       <div class="time-item"><span class="time-lbl">Kết thúc:</span> {{ formatDateTime(p.ngayKetThuc) }}</div>
                     </div>
                   </td>
-                  <td>
-                    <div class="status-cell">
+                  <td class="text-center">
+                    <div class="status-cell justify-center">
                       <label class="switch">
                         <input 
                           type="checkbox" 
@@ -116,14 +210,26 @@
                         />
                         <span class="slider round"></span>
                       </label>
-                      <span :class="['status-badge-inline', getStatusClass(p)]">
+                      <span :class="['status-pill', getStatusClass(p)]">
                         {{ getStatusText(p) }}
                       </span>
                     </div>
                   </td>
-                  <td class="col-actions-cell">
-                    <button @click="openEditModal(p)" class="btn-action edit" title="Sửa chiến dịch">✏️</button>
-                    <button @click="deletePromotion(p.id)" class="btn-action delete" title="Xóa chiến dịch">🗑️</button>
+                  <td class="col-actions-cell text-center">
+                    <router-link :to="`/admin/promotions/${p.id}/edit`" class="btn-action-round edit" title="Sửa chiến dịch">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                      </svg>
+                    </router-link>
+                    <button @click="deletePromotion(p.id)" class="btn-action-round delete" title="Xóa chiến dịch">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        <line x1="10" y1="11" x2="10" y2="17"></line>
+                        <line x1="14" y1="11" x2="14" y2="17"></line>
+                      </svg>
+                    </button>
                   </td>
                 </tr>
                 <tr v-if="expandedPromoIds.includes(p.id)" class="expand-row">
@@ -146,9 +252,7 @@
                                 :to="`/admin/products?keyword=${encodeURIComponent(gp.tenSanPham)}`" 
                                 class="g-prod-name font-bold text-dark gp-link-back" 
                                 title="Nhấn để xem chi tiết sản phẩm này trong danh sách sản phẩm"
-                                style="color: var(--accent-color); text-decoration: none;"
-                                onmouseover="this.style.textDecoration='underline'"
-                                onmouseout="this.style.textDecoration='none'"
+                                style="color: #0284c7; text-decoration: none;"
                               >
                                 {{ gp.tenSanPham }}
                               </router-link>
@@ -199,154 +303,68 @@
                 </tr>
               </template>
               <tr v-if="filteredPromotions.length === 0">
-                <td colspan="7" class="empty-row">Không tìm thấy đợt giảm giá nào khớp với điều kiện.</td>
+                <td colspan="7" class="empty-row">
+                  <div class="empty-state">
+                    <span class="empty-icon-svg">
+                      <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                        <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                      </svg>
+                    </span>
+                    <p>Không tìm thấy đợt giảm giá nào phù hợp với bộ lọc.</p>
+                  </div>
+                </td>
               </tr>
             </tbody>
           </table>
 
-          <!-- Pagination -->
-          <div class="pagination" v-if="totalPages > 1">
-            <button 
-              :disabled="pageIndex === 0" 
-              @click="goToPage(pageIndex - 1)" 
-              class="pagination-btn"
-            >
-              &laquo; Trước
-            </button>
-            <span class="pagination-info">Trang {{ pageIndex + 1 }} / {{ totalPages }}</span>
-            <button 
-              :disabled="pageIndex === totalPages - 1" 
-              @click="goToPage(pageIndex + 1)" 
-              class="pagination-btn"
-            >
-              Sau &raquo;
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Add/Edit Modal -->
-      <div class="modal-overlay" v-if="showModal" @click.self="closeModal">
-        <div class="modal-card">
-          <div class="modal-header">
-            <h3>{{ isEdit ? 'Cập nhật đợt giảm giá' : 'Thêm mới đợt giảm giá' }}</h3>
-            <button class="close-modal-btn" @click="closeModal">&times;</button>
-          </div>
-          
-          <form @submit.prevent="submitForm">
-            <div class="modal-body">
-              <div class="modal-error" v-if="modalError">⚠️ {{ modalError }}</div>
-
-              <div class="form-group">
-                <label class="form-label required">Tên đợt giảm giá / chiến dịch</label>
-                <input 
-                  type="text" 
-                  v-model="form.tenChienDich" 
-                  class="form-input" 
-                  placeholder="Ví dụ: Khuyến mãi Chào Hè 2026" 
-                  required 
-                />
-              </div>
-
-              <div class="form-grid-modal">
-                <div class="form-group">
-                  <label class="form-label required">Phần trăm giảm giá (%)</label>
-                  <input 
-                    type="number" 
-                    v-model.number="form.giaTriGiam" 
-                    class="form-input" 
-                    placeholder="Từ 1 - 100" 
-                    min="1" 
-                    max="100" 
-                    required 
-                  />
-                </div>
-
-                <div class="form-group checkbox-group-modal">
-                  <label class="checkbox-container">
-                    <input type="checkbox" v-model="form.trangThaiActive" />
-                    <span class="checkmark"></span>
-                    Kích hoạt chiến dịch
-                  </label>
-                </div>
-              </div>
-
-              <div class="form-grid-modal">
-                <div class="form-group">
-                  <label class="form-label required">Thời gian bắt đầu</label>
-                  <input 
-                    type="datetime-local" 
-                    v-model="form.ngayBatDau" 
-                    class="form-input" 
-                    required 
-                  />
-                </div>
-
-                <div class="form-group">
-                  <label class="form-label required">Thời gian kết thúc</label>
-                  <input 
-                    type="datetime-local" 
-                    v-model="form.ngayKetThuc" 
-                    class="form-input" 
-                    required 
-                  />
-                </div>
-              </div>
-
-              <!-- Product Variant Selector -->
-              <div class="form-group">
-                <label class="form-label required">Chi tiết biến thể sản phẩm áp dụng (Chọn ít nhất 1)</label>
-                <div class="product-selector">
-                  <div class="selector-header">
-                    <input 
-                      type="text" 
-                      v-model="productSearch" 
-                      placeholder="Tìm nhanh theo tên sản phẩm..." 
-                      class="form-input search-sub" 
-                    />
-                    <div class="selector-actions">
-                      <button type="button" @click="selectAllVariants" class="btn-sub">Chọn tất cả</button>
-                      <button type="button" @click="clearAllVariants" class="btn-sub">Bỏ chọn tất cả</button>
-                    </div>
-                  </div>
-                  <div class="product-list-scroll">
-                    <div v-for="prod in filteredProducts" :key="prod.id" class="product-group-promo">
-                      <div class="product-group-header">
-                        <span class="prod-name-header font-bold">{{ prod.tenSanPham }}</span>
-                        <button type="button" @click="toggleSelectProductVariants(prod)" class="btn-sub-mini">
-                          {{ isAllVariantsSelectedForProduct(prod) ? 'Bỏ chọn tất cả' : 'Chọn tất cả biến thể' }}
-                        </button>
-                      </div>
-                      <div class="variants-grid-promo">
-                        <div v-for="variant in prod.bienTheList" :key="variant.id" class="variant-item-promo">
-                          <label class="checkbox-container text-xs">
-                            <input type="checkbox" :value="variant.id" v-model="form.variantIds" />
-                            <span class="checkmark"></span>
-                            <div class="variant-info-mini">
-                              <span class="var-sku font-semibold text-dark">{{ variant.maSku }}</span>
-                              <span class="var-desc text-muted">
-                                Size: {{ variant.giaTriKichCo }} | Màu: {{ variant.tenMauSac }} | Giá: {{ formatPrice(variant.giaBan) }} (Tồn: {{ variant.soLuongTon }})
-                              </span>
-                            </div>
-                          </label>
-                        </div>
-                      </div>
-                    </div>
-                    <div v-if="filteredProducts.length === 0" class="empty-products text-muted text-xs">
-                      Không tìm thấy sản phẩm giày phù hợp.
-                    </div>
-                  </div>
-                </div>
+          <!-- Pagination & Controls Footer -->
+          <div class="table-pagination-footer">
+            <div class="pagination-left">
+              <span class="total-info">Tổng số: <strong>{{ totalElements }}</strong> đợt giảm giá</span>
+              <div class="page-size-selector">
+                <label class="text-muted">Hiển thị:</label>
+                <select v-model="pageSize" @change="handlePageSizeChange" class="select-pagesize">
+                  <option :value="5">5 / trang</option>
+                  <option :value="10">10 / trang</option>
+                  <option :value="20">20 / trang</option>
+                  <option :value="50">50 / trang</option>
+                </select>
               </div>
             </div>
-            
-            <div class="modal-footer">
-              <button type="button" class="btn-modal-cancel" @click="closeModal">Hủy bỏ</button>
-              <button type="submit" class="btn-modal-submit" :disabled="saving">
-                {{ saving ? 'Đang xử lý...' : 'Lưu lại' }}
+
+            <div class="pagination-right">
+              <button 
+                :disabled="pageIndex === 0" 
+                @click="goToPage(pageIndex - 1)" 
+                class="pg-btn" 
+                title="Trang trước"
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+              </button>
+
+              <span class="pg-number">Trang {{ pageIndex + 1 }} / {{ totalPages || 1 }}</span>
+
+              <button 
+                :disabled="pageIndex >= totalPages - 1" 
+                @click="goToPage(pageIndex + 1)" 
+                class="pg-btn" 
+                title="Trang sau"
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </button>
+
+              <button @click="fetchPromotions" class="pg-btn refresh-btn" title="Tải lại dữ liệu">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
+                </svg>
               </button>
             </div>
-          </form>
+          </div>
         </div>
       </div>
     </div>
@@ -354,33 +372,30 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue';
+import { ref, onMounted, onActivated, onBeforeUnmount, computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import AdminLayout from '../components/AdminLayout.vue';
 import * as promotionService from '../services/promotionService';
 import * as productService from '../services/productService';
 
 const route = useRoute();
+let promoBcChannel = null;
 
 // State variables
 const promotions = ref([]);
 const productsList = ref([]);
 const totalPages = ref(0);
+const totalElements = ref(0);
 const pageIndex = ref(0);
 const pageSize = ref(10);
 const loading = ref(true);
 const saving = ref(false);
 const expandedPromoIds = ref([]); // accordion expanded IDs
 
-const stats = ref({
-  total: 0,
-  active: 0,
-  upcoming: 0
-});
-
 const filters = ref({
   keyword: '',
   status: 'all',
+  discountRange: 'all',
   startDate: '',
   endDate: ''
 });
@@ -402,12 +417,36 @@ const productSearch = ref('');
 
 let searchTimeout = null;
 
-onMounted(() => {
+function reloadData() {
   if (route.query.keyword) {
     filters.value.keyword = route.query.keyword;
   }
   fetchPromotions();
   fetchProducts();
+}
+
+onMounted(() => {
+  reloadData();
+
+  try {
+    promoBcChannel = new BroadcastChannel('promotion_channel');
+    promoBcChannel.onmessage = (event) => {
+      reloadData();
+    };
+  } catch (err) {
+    console.warn('BroadcastChannel error:', err);
+  }
+});
+
+// Auto reload data when returning to cached view in keep-alive
+onActivated(() => {
+  reloadData();
+});
+
+onBeforeUnmount(() => {
+  if (promoBcChannel) {
+    promoBcChannel.close();
+  }
 });
 
 watch(() => route.query.keyword, (newKeyword) => {
@@ -424,14 +463,16 @@ async function fetchPromotions() {
       page: pageIndex.value,
       size: pageSize.value
     };
-    if (filters.value.keyword) params.keyword = filters.value.keyword;
-    if (filters.value.status) params.status = filters.value.status;
-    if (filters.value.startDate) params.startDate = formatToIsoString(filters.value.startDate);
-    if (filters.value.endDate) params.endDate = formatToIsoString(filters.value.endDate);
+    if (filters.value.keyword && filters.value.keyword.trim()) params.keyword = filters.value.keyword.trim();
+    if (filters.value.status && filters.value.status !== 'all') params.status = filters.value.status;
+    if (filters.value.startDate) params.startDate = filters.value.startDate + 'T00:00:00';
+    if (filters.value.endDate) params.endDate = filters.value.endDate + 'T23:59:59';
 
     const response = await promotionService.getPromotions(params);
-    promotions.value = response.value ? response.value.content : (response.data ? response.data.content : []);
-    totalPages.value = response.value ? response.value.totalPages : (response.data ? response.data.totalPages : 0);
+    const resData = response.data || response.value || response;
+    promotions.value = resData.content || [];
+    totalPages.value = resData.totalPages || 0;
+    totalElements.value = resData.totalElements || 0;
   } catch (error) {
     console.error('Lỗi khi nạp danh sách đợt giảm giá:', error);
   } finally {
@@ -439,17 +480,38 @@ async function fetchPromotions() {
   }
 }
 
+function handleFilterChange() {
+  pageIndex.value = 0;
+  fetchPromotions();
+}
+
+function handlePageSizeChange() {
+  pageIndex.value = 0;
+  fetchPromotions();
+}
+
 // Reset filters to default state
 function resetFilters() {
   filters.value = {
     keyword: '',
     status: 'all',
+    discountRange: 'all',
     startDate: '',
     endDate: ''
   };
   pageIndex.value = 0;
   fetchPromotions();
 }
+
+// Filter promotions list on frontend based on select
+const filteredPromotions = computed(() => {
+  let list = promotions.value || [];
+  if (filters.value.discountRange && filters.value.discountRange !== 'all') {
+    const [min, max] = filters.value.discountRange.split('-').map(Number);
+    list = list.filter(p => p.giaTriGiam >= min && p.giaTriGiam <= max);
+  }
+  return list;
+});
 
 // Fetch all active products for the selector grid
 async function fetchProducts() {
@@ -525,11 +587,6 @@ function getPromotionProductsGrouped(promo) {
   });
   return grouped;
 }
-
-// Filter promotions list on frontend based on select
-const filteredPromotions = computed(() => {
-  return promotions.value;
-});
 
 // Products selection computed filter
 const filteredProducts = computed(() => {
@@ -799,280 +856,185 @@ function formatToIsoString(dateTimeStr) {
 </script>
 
 <style scoped>
-.product-group-promo {
-  border-bottom: 1px dashed #e2e8f0;
-  padding: 0.75rem 0.5rem;
-}
-.product-group-promo:last-child {
-  border-bottom: none;
-}
-.product-group-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 0.5rem;
-}
-.prod-name-header {
-  font-size: 0.88rem;
-  color: #1e293b;
-}
-.btn-sub-mini {
-  background: none;
-  border: none;
-  color: var(--accent-color);
-  font-size: 0.75rem;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 0 4px;
-}
-.btn-sub-mini:hover {
-  text-decoration: underline;
-}
-.variants-grid-promo {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.5rem;
-  padding-left: 0.75rem;
-}
-@media (max-width: 640px) {
-  .variants-grid-promo {
-    grid-template-columns: 1fr;
-  }
-}
-.variant-item-promo {
-  background-color: #f8fafc;
-  border: 1px solid #f1f5f9;
-  border-radius: 6px;
-  padding: 0.4rem 0.6rem;
-  transition: background-color 0.2s;
-  display: flex;
-  align-items: center;
-}
-.variant-item-promo:hover {
-  background-color: #f1f5f9;
-}
-.variant-info-mini {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.25;
-  padding-left: 0.25rem;
-}
-.var-sku {
-  font-size: 0.78rem;
-}
-.var-desc {
-  font-size: 0.7rem;
-}
-
 .admin-promotions-page {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-}
-
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.page-title {
-  font-size: 1.8rem;
-  font-weight: 700;
+  gap: 1.25rem;
+  padding-bottom: 2rem;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   color: #1e293b;
 }
 
-.page-subtitle {
-  font-size: 0.9rem;
-  color: #64748b;
+/* Card Panel Base Styling */
+.card-panel {
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.04), 0 2px 6px -1px rgba(0, 0, 0, 0.02);
+  border: 1px solid #f1f5f9;
+  padding: 1.25rem 1.5rem;
 }
 
-.btn-primary-admin {
-  background-color: var(--accent-color);
-  color: white;
-  padding: 0.6rem 1.2rem;
-  font-weight: 600;
-  border-radius: 8px;
-  font-size: 0.9rem;
-  transition: all 0.2s ease;
-}
-
-.btn-primary-admin:hover {
-  background-color: var(--accent-hover);
-}
-
-/* Stats Cards Grid Layout */
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1.25rem;
-}
-
-@media (max-width: 640px) {
-  .stats-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.stat-card {
-  background-color: #ffffff;
-  border: 1px solid #e3e6f0;
-  border-radius: 12px;
-  padding: 1.25rem;
+.card-header, .panel-header-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02);
+  margin-bottom: 1.25rem;
 }
 
-.stat-info {
+.card-title-group {
   display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
+  align-items: center;
+  gap: 0.6rem;
 }
 
-.stat-label {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.stat-value {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #3a3b45;
-}
-
-.text-success {
-  color: var(--color-success) !important;
-}
-
-.text-warning {
-  color: var(--color-warning) !important;
-}
-
-.stat-icon-wrapper {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  display: flex;
+.filter-icon-svg, .panel-icon-svg {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.2rem;
 }
 
-.stat-icon-wrapper.blue { background-color: rgba(78, 115, 223, 0.1); color: var(--accent-color); }
-.stat-icon-wrapper.green { background-color: rgba(28, 200, 138, 0.1); color: var(--color-success); }
-.stat-icon-wrapper.yellow { background-color: rgba(246, 194, 62, 0.1); color: var(--color-warning); }
+.card-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #1e293b;
+  margin: 0;
+}
 
-/* Filter Card Panel */
-.filter-card {
-  background-color: #ffffff;
-  border: 1px solid #e3e6f0;
-  border-radius: 12px;
-  padding: 1rem 1.25rem;
+/* Filter Grid & Inputs */
+.filter-grid {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1.5rem;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.02);
-}
-
-@media (max-width: 768px) {
-  .filter-card {
-    flex-direction: column;
-    align-items: stretch;
-  }
-}
-
-.search-box {
-  position: relative;
-  flex-grow: 1;
-  max-width: 400px;
-}
-
-.search-icon-inline {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #a0aec0;
-}
-
-.filter-input-search {
-  width: 100%;
-  padding: 0.55rem 1rem 0.55rem 2.2rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  font-size: 0.88rem;
-  outline: none;
-  background-color: #f8f9fc;
-}
-
-.filter-input-search:focus {
-  border-color: var(--accent-color);
-  background-color: #ffffff;
-  box-shadow: 0 0 0 3px rgba(78,115,223,0.1);
-}
-
-.filter-actions {
-  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: 1rem;
 }
 
-.filter-group {
+.filter-item {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 170px;
+}
+
+.filter-item.flex-1 {
+  flex: 1;
+  min-width: 250px;
 }
 
 .filter-label {
   font-size: 0.85rem;
-  font-weight: 600;
-  color: #475569;
-}
-
-.filter-select {
-  padding: 0.5rem 1rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  font-size: 0.85rem;
-  outline: none;
-  background-color: #ffffff;
-  cursor: pointer;
-}
-
-/* Promotions Table styling */
-.promotions-panel {
-  background-color: #ffffff;
-  border: 1px solid #e3e6f0;
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
-}
-
-.loading-state {
-  text-align: center;
-  padding: 4rem 2rem;
+  font-weight: 500;
   color: #64748b;
 }
 
-.spinner {
-  width: 32px;
-  height: 32px;
-  border: 3px solid #f1f5f9;
-  border-top-color: var(--accent-color);
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-  margin: 0 auto 1rem;
+.form-control {
+  width: 100%;
+  padding: 0.6rem 0.85rem;
+  font-size: 0.875rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #0f172a;
+  transition: all 0.2s ease;
+  outline: none;
 }
 
-@keyframes spin {
-  to { transform: rotate(360deg); }
+.form-control:focus {
+  border-color: #f43f5e;
+  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.12);
 }
 
+.search-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.search-input-wrapper .search-icon-svg {
+  position: absolute;
+  left: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.search-input-wrapper input.form-control,
+.search-input-wrapper .input-with-icon {
+  padding-left: 2.6rem !important;
+}
+
+.date-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.date-input-wrapper input[type="date"],
+.date-input-wrapper .form-control {
+  padding-right: 2.4rem !important;
+}
+
+.date-input-wrapper .date-icon-svg {
+  position: absolute;
+  right: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.select-wrapper {
+  position: relative;
+}
+
+.filter-actions-group {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: auto;
+}
+
+.btn-filter-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.58rem 1.1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+  background: transparent;
+}
+
+.btn-outline-danger {
+  border: 1px solid #fecdd3;
+  color: #e11d48;
+}
+
+.btn-outline-danger:hover {
+  background-color: #fff1f2;
+}
+
+.btn-outline-rose {
+  border: 1px solid #fecdd3;
+  color: #e11d48;
+}
+
+.btn-outline-rose:hover {
+  background-color: #fff1f2;
+}
+
+/* Promotions Table */
 .table-wrapper {
   overflow-x: auto;
 }
@@ -1080,30 +1042,34 @@ function formatToIsoString(dateTimeStr) {
 .promotions-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
-}
-
-.promotions-table th, .promotions-table td {
-  padding: 0.85rem 1.25rem;
   text-align: left;
-  border-bottom: 1px solid #f1f5f9;
 }
 
 .promotions-table th {
-  background-color: #f8f9fc;
+  padding: 0.85rem 0.9rem;
+  font-size: 0.825rem;
+  font-weight: 600;
   color: #64748b;
-  font-weight: 700;
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  border-bottom: 2px solid #f1f5f9;
+  white-space: nowrap;
 }
 
-.col-id { width: 70px; }
-.col-discount { width: 100px; text-align: center; }
-.promotions-table td:nth-child(3) { text-align: center; }
-.col-status { width: 180px; }
-.col-actions { width: 140px; text-align: right; }
-.col-actions-cell { text-align: right; }
+.promotions-table td {
+  padding: 0.9rem;
+  font-size: 0.875rem;
+  color: #334155;
+  border-bottom: 1px solid #f8fafc;
+  vertical-align: middle;
+}
+
+.promo-row:hover td {
+  background-color: #f8fafc;
+}
+
+.col-stt-val {
+  font-weight: 500;
+  color: #94a3b8;
+}
 
 .campaign-cell {
   display: flex;
@@ -1113,12 +1079,12 @@ function formatToIsoString(dateTimeStr) {
 
 .campaign-name {
   font-size: 0.9rem;
+  color: #0f172a;
 }
 
-.text-dark { color: #1e293b; }
-.font-bold { font-weight: 600; }
-.text-muted { color: var(--text-muted); }
-.text-xs { font-size: 0.75rem; }
+.campaign-products {
+  font-size: 0.75rem;
+}
 
 .product-name-badge {
   display: inline-block;
@@ -1147,14 +1113,15 @@ function formatToIsoString(dateTimeStr) {
   color: #ef4444;
 }
 
-.discount-badge {
+.discount-badge-rose {
   display: inline-block;
-  background-color: rgba(239, 68, 68, 0.1);
+  background-color: #fee2e2;
   color: #ef4444;
-  padding: 0.25rem 0.5rem;
-  border-radius: 6px;
+  padding: 0.25rem 0.6rem;
+  border-radius: 99px;
   font-weight: 800;
   font-size: 0.85rem;
+  letter-spacing: 0.3px;
 }
 
 .time-range {
@@ -1167,14 +1134,18 @@ function formatToIsoString(dateTimeStr) {
 
 .time-lbl {
   font-weight: 600;
-  color: var(--text-muted);
+  color: #94a3b8;
   margin-right: 0.2rem;
 }
 
 .status-cell {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
+}
+
+.justify-center {
+  justify-content: center;
 }
 
 /* Switch styling */
@@ -1216,7 +1187,7 @@ function formatToIsoString(dateTimeStr) {
 }
 
 input:checked + .slider {
-  background-color: var(--color-success);
+  background-color: #22c55e;
 }
 
 input:checked + .slider:before {
@@ -1231,144 +1202,378 @@ input:checked + .slider:before {
   border-radius: 50%;
 }
 
-.status-badge-inline {
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 0.15rem 0.4rem;
-  border-radius: 4px;
-  text-transform: uppercase;
-}
-
-.status-badge-inline.active {
-  background-color: rgba(28, 200, 138, 0.1);
-  color: var(--color-success);
-}
-
-.status-badge-inline.upcoming {
-  background-color: rgba(78, 115, 223, 0.1);
-  color: var(--accent-color);
-}
-
-.status-badge-inline.expired {
-  background-color: rgba(133, 135, 150, 0.1);
-  color: var(--text-muted);
-}
-
-.status-badge-inline.locked {
-  background-color: rgba(231, 74, 59, 0.1);
-  color: var(--color-error);
-}
-
-.empty-row {
-  text-align: center;
-  padding: 3rem !important;
-  color: #94a3b8;
-}
-
-/* Action button styles */
-.btn-action {
-  padding: 0.35rem 0.65rem;
-  border-radius: 6px;
+/* Status Pills */
+.status-pill {
+  display: inline-block;
+  padding: 0.25rem 0.7rem;
   font-size: 0.78rem;
   font-weight: 600;
-  margin-left: 0.3rem;
-  transition: all 0.15s ease;
-  cursor: pointer;
-  border: none;
+  border-radius: 20px;
+  white-space: nowrap;
 }
 
-.btn-action.edit {
-  background-color: rgba(78, 115, 223, 0.1);
-  color: var(--accent-color);
+.st-completed {
+  background-color: #dcfce7;
+  color: #15803d;
 }
 
-.btn-action.edit:hover {
-  background-color: var(--accent-color);
-  color: white;
+.st-pending {
+  background-color: #fef9c3;
+  color: #a16207;
 }
 
-.btn-action.delete {
-  background-color: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
+.st-confirmed {
+  background-color: #e0f2fe;
+  color: #0369a1;
 }
 
-.btn-action.delete:hover {
-  background-color: #ef4444;
-  color: white;
+.st-shipping {
+  background-color: #dbeafe;
+  color: #1d4ed8;
 }
 
-/* Pagination Control */
-.pagination {
-  padding: 1rem 1.25rem;
-  border-top: 1px solid #f1f5f9;
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 1rem;
+.st-cancelled {
+  background-color: #fee2e2;
+  color: #b91c1c;
 }
 
-.pagination-btn {
-  background-color: #ffffff;
-  border: 1px solid #cbd5e1;
-  color: #475569;
-  padding: 0.35rem 0.8rem;
-  border-radius: 6px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.pagination-btn:hover:not(:disabled) {
+.st-refund {
   background-color: #f1f5f9;
-  color: #1e293b;
+  color: #475569;
 }
 
-.pagination-btn:disabled {
-  opacity: 0.5;
+/* Action Buttons */
+.btn-action-round {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  margin: 0 2px;
+}
+
+.btn-action-round:hover {
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.btn-expand {
+  background: none;
+  border: none;
+  color: #64748b;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 4px;
+  transition: all 0.2s ease;
+}
+
+.btn-expand:hover {
+  color: #0f172a;
+  background-color: #f1f5f9;
+}
+
+/* Empty state */
+.empty-row {
+  padding: 3rem 1rem !important;
+  text-align: center;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  color: #94a3b8;
+  font-size: 0.9rem;
+}
+
+/* Pagination Footer */
+.table-pagination-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 1.25rem;
+  margin-top: 0.5rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.pagination-left {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  font-size: 0.875rem;
+}
+
+.page-size-selector {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.select-pagesize {
+  padding: 0.3rem 0.5rem;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  font-size: 0.85rem;
+  outline: none;
+}
+
+.pagination-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pg-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.pg-btn:hover:not(:disabled) {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.pg-btn:disabled {
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
-.pagination-info {
-  font-size: 0.82rem;
+.pg-number {
+  font-size: 0.85rem;
   color: #64748b;
-  font-weight: 500;
+  padding: 0 0.5rem;
 }
 
-/* Modal Overlay & Modal Card */
+.loading-state {
+  text-align: center;
+  padding: 4rem 2rem;
+  color: #64748b;
+}
+
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid #f1f5f9;
+  border-top-color: #ef4444;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin: 0 auto 1rem;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Accordion details */
+.promotion-details-accordion {
+  padding: 1.25rem 1.5rem;
+  background-color: #fafbfd;
+  border-top: 1px solid #edf2f7;
+  border-bottom: 1px solid #edf2f7;
+}
+
+.accordion-header-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.25rem;
+  border-bottom: 2px solid #edf2f7;
+  padding-bottom: 0.6rem;
+}
+
+.promo-quick-stats {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.stat-badge-info {
+  background-color: #ffffff;
+  color: #475569;
+  padding: 0.35rem 0.75rem;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  border: 1px solid #e2e8f0;
+}
+
+.grouped-products-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.grouped-product-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.03);
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.grouped-product-header {
+  background-color: #f8fafc;
+  padding: 0.85rem 1.25rem;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.g-prod-icon {
+  font-size: 1.3rem;
+}
+
+.g-prod-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.g-prod-name {
+  font-size: 0.92rem;
+  color: #1e293b;
+}
+
+.badge-brand-mini {
+  background-color: #eff6ff;
+  color: #2563eb;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  text-transform: uppercase;
+  border: 1px solid #dbeafe;
+}
+
+.g-prod-cat {
+  color: #64748b;
+  font-size: 0.78rem;
+}
+
+.grouped-variants-table-wrapper {
+  overflow-x: auto;
+}
+
+.grouped-variants-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.grouped-variants-table th {
+  background-color: #ffffff;
+  color: #64748b;
+  font-weight: 700;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  padding: 0.75rem 1.25rem;
+  text-align: left;
+  letter-spacing: 0.5px;
+}
+
+.grouped-variants-table td {
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid #f1f5f9;
+  color: #334155;
+}
+
+.code-font {
+  font-family: Consolas, Monaco, monospace;
+  font-size: 0.78rem;
+  background-color: #f8fafc;
+  padding: 0.15rem 0.35rem;
+  border-radius: 4px;
+  border: 1px solid #e2e8f0;
+}
+
+.discount-pill {
+  background-color: #fee2e2;
+  color: #ef4444;
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  font-weight: 800;
+  font-size: 0.75rem;
+  display: inline-block;
+}
+
+.stock-status-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+  display: inline-block;
+  text-transform: uppercase;
+  letter-spacing: 0.2px;
+}
+
+.stock-status-badge.in-stock {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+
+.stock-status-badge.low-stock {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+
+.stock-status-badge.out-of-stock {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+.text-line-through {
+  text-decoration: line-through;
+  color: #a0aec0;
+}
+
+.text-success {
+  color: #15803d !important;
+}
+
+/* Modal Styling */
 .modal-overlay {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(15, 23, 42, 0.3);
+  background-color: rgba(15, 23, 42, 0.4);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  animation: fadeIn 0.2s ease;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
 }
 
 .modal-card {
   background-color: #ffffff;
   border-radius: 14px;
   width: 100%;
-  max-width: 600px;
+  max-width: 620px;
   box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04);
   overflow: hidden;
-  animation: scaleIn 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-@keyframes scaleIn {
-  from { transform: scale(0.95); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
 }
 
 .modal-header {
@@ -1402,7 +1607,7 @@ input:checked + .slider:before {
 
 .modal-body {
   padding: 1.5rem;
-  max-height: 480px;
+  max-height: 520px;
   overflow-y: auto;
 }
 
@@ -1420,12 +1625,6 @@ input:checked + .slider:before {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
-}
-
-@media (max-width: 480px) {
-  .form-grid-modal {
-    grid-template-columns: 1fr;
-  }
 }
 
 .form-group {
@@ -1458,11 +1657,10 @@ input:checked + .slider:before {
 }
 
 .form-input:focus {
-  border-color: var(--accent-color);
-  box-shadow: 0 0 0 3px rgba(78, 115, 223, 0.12);
+  border-color: #f43f5e;
+  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.12);
 }
 
-/* Checkbox inside modal styling */
 .checkbox-group-modal {
   display: flex;
   align-items: flex-end;
@@ -1504,8 +1702,8 @@ input:checked + .slider:before {
 }
 
 .checkbox-container input:checked ~ .checkmark {
-  background-color: var(--accent-color);
-  border-color: var(--accent-color);
+  background-color: #ef4444;
+  border-color: #ef4444;
 }
 
 .checkmark:after {
@@ -1528,7 +1726,6 @@ input:checked + .slider:before {
   transform: rotate(45deg);
 }
 
-/* Product Selector Styles */
 .product-selector {
   border: 1px solid #cbd5e1;
   border-radius: 8px;
@@ -1566,7 +1763,6 @@ input:checked + .slider:before {
   border-radius: 6px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
 }
 
 .btn-sub:hover {
@@ -1575,7 +1771,7 @@ input:checked + .slider:before {
 }
 
 .product-list-scroll {
-  max-height: 180px;
+  max-height: 200px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -1583,59 +1779,72 @@ input:checked + .slider:before {
   padding-right: 0.25rem;
 }
 
-.product-list-scroll::-webkit-scrollbar {
-  width: 6px;
+.product-group-promo {
+  border-bottom: 1px dashed #e2e8f0;
+  padding: 0.75rem 0.5rem;
 }
 
-.product-list-scroll::-webkit-scrollbar-track {
-  background: #f1f5f9;
-  border-radius: 4px;
+.product-group-promo:last-child {
+  border-bottom: none;
 }
 
-.product-list-scroll::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 4px;
-}
-
-.product-list-scroll::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-.product-item {
-  padding: 0.5rem;
-  background-color: #ffffff;
-  border-radius: 6px;
-  border: 1px solid #e2e8f0;
-  transition: all 0.15s ease;
-}
-
-.product-item:hover {
-  border-color: #cbd5e1;
-  background-color: #f8fafc;
-}
-
-.product-info-mini {
+.product-group-header {
   display: flex;
-  flex-direction: column;
-  margin-left: 0.25rem;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
 }
 
-.prod-name {
-  font-size: 0.82rem;
-  font-weight: 600;
+.prod-name-header {
+  font-size: 0.88rem;
   color: #1e293b;
 }
 
-.prod-meta {
+.btn-sub-mini {
+  background: none;
+  border: none;
+  color: #0284c7;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.btn-sub-mini:hover {
+  text-decoration: underline;
+}
+
+.variants-grid-promo {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+  padding-left: 0.75rem;
+}
+
+.variant-item-promo {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+  display: flex;
+  align-items: center;
+}
+
+.variant-info-mini {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  padding-left: 0.25rem;
+}
+
+.var-sku {
+  font-size: 0.78rem;
+}
+
+.var-desc {
   font-size: 0.7rem;
 }
 
-.empty-products {
-  text-align: center;
-  padding: 1.5rem;
-}
-
-/* Modal Footer */
 .modal-footer {
   padding: 1rem 1.5rem;
   border-top: 1px solid #f1f5f9;
@@ -1661,7 +1870,7 @@ input:checked + .slider:before {
 }
 
 .btn-modal-submit {
-  background-color: var(--accent-color);
+  background-color: #ef4444;
   color: white;
   padding: 0.5rem 1.5rem;
   font-weight: 600;
@@ -1672,267 +1881,11 @@ input:checked + .slider:before {
 }
 
 .btn-modal-submit:hover:not(:disabled) {
-  background-color: var(--accent-hover);
+  background-color: #dc2626;
 }
 
 .btn-modal-submit:disabled {
   opacity: 0.7;
   cursor: not-allowed;
-}
-
-/* Accordion & Details Table styles */
-.col-expand {
-  width: 50px;
-  text-align: center;
-}
-.col-expand-cell {
-  text-align: center;
-  padding: 0.5rem !important;
-}
-.btn-expand {
-  background: none;
-  border: none;
-  color: var(--accent-color);
-  font-size: 0.8rem;
-  cursor: pointer;
-  padding: 4px 8px;
-  transition: transform 0.2s ease;
-}
-.btn-expand:hover {
-  color: var(--accent-hover);
-  transform: scale(1.15);
-}
-.expand-row {
-  background-color: #fdfdfd;
-}
-.expand-row td {
-  padding: 0 !important;
-}
-.promotion-details-accordion {
-  padding: 1.25rem 1.5rem;
-  background-color: #fcfcfd;
-  border-top: 1px solid #edf2f7;
-  border-bottom: 1px solid #edf2f7;
-}
-.details-title {
-  font-size: 0.85rem;
-  margin-top: 0;
-  margin-bottom: 0.75rem;
-  color: #2d3748;
-}
-.details-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.82rem;
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.02);
-}
-.details-table th, .details-table td {
-  padding: 0.65rem 1rem;
-  text-align: left;
-  border-bottom: 1px solid #edf2f7;
-}
-.details-table th {
-  background-color: #f7fafc;
-  color: #4a5568;
-  font-weight: 700;
-  font-size: 0.7rem;
-  text-transform: uppercase;
-}
-.details-table tr:last-child td {
-  border-bottom: none;
-}
-.text-line-through {
-  text-decoration: line-through;
-  color: #a0aec0;
-}
-.text-right {
-  text-align: right !important;
-}
-.text-center {
-  text-align: center !important;
-}
-.text-success-cell {
-  color: var(--color-success) !important;
-}
-
-/* Premium Grouped Accordion styles */
-.flex-wrap {
-  flex-wrap: wrap;
-}
-.accordion-header-info {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1.25rem;
-  border-bottom: 2px solid #edf2f7;
-  padding-bottom: 0.6rem;
-}
-.promo-quick-stats {
-  display: flex;
-  gap: 0.75rem;
-}
-.stat-badge-info {
-  background-color: #f1f5f9;
-  color: #475569;
-  padding: 0.35rem 0.75rem;
-  border-radius: 6px;
-  font-size: 0.78rem;
-  border: 1px solid #e2e8f0;
-}
-.grouped-products-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-.grouped-product-card {
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.03);
-  overflow: hidden;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-.grouped-product-card:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 12px -2px rgba(0,0,0,0.05);
-}
-.grouped-product-header {
-  background-color: #f8fafc;
-  padding: 0.85rem 1.25rem;
-  border-bottom: 1px solid #e2e8f0;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-.g-prod-icon {
-  font-size: 1.3rem;
-}
-.g-prod-info {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
-.g-prod-name {
-  font-size: 0.92rem;
-  color: #1e293b;
-}
-.badge-brand-mini {
-  background-color: #eff6ff;
-  color: #2563eb;
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 0.15rem 0.45rem;
-  border-radius: 4px;
-  text-transform: uppercase;
-  border: 1px solid #dbeafe;
-}
-.g-prod-cat {
-  color: #64748b;
-  font-size: 0.78rem;
-}
-.grouped-variants-table-wrapper {
-  overflow-x: auto;
-}
-.grouped-variants-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.82rem;
-}
-.grouped-variants-table th {
-  background-color: #ffffff;
-  color: #64748b;
-  font-weight: 700;
-  border-bottom: 1px solid #e2e8f0;
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  padding: 0.75rem 1.25rem;
-  text-align: left;
-  letter-spacing: 0.5px;
-}
-.grouped-variants-table td {
-  padding: 0.75rem 1.25rem;
-  border-bottom: 1px solid #f1f5f9;
-  color: #334155;
-}
-.grouped-variants-table tr:last-child td {
-  border-bottom: none;
-}
-.code-font {
-  font-family: Consolas, Monaco, monospace;
-  font-size: 0.78rem;
-  background-color: #f8fafc;
-  padding: 0.15rem 0.35rem;
-  border-radius: 4px;
-  border: 1px solid #e2e8f0;
-}
-.discount-pill {
-  background-color: #fee2e2;
-  color: #ef4444;
-  padding: 0.2rem 0.5rem;
-  border-radius: 6px;
-  font-weight: 800;
-  font-size: 0.75rem;
-  display: inline-block;
-}
-.stock-status-badge {
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 0.2rem 0.55rem;
-  border-radius: 9999px;
-  display: inline-block;
-  text-transform: uppercase;
-  letter-spacing: 0.2px;
-}
-.stock-status-badge.in-stock {
-  background-color: #dcfce7;
-  color: #15803d;
-}
-.stock-status-badge.low-stock {
-  background-color: #fef3c7;
-  color: #b45309;
-}
-.stock-status-badge.out-of-stock {
-  background-color: #fee2e2;
-  color: #b91c1c;
-}
-.filter-input-date {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  font-size: 0.85rem;
-  outline: none;
-  background-color: #ffffff;
-  cursor: pointer;
-  color: #334155;
-  transition: border-color 0.15s ease;
-}
-.filter-input-date:focus {
-  border-color: var(--accent-color);
-  box-shadow: 0 0 0 3px rgba(78,115,223,0.1);
-}
-.btn-reset-filters {
-  background-color: #e2e8f0;
-  color: #475569;
-  border: none;
-  padding: 0.5rem 1.2rem;
-  font-size: 0.85rem;
-  font-weight: 600;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-.btn-reset-filters:hover {
-  background-color: #cbd5e1;
-  color: #1e293b;
-}
-.no-applied-products {
-  padding: 2.5rem;
-  font-size: 0.88rem;
-  color: #94a3b8;
 }
 </style>

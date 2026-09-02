@@ -65,6 +65,9 @@ public class HoaDon {
     @Column(name = "tien_giam_gia")
     private BigDecimal tienGiamGia;
 
+    @Column(name = "phi_ship")
+    private BigDecimal phiShip;
+
     @OneToMany(mappedBy = "hoaDon", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<HoaDonChiTiet> chiTietHoaDons = new ArrayList<>();

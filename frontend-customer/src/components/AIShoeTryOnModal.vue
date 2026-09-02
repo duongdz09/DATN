@@ -21,12 +21,16 @@
           </div>
         </div>
 
-        <!-- Result View -->
+        <!-- Result View (100% Image-Focused Layout) -->
         <div v-else-if="resultImage" class="ai-result-view">
           <div class="result-layout">
             <div class="result-image-wrapper">
-              <!-- If mock result, render overlay composition -->
-              <template v-if="isMockResult && activeResult">
+              <!-- Render high-res AI Result image if present -->
+              <template v-if="activeResult && activeResult.resultImage">
+                <img :src="formatImageUrl(activeResult.resultImage)" alt="Kết quả thử giày AI" class="result-img" />
+              </template>
+              <!-- Fallback overlay composition if no direct AI result -->
+              <template v-else-if="activeResult">
                 <div class="mock-tryon-container">
                   <img :src="activeResult.modelPoseImageUrl" alt="Model Pose" class="mock-pose-bg" />
                   <!-- Left Shoe -->
@@ -34,29 +38,19 @@
                     :src="activeResult.transparentShoeImageUrl || activeResult.shoeImageUrl" 
                     class="mock-shoe-overlay left-shoe" 
                     :style="leftShoeStyle"
-                    @mousedown="startDrag($event, 'left')"
-                    @touchstart="startDrag($event, 'left')"
                   />
                   <!-- Right Shoe -->
                   <img 
                     :src="activeResult.transparentShoeImageUrl || activeResult.shoeImageUrl" 
                     class="mock-shoe-overlay right-shoe" 
                     :style="rightShoeStyle"
-                    @mousedown="startDrag($event, 'right')"
-                    @touchstart="startDrag($event, 'right')"
-                  />
                 </div>
               </template>
-              <!-- If real AI result, render directly -->
-              <template v-else-if="activeResult">
-                <img :src="formatImageUrl(activeResult.resultImage)" alt="Kết quả thử giày AI" class="result-img" />
-              </template>
-              <div class="result-success-badge">✓ {{ isMockResult ? 'Tổng hợp giả lập' : 'AI Rendered' }}</div>
             </div>
             
             <div class="result-info-panel">
-              <!-- Results Gallery -->
-              <div class="results-gallery-container">
+              <!-- Results Gallery (If > 1 result) -->
+              <div class="results-gallery-container" v-if="tryOnResults.length > 1">
                 <h4 class="gallery-title">📂 KẾT QUẢ THỬ ĐỒ ({{ tryOnResults.length }} ảnh)</h4>
                 <div class="results-gallery-grid">
                   <div 
@@ -67,8 +61,7 @@
                     @click="setActiveResult(idx)"
                   >
                     <div class="gallery-thumb-wrapper">
-                      <img :src="res.modelPoseImageUrl" class="gallery-thumb-bg" />
-                      <img :src="res.transparentShoeImageUrl || res.shoeImageUrl" class="gallery-thumb-shoe" />
+                      <img :src="res.resultImage ? formatImageUrl(res.resultImage) : res.modelPoseImageUrl" class="gallery-thumb-bg" />
                     </div>
                     <div class="gallery-thumb-info">
                       <span>Mẫu {{ idx + 1 }}</span>
@@ -77,75 +70,13 @@
                 </div>
               </div>
 
-              <h3 class="panel-title">🔧 CĂN CHỈNH CHI TIẾT (MẪU {{ activeResultIndex + 1 }})</h3>
-              <p class="panel-desc">Kéo trực tiếp chiếc giày trên hình hoặc dùng các thanh trượt bên dưới để ướm giày vừa vặn.</p>
-
-              <!-- Target Foot Selector -->
-              <div class="editor-row">
-                <label>Bàn chân cần chỉnh:</label>
-                <div class="foot-selector-btns">
-                  <button 
-                    class="foot-btn" 
-                    :class="{ active: selectedFoot === 'left' }" 
-                    @click="selectedFoot = 'left'"
-                  >
-                    🦶 Chân Trái
-                  </button>
-                  <button 
-                    class="foot-btn" 
-                    :class="{ active: selectedFoot === 'right' }" 
-                    @click="selectedFoot = 'right'"
-                  >
-                    🦶 Chân Phải
-                  </button>
-                </div>
-              </div>
-
-              <!-- Controls Sliders -->
-              <div class="editor-sliders" v-if="activeFootData">
-                <!-- Size / Scale -->
-                <div class="slider-item">
-                  <div class="slider-label">
-                    <span>📏 Kích thước giày:</span>
-                    <strong>{{ activeFootData.scale }}x</strong>
-                  </div>
-                  <input type="range" v-model.number="activeFootData.scale" min="0.5" max="2.0" step="0.05" class="editor-slider" />
-                </div>
-
-                <!-- Rotation -->
-                <div class="slider-item">
-                  <div class="slider-label">
-                    <span>🔄 Góc xoay giày:</span>
-                    <strong>{{ activeFootData.rotate }}°</strong>
-                  </div>
-                  <input type="range" v-model.number="activeFootData.rotate" min="-90" max="90" step="1" class="editor-slider" />
-                </div>
-
-                <!-- Horizontal Position (X) -->
-                <div class="slider-item">
-                  <div class="slider-label">
-                    <span>↔️ Vị trí Ngang (X):</span>
-                    <strong>{{ activeFootData.x }}%</strong>
-                  </div>
-                  <input type="range" v-model.number="activeFootData.x" min="0" max="100" step="0.5" class="editor-slider" />
-                </div>
-
-                <!-- Vertical Position (Y) -->
-                <div class="slider-item">
-                  <div class="slider-label">
-                    <span>↕️ Vị trí Dọc (Y):</span>
-                    <strong>{{ activeFootData.y }}%</strong>
-                  </div>
-                  <input type="range" v-model.number="activeFootData.y" min="0" max="100" step="0.5" class="editor-slider" />
-                </div>
-              </div>
-
-              <div class="result-actions" style="margin-top: 15px;">
+              <!-- Primary Action Buttons -->
+              <div class="result-actions">
                 <button @click="handleDownloadComposite" class="ai-btn-primary">
-                  📥 Tải ảnh mẫu này
+                  📥 Tải ảnh kết quả
                 </button>
                 <button @click="resetTryOn" class="ai-btn-secondary">
-                  🔄 Thử dáng khác
+                  🔄 Thử dáng người mẫu khác
                 </button>
               </div>
             </div>
@@ -156,7 +87,7 @@
         <div v-else class="ai-workspace-layout">
           <!-- Left Panel: Select Shoe Angle -->
           <div class="ai-selection-panel shoe-panel">
-            <h3 class="panel-section-title">1. Góc chụp giày đầu vào (Tự động khớp góc):</h3>
+            <h3 class="panel-section-title">1. Ảnh giày đầu vào:</h3>
             <div class="shoe-gallery-grid">
               <div 
                 v-for="(img, idx) in formattedShoeImages" 
@@ -164,32 +95,19 @@
                 class="shoe-gallery-item active"
               >
                 <img :src="img" alt="Shoe angle" class="shoe-gallery-img" />
-                <span class="check-badge">✓ Input</span>
+                <span class="check-badge">✓</span>
               </div>
             </div>
           </div>
 
-          <!-- Right Panel: Select Model Pose -->
+          <!-- Right Panel: Select Model Pose (Pure Image Grid) -->
           <div class="ai-selection-panel model-panel">
-            <h3 class="panel-section-title">2. Chọn tư thế người mẫu (Có thể chọn nhiều):</h3>
-            
-            <!-- Category Tabs -->
-            <div class="model-tabs">
-              <button 
-                v-for="tab in tabs" 
-                :key="tab.value"
-                class="tab-btn"
-                :class="{ active: activeTab === tab.value }"
-                @click="activeTab = tab.value"
-              >
-                {{ tab.label }}
-              </button>
-            </div>
+            <h3 class="panel-section-title">2. Chọn dáng người mẫu:</h3>
 
-            <!-- Model Grid -->
+            <!-- Model Grid (Focused 100% on High-Res Pose Images) -->
             <div class="model-grid">
               <div 
-                v-for="model in filteredModels" 
+                v-for="model in models" 
                 :key="model.id"
                 class="model-card"
                 :class="{ active: isModelSelected(model) }"
@@ -198,12 +116,7 @@
                 <div class="model-img-wrapper">
                   <img :src="formatImageUrl(model.duongDanAnh)" :alt="model.tenModel" class="model-card-img" />
                 </div>
-                <div class="model-card-info">
-                  <span class="model-tag">{{ formatCategory(model.danhMuc) }}</span>
-                  <span class="model-gender">{{ model.gioiTinh === 'MALE' ? 'Nam' : 'Nữ' }}</span>
-                  <h4 class="model-card-title">{{ model.tenModel }}</h4>
-                </div>
-                <span v-if="isModelSelected(model)" class="check-badge">✓</span>
+                <span v-if="isModelSelected(model)" class="model-selected-badge">✓</span>
               </div>
             </div>
           </div>
@@ -230,11 +143,11 @@
               <div v-if="selectedModels.length === 0" class="preview-thumb-placeholder">👤</div>
             </div>
             <div class="preview-details">
-              <strong>Đang cấu hình phối đồ nhóm</strong>
+              <strong>Phối đồ AI</strong>
               <span v-if="selectedModels.length > 0">
-                Đã chọn {{ selectedModels.length }} dáng người mẫu. Hệ thống tự động khớp góc giày phù hợp cho từng dáng chân.
+                Đã chọn {{ selectedModels.length }} dáng người mẫu
               </span>
-              <span v-else>Vui lòng chọn ít nhất 1 tư thế người mẫu</span>
+              <span v-else>Chọn ít nhất 1 dáng người mẫu</span>
             </div>
           </div>
 
@@ -243,7 +156,7 @@
             class="ai-btn-launch" 
             :disabled="selectedModels.length === 0"
           >
-            ⚡ Tạo Ảnh Thử Giày <span class="credit-badge">({{ selectedModels.length * 10 }} Pcoins)</span>
+            ⚡ Tạo Ảnh Thử Giày
           </button>
         </div>
       </div>
@@ -259,6 +172,14 @@ const props = defineProps({
   modelValue: {
     type: Boolean,
     required: true
+  },
+  productId: {
+    type: [Number, String],
+    default: null
+  },
+  variantId: {
+    type: [Number, String],
+    default: null
   },
   shoeImages: {
     type: Array,
@@ -436,6 +357,16 @@ const endDrag = () => {
 const handleDownloadComposite = () => {
   if (!activeResult.value) return;
 
+  if (activeResult.value.resultImage) {
+    const imageUrl = formatImageUrl(activeResult.value.resultImage);
+    const link = document.createElement('a');
+    link.download = `ai-try-on-${(activeResult.value.modelName || 'result').replace(/\s+/g, '-')}.png`;
+    link.href = imageUrl;
+    link.target = '_blank';
+    link.click();
+    return;
+  }
+
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   
@@ -531,9 +462,12 @@ const messages = [
 ];
 
 const formattedShoeImages = computed(() => {
-  const images = props.shoeImages && props.shoeImages.length > 0
+  const rawImages = props.shoeImages && props.shoeImages.length > 0
     ? props.shoeImages
     : ['https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=600'];
+
+  // Slice to EXACTLY 1 single main shoe image to simplify input and guarantee 1-to-1 logic
+  const images = rawImages.slice(0, 1);
 
   return images.map(img => {
     if (img.startsWith('http://') || img.startsWith('https://')) {
@@ -553,41 +487,25 @@ const filteredModels = computed(() => {
 
 const fetchModels = async () => {
   try {
-    const response = await api.get('/customer/ai-try-on/models');
-    models.value = response.data;
+    const modelResp = await api.get('/customer/ai-try-on/models');
+    let rawModels = modelResp.data || [];
+
+    // Sort Gemini 1-to-1 models (with non-null result image or Gemini name) to top
+    rawModels.sort((a, b) => {
+      const aIsGemini = (a.tenModel && a.tenModel.includes('Gemini')) || !!a.duongDanAnhKetQua;
+      const bIsGemini = (b.tenModel && b.tenModel.includes('Gemini')) || !!b.duongDanAnhKetQua;
+      if (aIsGemini && !bIsGemini) return -1;
+      if (!aIsGemini && bIsGemini) return 1;
+      return (a.id || 0) - (b.id || 0);
+    });
+
+    models.value = rawModels;
+
     if (models.value.length > 0) {
       selectedModels.value = [models.value[0]];
     }
   } catch (error) {
     console.error('Error fetching model poses:', error);
-    models.value = [
-      { id: 1, tenModel: 'Model Low-top 01', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/10f6d89416464212a798d1ae3e06c6bf.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 2, tenModel: 'Model Low-top 02', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/14d21ebc8a76479298e82548bd7baf2f.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISHEX' },
-      { id: 3, tenModel: 'Model Low-top 03', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/17ef96b0965c419bbbdddb9adf4d899d.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 4, tenModel: 'Model Low-top 04', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/204d2d272ab245eaba598706783a3bd5.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 5, tenModel: 'Model Low-top 05', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/25a1a5a81ea443a4b0d3ce9cc6ece852.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 6, tenModel: 'Model Low-top 06', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/3d2b07c37619497090416046de028233.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 7, tenModel: 'Model Low-top 07', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/43b0e313d3d84bd4b889d1a2e85c263b.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 8, tenModel: 'Model Low-top 08', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/5845e781fd0549978222a4bf47a21261.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 9, tenModel: 'Model Low-top 09', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/7d5c164e27f047bbaa68ad4a746a4677.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 10, tenModel: 'Model Low-top 10', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/8687732ab0a549d8aa3065e8d7f2dd67.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 11, tenModel: 'Model Low-top 11', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/a5d1fcd0e2374b239bc9903f9c45c859.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 12, tenModel: 'Model Low-top 12', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/ad8415419a5f46ea989e2aaacf5c4b38.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 13, tenModel: 'Model Low-top 13', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/b599e76933d94c5c8bf3888d9c0cce52.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 14, tenModel: 'Model Low-top 14', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/b930c57f83de4885a8286ee3ac7710dc.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 15, tenModel: 'Model Low-top 15', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/bc1a32ea1c3a4ba8884be6da2350f720.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 16, tenModel: 'Model Low-top 16', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/c6b4d31339684278837eb29136f00ee8.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 17, tenModel: 'Model Low-top 17', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/ca95ad5fd6e34866a8412d75d0ad5310.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 18, tenModel: 'Model Low-top 18', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/d5b1f02bc3aa426c8383ab3f44dc236f.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 19, tenModel: 'Model Low-top 19', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/e683ec95e135419c8f0e86ed158744ea.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 20, tenModel: 'Model Low-top 20', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/eab8f828e9d44fe499dde628643f1c3c.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 21, tenModel: 'Model Low-top 21', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/f0e245a5cf6840aea7c588a576d5de4d.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 22, tenModel: 'Model Low-top 22', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/f4aa424ba48346f0b4628d18f0cadf98.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 23, tenModel: 'Model Low-top 23', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/f92a407d8d2b4f14847eb05b0e98e799.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 24, tenModel: 'Model Low-top 24', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/fb2087e46fd34d3ca7abdbdc3cded72c.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' },
-      { id: 25, tenModel: 'Model Low-top 25', duongDanAnh: '/uploads/images/models_pose/low-top_shoes/fd5a52f3b3e24d9d91336e1585642ebc.avif', danhMuc: 'LOW_TOP', gioiTinh: 'UNISEX' }
-    ];
-    selectedModels.value = [models.value[0]];
   }
 };
 
@@ -772,6 +690,8 @@ const handleStartTryOn = async () => {
     const promises = combos.map(async (combo) => {
       try {
         const response = await api.post('/customer/ai-try-on/generate', {
+          sanPhamId: props.productId,
+          bienTheId: props.variantId,
           shoeImageUrl: combo.shoeImageUrl,
           modelPoseImageUrl: combo.modelPoseImageUrl
         }, {
@@ -925,9 +845,9 @@ onMounted(() => {
 .ai-modal-container {
   width: 100%;
   max-width: 1100px;
-  height: 80vh;
+  height: 85vh;
   min-height: 550px;
-  background: rgba(17, 24, 39, 0.9);
+  background: rgba(17, 24, 39, 0.95);
   border: 1px solid rgba(59, 130, 246, 0.3);
   box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6), 0 0 15px rgba(59, 130, 246, 0.2);
   border-radius: 20px;
@@ -989,7 +909,7 @@ onMounted(() => {
 }
 .shoe-panel {
   border-right: 1px solid rgba(255, 255, 255, 0.08);
-  max-width: 350px;
+  max-width: 260px;
 }
 .panel-section-title {
   font-size: 15px;
@@ -1000,29 +920,26 @@ onMounted(() => {
 }
 
 .shoe-gallery-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 5px;
 }
 .shoe-gallery-item {
+  width: 100%;
   aspect-ratio: 1;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.6);
+  border: 2px solid #3b82f6;
+  border-radius: 16px;
   overflow: hidden;
-  cursor: pointer;
   position: relative;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.shoe-gallery-item:hover {
-  transform: translateY(-2px);
-  border-color: rgba(59, 130, 246, 0.5);
-  background: rgba(255, 255, 255, 0.05);
+  box-shadow: 0 0 16px rgba(59, 130, 246, 0.3);
+  transition: all 0.3s ease;
 }
 .shoe-gallery-item.active {
   border-color: #3b82f6;
-  box-shadow: 0 0 10px rgba(59, 130, 246, 0.3);
-  background: rgba(59, 130, 246, 0.05);
+  box-shadow: 0 0 20px rgba(59, 130, 246, 0.45);
+  background: rgba(59, 130, 246, 0.08);
 }
 .shoe-gallery-img {
   width: 100%;
@@ -1048,63 +965,34 @@ onMounted(() => {
   box-shadow: 0 2px 4px rgba(0,0,0,0.3);
 }
 
-/* Right Panel Poses */
-.model-tabs {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 15px;
-  flex-wrap: wrap;
-}
-.tab-btn {
-  padding: 6px 12px;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.03);
-  color: #d1d5db;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.tab-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255,255,255,0.2);
-}
-.tab-btn.active {
-  background: #3b82f6;
-  color: white;
-  border-color: #3b82f6;
-}
-
+/* Right Panel Poses (3 Columns Image Grid) */
 .model-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 15px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
 }
 .model-card {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0f172a;
+  border: 2px solid rgba(255, 255, 255, 0.08);
   border-radius: 14px;
   overflow: hidden;
   cursor: pointer;
   position: relative;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  display: flex;
-  flex-direction: column;
+  aspect-ratio: 4 / 5;
 }
 .model-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(16, 185, 129, 0.4);
-  background: rgba(255, 255, 255, 0.04);
+  transform: translateY(-3px) scale(1.02);
+  border-color: rgba(16, 185, 129, 0.5);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
 }
 .model-card.active {
   border-color: #10b981;
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.25);
-  background: rgba(16, 185, 129, 0.03);
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.45);
 }
 .model-img-wrapper {
-  aspect-ratio: 1.1;
-  background: #0f172a;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
   display: flex;
   justify-content: center;
@@ -1114,42 +1002,27 @@ onMounted(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.5s;
+  transition: transform 0.4s ease;
 }
 .model-card:hover .model-card-img {
-  transform: scale(1.05);
+  transform: scale(1.06);
 }
-.model-card-info {
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.model-tag {
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  color: #60a5fa;
-}
-.model-gender {
-  font-size: 10px;
-  color: #9ca3af;
+.model-selected-badge {
   position: absolute;
   top: 10px;
-  left: 10px;
-  background: rgba(0,0,0,0.6);
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-.model-card-title {
-  font-size: 12px;
-  font-weight: 600;
-  margin: 0;
-  color: #e5e7eb;
-  line-height: 1.4;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  right: 10px;
+  background: #10b981;
+  color: white;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: bold;
+  font-size: 14px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  z-index: 5;
 }
 
 /* Radar Scan Scanning Overlay */
@@ -1209,85 +1082,134 @@ onMounted(() => {
   margin: 0;
 }
 
-/* Result View */
+/* Result View (100% Portrait Image-Focused Layout) */
 .ai-result-view {
   flex: 1;
   padding: 20px 30px;
   display: flex;
   justify-content: center;
   align-items: center;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden;
 }
 .result-layout {
   display: flex;
   gap: 30px;
-  max-width: 1000px;
+  max-width: 950px;
   width: 100%;
+  height: 100%;
+  max-height: 600px;
   box-sizing: border-box;
   background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 20px;
   padding: 24px;
   min-width: 0;
+  align-items: center;
+  justify-content: center;
 }
 .result-image-wrapper {
-  flex: 1.2;
-  min-width: 320px;
-  aspect-ratio: 1.1;
-  background: #0b0f19;
-  border-radius: 12px;
+  height: 100%;
+  max-height: 550px;
+  aspect-ratio: 3 / 4;
+  background: #090d16;
+  border-radius: 16px;
   overflow: hidden;
   position: relative;
   display: flex;
   justify-content: center;
   align-items: center;
-  border: 1px solid rgba(59, 130, 246, 0.2);
+  border: 2px solid rgba(16, 185, 129, 0.4);
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.6), 0 0 20px rgba(16, 185, 129, 0.15);
+  flex-shrink: 0;
 }
 .result-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.result-success-badge {
-  position: absolute;
-  bottom: 12px;
-  right: 12px;
-  background: rgba(16, 185, 129, 0.95);
-  color: white;
-  padding: 4px 10px;
-  font-size: 10px;
-  font-weight: 700;
-  border-radius: 20px;
-  box-shadow: 0 2px 5px rgba(0,0,0,0.3);
-}
 .result-info-panel {
   flex: 1;
+  max-width: 380px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-}
-.result-info-panel h3 {
-  font-size: 22px;
-  font-weight: 800;
-  margin-top: 0;
-  margin-bottom: 12px;
-  background: linear-gradient(90deg, #10b981, #34d399);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-.result-info-panel p {
-  color: #9ca3af;
-  font-size: 14px;
-  line-height: 1.6;
-  margin-top: 0;
-  margin-bottom: 24px;
+  justify-content: space-between;
+  height: 100%;
+  max-height: 550px;
+  gap: 20px;
+  box-sizing: border-box;
 }
 .result-actions {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* Results Gallery styles (3-Column Grid, Zero Scrollbar) */
+.results-gallery-container {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gallery-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #3b82f6;
+  margin: 0;
+  letter-spacing: 0.5px;
+}
+.results-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  overflow: visible;
+}
+.gallery-thumb-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 2px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 4px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.25s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.gallery-thumb-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(59, 130, 246, 0.5);
+  background: rgba(255, 255, 255, 0.06);
+}
+.gallery-thumb-card.active {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.12);
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.3);
+}
+.gallery-thumb-wrapper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #0f172a;
+}
+.gallery-thumb-bg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gallery-thumb-info {
+  font-size: 10px;
+  font-weight: 600;
+  margin-top: 4px;
+  color: #d1d5db;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Buttons Styling */
@@ -1339,6 +1261,11 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+.preview-thumbs-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
 }
 .preview-thumb-box {
   width: 44px;
@@ -1435,168 +1362,5 @@ onMounted(() => {
   transform-origin: center center;
   transition: box-shadow 0.15s;
 }
-
-/* Fitting Editor Styling */
-.panel-title {
-  font-size: 15px;
-  font-weight: 800;
-  color: #3b82f6;
-  margin-top: 0;
-  margin-bottom: 8px;
-}
-.panel-desc {
-  font-size: 12px;
-  color: #9ca3af;
-  margin-top: 0;
-  margin-bottom: 18px;
-  line-height: 1.5;
-}
-.editor-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 15px;
-  font-size: 13px;
-}
-.foot-selector-btns {
-  display: flex;
-  gap: 8px;
-}
-.foot-btn {
-  padding: 6px 12px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.03);
-  color: #d1d5db;
-  font-size: 12px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.foot-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-.foot-btn.active {
-  background: #3b82f6;
-  color: white;
-  border-color: #3b82f6;
-}
-.editor-sliders {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.04);
-  padding: 12px;
-  border-radius: 10px;
-}
-.slider-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.slider-label {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-}
-.slider-label span {
-  color: #9ca3af;
-}
-.slider-label strong {
-  color: #60a5fa;
-}
-.editor-slider {
-  width: 100%;
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.1);
-  outline: none;
-}
-.editor-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #3b82f6;
-  cursor: pointer;
-}
-
-/* Multi-selection footer styles */
-.preview-thumbs-row {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-.more-badge {
-  font-size: 11px;
-  background: rgba(255,255,255,0.15);
-  padding: 2px 6px;
-  border-radius: 4px;
-  color: #d1d5db;
-  font-weight: 700;
-}
-
-/* Results Gallery styles */
-.results-gallery-container {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  padding-bottom: 12px;
-  margin-bottom: 12px;
-}
-.gallery-title {
-  font-size: 13px;
-  font-weight: 700;
-  color: #3b82f6;
-  margin: 0 0 8px 0;
-}
-.results-gallery-grid {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 6px;
-}
-.gallery-thumb-card {
-  flex: 0 0 75px;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 6px;
-  padding: 4px;
-  cursor: pointer;
-  text-align: center;
-  transition: all 0.2s;
-}
-.gallery-thumb-card:hover {
-  background: rgba(255, 255, 255, 0.06);
-}
-.gallery-thumb-card.active {
-  border-color: #3b82f6;
-  background: rgba(59, 130, 246, 0.1);
-}
-.gallery-thumb-wrapper {
-  position: relative;
-  width: 100%;
-  height: 55px;
-  border-radius: 4px;
-  overflow: hidden;
-  background: #0f172a;
-}
-.gallery-thumb-bg {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.gallery-thumb-shoe {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 50%;
-}
-.gallery-thumb-info {
-  font-size: 10px;
-  margin-top: 3px;
-  color: #9ca3af;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 </style>
+

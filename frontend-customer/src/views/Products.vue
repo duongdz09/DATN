@@ -367,8 +367,8 @@ const topProductSoldIds = ref([]);
 async function fetchPromotionDetails(id) {
   try {
     const response = await promotionService.getPromotion(id);
-    const data = response.value ? response.value : (response.data ? response.data : null);
-    currentPromotion.value = data;
+    const data = response?.data ? response.data : (response?.value ? response.value : response);
+    currentPromotion.value = data || null;
   } catch (error) {
     console.error('Lỗi khi tải chi tiết chương trình khuyến mãi:', error);
   }
@@ -405,9 +405,9 @@ const activeCategoryInfo = computed(() => {
         background: 'linear-gradient(135deg, #25074d 0%, #4c1d95 100%)'
       };
     } else {
-      const cat = attributes.value.categories.find(c => c.id === catId);
+      const cat = (attributes.value?.categories || []).find(c => c && c.id === catId);
       return {
-        title: cat ? cat.name.toUpperCase() : 'DANH SÁCH GIÀY THỂ THAO',
+        title: cat && cat.name ? cat.name.toUpperCase() : 'DANH SÁCH GIÀY THỂ THAO',
         description: 'Các dòng sản phẩm giày chính hãng bền bỉ, hỗ trợ tập luyện tối đa hiệu suất vận động.',
         background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)'
       };
@@ -421,12 +421,14 @@ const activeCategoryInfo = computed(() => {
 });
 
 function isBrandSelectedByName(brandName) {
-  const brand = attributes.value.brands.find(b => b.name.toLowerCase() === brandName.toLowerCase());
+  if (!attributes.value || !Array.isArray(attributes.value.brands)) return false;
+  const brand = attributes.value.brands.find(b => b && b.name && b.name.toLowerCase() === (brandName || '').toLowerCase());
   return brand ? selectedBrands.value.includes(brand.id) : false;
 }
 
 function toggleBrandChipByName(brandName) {
-  const brand = attributes.value.brands.find(b => b.name.toLowerCase() === brandName.toLowerCase());
+  if (!attributes.value || !Array.isArray(attributes.value.brands)) return;
+  const brand = attributes.value.brands.find(b => b && b.name && b.name.toLowerCase() === (brandName || '').toLowerCase());
   if (brand) {
     const idx = selectedBrands.value.indexOf(brand.id);
     if (idx !== -1) {
@@ -484,9 +486,11 @@ function handleQueryParams() {
       selectedCategories.value = [catId];
     } else {
       const cleanQuery = catQuery.toLowerCase();
-      const found = attributes.value.categories.find(c => 
-        c.name.toLowerCase().trim() === cleanQuery ||
-        c.name.toLowerCase().replace(/[^a-z0-9]/g, '-') === cleanQuery
+      const found = (attributes.value?.categories || []).find(c => 
+        c && c.name && (
+          c.name.toLowerCase().trim() === cleanQuery ||
+          c.name.toLowerCase().replace(/[^a-z0-9]/g, '-') === cleanQuery
+        )
       );
       if (found) {
         selectedCategories.value = [found.id];
@@ -519,7 +523,7 @@ onMounted(async () => {
   stockPollInterval = setInterval(async () => {
     try {
       const response = await productService.getProducts({ page: 0, size: 1000, status: 1 });
-      const content = response.value ? response.value.content : (response.data ? response.data.content : []);
+      let content = extractProductsFromResponse(response);
       if (content && content.length > 0) {
         products.value = content;
       }
@@ -542,12 +546,13 @@ watch(() => route.query, () => {
 watch(
   [() => cartStore.totalReservedMap, () => cartStore.items, () => products.value],
   ([newMap, newItems, newProds]) => {
-    if (!products.value) return;
+    if (!Array.isArray(products.value)) return;
     const map = newMap || {};
     const itemsList = newItems || [];
     products.value.forEach(product => {
-      if (!product.bienTheList) return;
+      if (!product || !Array.isArray(product.bienTheList)) return;
       product.bienTheList.forEach(v => {
+        if (!v) return;
         if (v.baseStock === undefined) {
           v.baseStock = v.soLuongTon;
         }
@@ -562,23 +567,43 @@ watch(
   { deep: true, immediate: true }
 );
 
-async function fetchProducts() {
-  loading.value = true;
+function extractProductsFromResponse(response) {
+  if (!response) return [];
+  if (Array.isArray(response)) return response;
+  if (response.data) {
+    if (Array.isArray(response.data.content)) return response.data.content;
+    if (Array.isArray(response.data)) return response.data;
+  }
+  if (response.content && Array.isArray(response.content)) return response.content;
+  if (response.value) {
+    if (Array.isArray(response.value.content)) return response.value.content;
+    if (Array.isArray(response.value)) return response.value;
+  }
+  return [];
+}
+
+async function fetchProducts(isBackground = false) {
+  if (!isBackground && (!products.value || products.value.length === 0)) {
+    loading.value = true;
+  }
   try {
     const response = await productService.getProducts({ page: 0, size: 1000, status: 1 });
-    const content = response.value ? response.value.content : (response.data ? response.data.content : []);
-    if (content) {
+    const content = extractProductsFromResponse(response);
+    if (Array.isArray(content)) {
       content.forEach(product => {
-        if (product.bienTheList) {
+        if (product && Array.isArray(product.bienTheList)) {
           product.bienTheList.forEach(v => {
-            v.baseStock = v.soLuongTon;
+            if (v) v.baseStock = v.soLuongTon;
           });
         }
       });
+      products.value = content;
+    } else {
+      products.value = [];
     }
-    products.value = content;
   } catch (error) {
     console.error('Lỗi khi tải danh sách sản phẩm:', error);
+    if (!products.value) products.value = [];
   } finally {
     loading.value = false;
   }
@@ -587,8 +612,8 @@ async function fetchProducts() {
 async function fetchAnalytics() {
   try {
     const response = await analyticsService.getAnalytics();
-    const analyticsData = response.value ? response.value : (response.data ? response.data : {});
-    if (analyticsData.topProducts) {
+    const analyticsData = response?.data ? response.data : (response?.value ? response.value : (response || {}));
+    if (analyticsData && Array.isArray(analyticsData.topProducts)) {
       topProductSoldIds.value = analyticsData.topProducts.map(tp => ({
         id: tp.productId,
         quantitySold: tp.quantitySold
@@ -600,11 +625,12 @@ async function fetchAnalytics() {
 }
 
 function isBestSeller(product) {
-  const soldObj = topProductSoldIds.value.find(tp => tp.id === product.id);
+  if (!product) return false;
+  const soldObj = (topProductSoldIds.value || []).find(tp => tp.id === product.id);
   if (soldObj && soldObj.quantitySold > 0) {
     return true;
   }
-  const hasAnySales = topProductSoldIds.value.some(tp => tp.quantitySold > 0);
+  const hasAnySales = (topProductSoldIds.value || []).some(tp => tp.quantitySold > 0);
   if (!hasAnySales) {
     return product.id % 2 === 0;
   }
@@ -627,19 +653,19 @@ function isEcoDesign(product) {
 async function fetchAttributes() {
   try {
     const response = await attributeService.getAllAttributes();
-    const data = response.value ? response.value : (response.data ? response.data : {});
+    const data = response?.data ? response.data : (response?.value ? response.value : (response || {}));
     attributes.value = {
-      brands: data.brands || [],
-      categories: data.categories || [],
-      soles: data.soles || [],
-      materials: data.materials || [],
-      collars: data.collars || []
+      brands: Array.isArray(data.brands) ? data.brands : [],
+      categories: Array.isArray(data.categories) ? data.categories : [],
+      soles: Array.isArray(data.soles) ? data.soles : [],
+      materials: Array.isArray(data.materials) ? data.materials : [],
+      collars: Array.isArray(data.collars) ? data.collars : []
     };
-    if (data.sizes && data.sizes.length > 0) {
-      availableSizes.value = data.sizes.map(s => s.value).sort((a, b) => a - b);
+    if (Array.isArray(data.sizes) && data.sizes.length > 0) {
+      availableSizes.value = data.sizes.map(s => s.value).filter(v => v !== undefined).sort((a, b) => a - b);
     }
-    if (data.colors && data.colors.length > 0) {
-      availableColors.value = data.colors.map(c => ({ name: c.name, hex: c.hex || '#cccccc' }));
+    if (Array.isArray(data.colors) && data.colors.length > 0) {
+      availableColors.value = data.colors.map(c => ({ name: c.name || '', hex: c.hex || '#cccccc' }));
     }
   } catch (error) {
     console.error('Lỗi khi tải bộ lọc:', error);
@@ -647,14 +673,17 @@ async function fetchAttributes() {
 }
 
 const filteredProducts = computed(() => {
+  if (!Array.isArray(products.value)) return [];
   return products.value.filter(product => {
+    if (!product) return false;
+
     // Promotion filter
     if (selectedPromotionId.value) {
-      if (!currentPromotion.value || !currentPromotion.value.variantIds) {
+      if (!currentPromotion.value || !Array.isArray(currentPromotion.value.variantIds)) {
         return false;
       }
-      const hasMatchingVariant = product.bienTheList && product.bienTheList.some(v => 
-        currentPromotion.value.variantIds.includes(v.id)
+      const hasMatchingVariant = Array.isArray(product.bienTheList) && product.bienTheList.some(v => 
+        v && currentPromotion.value.variantIds.includes(v.id)
       );
       if (!hasMatchingVariant) return false;
     }
@@ -668,16 +697,16 @@ const filteredProducts = computed(() => {
     
     // Size match
     const sizeMatch = selectedSizes.value.length === 0 || 
-      (product.bienTheList && product.bienTheList.some(v => selectedSizes.value.includes(v.giaTriKichCo) && v.soLuongTon > 0));
+      (Array.isArray(product.bienTheList) && product.bienTheList.some(v => v && selectedSizes.value.includes(v.giaTriKichCo) && v.soLuongTon > 0));
       
     // Color match
     const colorMatch = selectedColors.value.length === 0 || 
-      (product.bienTheList && product.bienTheList.some(v => selectedColors.value.includes(v.tenMauSac) && v.soLuongTon > 0));
+      (Array.isArray(product.bienTheList) && product.bienTheList.some(v => v && selectedColors.value.includes(v.tenMauSac) && v.soLuongTon > 0));
     
     // Search keyword match (diacritic-insensitive)
-    const qClean = removeVietnameseTones(searchQuery.value.trim().toLowerCase());
+    const qClean = removeVietnameseTones((searchQuery.value || '').trim().toLowerCase());
     const searchMatch = !qClean || 
-      removeVietnameseTones(product.tenSanPham.toLowerCase()).includes(qClean) ||
+      (product.tenSanPham && removeVietnameseTones(product.tenSanPham.toLowerCase()).includes(qClean)) ||
       (product.tenThuongHieu && removeVietnameseTones(product.tenThuongHieu.toLowerCase()).includes(qClean)) ||
       (product.tenDanhMuc && removeVietnameseTones(product.tenDanhMuc.toLowerCase()).includes(qClean));
 
@@ -693,7 +722,7 @@ const filteredProducts = computed(() => {
 });
 
 function formatPrice(value) {
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value || 0);
 }
 
 function resolveImageUrl(url) {
@@ -726,11 +755,11 @@ function handleSidebarSearch() {
 }
 
 function getProductImage(product) {
-  if (product && product.hinhAnhList && product.hinhAnhList.length > 0) {
+  if (product && Array.isArray(product.hinhAnhList) && product.hinhAnhList.length > 0) {
     const main = product.hinhAnhList[0];
     if (main) {
       const url = typeof main === 'object' ? (main.duongDanAnh || main.url) : main;
-      return resolveImageUrl(url);
+      if (url) return resolveImageUrl(url);
     }
   }
   if (product && product.tenSanPham) {
@@ -747,21 +776,27 @@ function getProductImage(product) {
 }
 
 function getProductPriceInfo(product) {
-  if (!product || !product.bienTheList || product.bienTheList.length === 0) {
+  if (!product || !Array.isArray(product.bienTheList) || product.bienTheList.length === 0) {
     return { hasDiscount: false, currentPrice: 1200000, originalPrice: 1200000, discountPercent: 0 };
   }
   
-  let minVar = product.bienTheList[0];
+  let minVar = null;
   for (const v of product.bienTheList) {
-    if (v.giaBan < minVar.giaBan) {
-      minVar = v;
+    if (v && v.giaBan !== undefined && v.giaBan !== null) {
+      if (!minVar || Number(v.giaBan) < Number(minVar.giaBan)) {
+        minVar = v;
+      }
     }
   }
+  if (!minVar) {
+    return { hasDiscount: false, currentPrice: 1200000, originalPrice: 1200000, discountPercent: 0 };
+  }
   
-  const currentPrice = minVar.giaBan;
-  const originalPrice = minVar.giaNiemYet && minVar.giaNiemYet > minVar.giaBan ? minVar.giaNiemYet : minVar.giaBan;
+  const currentPrice = Number(minVar.giaBan || 0);
+  const rawOriginal = minVar.giaNiemYet && Number(minVar.giaNiemYet) > currentPrice ? Number(minVar.giaNiemYet) : currentPrice;
+  const originalPrice = rawOriginal;
   const hasDiscount = originalPrice > currentPrice;
-  const discountPercent = hasDiscount ? Math.round((1 - currentPrice / originalPrice) * 100) : 0;
+  const discountPercent = (hasDiscount && originalPrice > 0) ? Math.round((1 - currentPrice / originalPrice) * 100) : 0;
   
   return {
     hasDiscount,
@@ -772,19 +807,20 @@ function getProductPriceInfo(product) {
 }
 
 function getUniqueSizes(product) {
-  if (!product.bienTheList) return [39, 40, 41, 42];
+  if (!product || !Array.isArray(product.bienTheList)) return [39, 40, 41, 42];
   const sizes = new Set();
   product.bienTheList.forEach(v => {
-    if (v.giaTriKichCo && v.soLuongTon > 0) sizes.add(v.giaTriKichCo);
+    if (v && v.giaTriKichCo && v.soLuongTon > 0) sizes.add(v.giaTriKichCo);
   });
-  return Array.from(sizes).slice(0, 4).sort((a, b) => a - b);
+  const res = Array.from(sizes).sort((a, b) => a - b);
+  return res.length > 0 ? res.slice(0, 4) : [39, 40, 41, 42];
 }
 
 function getProductColors(product) {
-  if (!product || !product.bienTheList) return [];
+  if (!product || !Array.isArray(product.bienTheList)) return [];
   const colorMap = new Map();
   product.bienTheList.forEach(v => {
-    if (v.tenMauSac) {
+    if (v && v.tenMauSac) {
       colorMap.set(v.tenMauSac, v.maHexMauSac || '#cccccc');
     }
   });
@@ -808,8 +844,8 @@ function triggerToast(msg) {
 }
 
 function getVariantImage(product, variant) {
-  if (product && product.hinhAnhList && product.hinhAnhList.length > 0 && variant) {
-    const specificImg = product.hinhAnhList.find(img => typeof img === 'object' && img.idMauSac == variant.idMauSac);
+  if (product && Array.isArray(product.hinhAnhList) && product.hinhAnhList.length > 0 && variant) {
+    const specificImg = product.hinhAnhList.find(img => typeof img === 'object' && img && img.idMauSac == variant.idMauSac);
     if (specificImg) {
       return resolveImageUrl(specificImg.duongDanAnh || specificImg.url);
     }
@@ -818,16 +854,16 @@ function getVariantImage(product, variant) {
 }
 
 function getProductStockStatus(product) {
-  if (!product.bienTheList || product.bienTheList.length === 0) {
+  if (!product || !Array.isArray(product.bienTheList) || product.bienTheList.length === 0) {
     return { text: '❌ Hết hàng', class: 'outofstock' };
   }
-  const totalPhysicalStock = product.bienTheList.reduce((sum, v) => sum + (v.soLuongTon || 0), 0);
+  const totalPhysicalStock = product.bienTheList.reduce((sum, v) => sum + (v ? (v.soLuongTon || 0) : 0), 0);
   if (totalPhysicalStock <= 0) {
     return { text: '❌ Hết hàng', class: 'outofstock' };
   }
-  const cartQty = cartStore.items
-    .filter(item => item.id === product.id)
-    .reduce((sum, item) => sum + item.quantity, 0);
+  const cartQty = (cartStore.items || [])
+    .filter(item => item && item.id === product.id)
+    .reduce((sum, item) => sum + (item.quantity || 0), 0);
   
   const availableStock = totalPhysicalStock - cartQty;
   if (availableStock <= 0) {
@@ -841,17 +877,18 @@ function getProductStockStatus(product) {
 
 async function addToCartDirect(product) {
   let variant = null;
-  if (product.bienTheList && product.bienTheList.length > 0) {
+  if (product && Array.isArray(product.bienTheList) && product.bienTheList.length > 0) {
     // Tìm biến thể còn tồn kho khả dụng (tồn thực tế - giỏ hàng > 0)
     variant = product.bienTheList.find(v => {
-      const existingInCart = cartStore.items.find(item => item.variantId === v.id);
+      if (!v) return false;
+      const existingInCart = (cartStore.items || []).find(item => item && item.variantId === v.id);
       const currentCartQty = existingInCart ? existingInCart.quantity : 0;
       return (v.soLuongTon - currentCartQty) > 0;
     });
     
     // Dự phòng nếu không tìm thấy biến thể nào còn tồn khả dụng
     if (!variant) {
-      variant = product.bienTheList.find(v => v.soLuongTon > 0) || product.bienTheList[0];
+      variant = product.bienTheList.find(v => v && v.soLuongTon > 0) || product.bienTheList[0];
     }
   }
 
@@ -861,7 +898,7 @@ async function addToCartDirect(product) {
   }
 
   // Kiểm tra số lượng đã thêm vào giỏ hàng
-  const existingInCart = cartStore.items.find(item => item.variantId === variant.id);
+  const existingInCart = (cartStore.items || []).find(item => item && item.variantId === variant.id);
   const currentCartQty = existingInCart ? existingInCart.quantity : 0;
   if (currentCartQty >= variant.soLuongTon) {
     triggerToast(`⚠️ Bạn đã thêm tối đa số lượng tồn kho của sản phẩm này vào giỏ hàng!`);

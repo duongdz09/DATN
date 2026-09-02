@@ -30,4 +30,17 @@ public interface NguoiDungRepository extends JpaRepository<NguoiDung, Long> {
             @Param("active") Boolean active,
             @Param("hangThanhVien") String hangThanhVien,
             Pageable pageable);
+
+    @Query("SELECT n FROM NguoiDung n WHERE (n.vaiTro.tenVaiTro IN ('STAFF', 'ADMIN', 'ROLE_STAFF', 'ROLE_ADMIN') OR n.vaiTro.tenVaiTro LIKE '%STAFF%' OR n.vaiTro.tenVaiTro LIKE '%ADMIN%') " +
+           "AND (:roleName IS NULL OR n.vaiTro.tenVaiTro = :roleName) " +
+           "AND (:keyword IS NULL OR LOWER(n.hoTen) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
+           "OR LOWER(n.email) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
+           "OR LOWER(n.tenDangNhap) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
+           "OR n.soDienThoai LIKE CONCAT('%', :keyword, '%')) " +
+           "AND (:active IS NULL OR n.trangThaiHoatDong = :active)")
+    Page<NguoiDung> searchStaffs(
+            @Param("roleName") String roleName,
+            @Param("keyword") String keyword,
+            @Param("active") Boolean active,
+            Pageable pageable);
 }

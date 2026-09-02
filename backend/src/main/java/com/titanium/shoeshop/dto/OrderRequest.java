@@ -21,6 +21,7 @@ public class OrderRequest {
     private Integer status; // optional
     private String voucherCode; // optional
     private java.math.BigDecimal manualDiscount; // optional
+    private java.math.BigDecimal shippingFee; // optional
 
     @NotEmpty(message = "Đơn hàng phải có ít nhất 1 sản phẩm")
     private List<OrderDetailRequest> orderDetails;

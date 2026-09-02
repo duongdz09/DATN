@@ -11,6 +11,6 @@ import java.util.List;
 @Repository
 public interface TinNhanChatRepository extends JpaRepository<TinNhanChat, Long> {
 
-    @Query("SELECT t FROM TinNhanChat t WHERE t.kenhChat.id = :channelId ORDER BY t.ngayGui ASC")
+    @Query("SELECT t FROM TinNhanChat t LEFT JOIN FETCH t.nguoiGui WHERE t.kenhChat.id = :channelId ORDER BY t.ngayGui ASC")
     List<TinNhanChat> findByKenhChatIdOrderByNgayGuiAsc(@Param("channelId") Long channelId);
 }

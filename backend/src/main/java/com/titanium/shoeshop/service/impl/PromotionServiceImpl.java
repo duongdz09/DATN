@@ -23,6 +23,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class PromotionServiceImpl implements PromotionService {
 
     private final DotGiamGiaRepository dotGiamGiaRepository;
@@ -111,7 +112,17 @@ public class PromotionServiceImpl implements PromotionService {
     public void deletePromotion(Long id) {
         DotGiamGia promo = dotGiamGiaRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đợt giảm giá với ID: " + id));
-        dotGiamGiaRepository.delete(promo);
+        try {
+            if (promo.getSanPhamChiTiets() != null) {
+                promo.getSanPhamChiTiets().clear();
+                dotGiamGiaRepository.save(promo);
+            }
+            dotGiamGiaRepository.delete(promo);
+            dotGiamGiaRepository.flush();
+        } catch (Exception e) {
+            promo.setTrangThai(0);
+            dotGiamGiaRepository.save(promo);
+        }
         productStreamService.broadcastChange();
     }
 

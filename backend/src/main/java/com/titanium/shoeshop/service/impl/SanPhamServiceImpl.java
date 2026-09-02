@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class SanPhamServiceImpl implements SanPhamService {
 
     private final SanPhamRepository sanPhamRepository;
@@ -37,11 +38,54 @@ public class SanPhamServiceImpl implements SanPhamService {
     private final DotGiamGiaRepository dotGiamGiaRepository;
     private final ProductStreamService productStreamService;
 
-    public Page<SanPhamResponse> getProducts(String keyword, Long brandId, Long categoryId, Byte status, Pageable pageable) {
-        String trimmedKeyword = keyword != null ? keyword.trim() : null;
-        Page<SanPham> productsPage = sanPhamRepository.searchProducts(trimmedKeyword, brandId, categoryId, status, pageable);
+    public Page<SanPhamResponse> getProducts(
+            String keyword, 
+            Long brandId, 
+            Long categoryId, 
+            Integer soleId,
+            Integer materialId,
+            Integer collarId,
+            String gender,
+            Integer sizeId,
+            Integer colorId,
+            java.math.BigDecimal minPrice,
+            java.math.BigDecimal maxPrice,
+            String stockStatus,
+            Byte status, 
+            Pageable pageable) {
+        String trimmedKeyword = (keyword != null && !keyword.trim().isEmpty()) ? keyword.trim() : null;
+        GioiTinh gioiTinhEnum = null;
+        if (gender != null && !gender.trim().isEmpty() && !"ALL".equalsIgnoreCase(gender)) {
+            try {
+                gioiTinhEnum = GioiTinh.valueOf(gender.trim().toUpperCase());
+            } catch (Exception ignored) {}
+        }
+        String formattedStockStatus = (stockStatus != null && !stockStatus.trim().isEmpty() && !"ALL".equalsIgnoreCase(stockStatus))
+                ? stockStatus.trim().toUpperCase() : null;
+
+        Page<SanPham> productsPage = sanPhamRepository.searchProducts(
+                trimmedKeyword, brandId, categoryId, soleId, materialId, collarId, 
+                gioiTinhEnum, status, sizeId, colorId, minPrice, maxPrice, formattedStockStatus, pageable);
         Map<Long, DotGiamGia> variantPromoMap = getActivePromotionsEntityMap();
         return productsPage.map(sp -> this.mapToResponseSimple(sp, variantPromoMap));
+    }
+
+    public Map<String, Object> getProductStatistics() {
+        long totalProducts = sanPhamRepository.count();
+        long activeProducts = sanPhamRepository.findAll().stream().filter(sp -> sp.getTrangThai() != null && sp.getTrangThai() == 1).count();
+        long hiddenProducts = totalProducts - activeProducts;
+        
+        List<SanPhamChiTiet> allVariants = sanPhamChiTietRepository.findAll();
+        long totalStock = allVariants.stream().mapToLong(v -> v.getSoLuongTon() != null ? v.getSoLuongTon() : 0).sum();
+        long lowStockCount = allVariants.stream().filter(v -> v.getSoLuongTon() != null && v.getSoLuongTon() <= 10).map(SanPhamChiTiet::getSanPham).distinct().count();
+
+        Map<String, Object> stats = new HashMap<>();
+        stats.put("totalProducts", totalProducts);
+        stats.put("activeProducts", activeProducts);
+        stats.put("hiddenProducts", hiddenProducts);
+        stats.put("totalStock", totalStock);
+        stats.put("lowStockCount", lowStockCount);
+        return stats;
     }
 
     public SanPhamResponse getProductById(Long id) {

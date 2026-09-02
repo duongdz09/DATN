@@ -17,6 +17,10 @@ import java.util.stream.Collectors;
 public interface VoucherService {
     public List<VoucherResponse> getAvailableVouchers(BigDecimal orderAmount);
 
+    public List<VoucherResponse> getAvailableVouchers(BigDecimal orderAmount, String customerRank);
+
+    public List<VoucherResponse> getAllVouchersForTier(String customerRank);
+
     public Page<VoucherResponse> getVouchers(String keyword, Integer status, Pageable pageable);
 
     public VoucherResponse getVoucherById(Long id);
@@ -31,6 +35,7 @@ public interface VoucherService {
 
     public VoucherResponse validateAndCalculateDiscount(String code, BigDecimal orderAmount);
 
-    public BigDecimal calculateDiscountAmount(Voucher voucher, BigDecimal orderAmount);
+    public VoucherResponse validateAndCalculateDiscount(String code, BigDecimal orderAmount, String customerRank);
 
+    public BigDecimal calculateDiscountAmount(Voucher voucher, BigDecimal orderAmount);
 }

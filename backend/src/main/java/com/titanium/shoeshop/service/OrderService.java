@@ -15,7 +15,9 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 public interface OrderService {
-    public Page<OrderResponse> getOrders(String keyword, Integer status, String paymentMethod, String orderType, Pageable pageable);
+    public Page<OrderResponse> getOrders(String keyword, Integer status, String paymentMethod, String orderType, LocalDateTime startDate, LocalDateTime endDate, Pageable pageable);
+
+    public java.util.Map<String, Long> getStatusCounts(String keyword, String orderType, LocalDateTime startDate, LocalDateTime endDate);
 
     public OrderResponse getOrderById(Long id);
 
@@ -25,4 +27,5 @@ public interface OrderService {
 
     public OrderResponse updateOrderPaymentMethod(Long id, String paymentMethod);
 
+    public List<OrderResponse> getGuestOrders(String email, String orderCode);
 }

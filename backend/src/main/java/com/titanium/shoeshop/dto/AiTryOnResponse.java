@@ -15,4 +15,7 @@ public class AiTryOnResponse {
     private String outputImageUrl;
     private String transparentShoeImageUrl;
     private String message;
+    private String maBoThu;
+    private String tenBoThu;
+    private Long sanPhamId;
 }

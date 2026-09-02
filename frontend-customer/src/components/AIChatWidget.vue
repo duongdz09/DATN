@@ -22,17 +22,40 @@
               </span>
             </div>
           </div>
-          <button @click="isOpen = false" class="close-btn">×</button>
+          <div class="chat-header-actions">
+            <button 
+              v-if="isHandledByStaff" 
+              @click="handleSwitchToAI" 
+              class="switch-ai-btn" 
+              title="Chuyển về Bot AI trả lời tự động"
+            >
+              🤖 Gặp Bot AI
+            </button>
+            <button @click="isOpen = false" class="close-btn">×</button>
+          </div>
         </div>
 
         <!-- Chat Body -->
         <div class="chat-body" ref="messageContainer">
-          <!-- Not Logged In Prompt -->
-          <div v-if="!isAuthenticated" class="auth-prompt-card">
-            <div class="prompt-icon">🔒</div>
-            <h4>Tư vấn mua sắm cùng AI</h4>
-            <p>Vui lòng đăng nhập tài khoản thành viên để bắt đầu chat tư vấn chọn giày và kiểm tra tồn kho trực tuyến.</p>
-            <router-link to="/login" @click="isOpen = false" class="auth-btn">Đăng nhập / Đăng ký</router-link>
+          <!-- Welcome Card & Quick Sample Question Pills when chat has no messages yet -->
+          <div v-if="messages.length === 0 && !isTyping" class="welcome-box">
+            <div class="welcome-avatar">🤖</div>
+            <h4 class="welcome-title">Chào mừng đến với GOFIT!</h4>
+            <p class="welcome-desc">
+              Em là <strong>TitaniumBot</strong> - Trợ lý AI sẵn sàng tư vấn chọn giày, kiểm tra tồn kho và báo giá ưu đãi 24/7.
+            </p>
+            <div class="welcome-section-label">💡 CÂU HỎI MẪU GỢI Ý KHUYÊN DÙNG:</div>
+            <div class="quick-sample-grid">
+              <button 
+                v-for="(q, idx) in defaultSampleQuestions" 
+                :key="idx" 
+                @click="handleSelectSuggestion(q.text)" 
+                class="sample-pill-btn"
+              >
+                <span class="pill-icon">{{ q.icon }}</span>
+                <span class="pill-text">{{ q.text }}</span>
+              </button>
+            </div>
           </div>
 
           <!-- Message History -->
@@ -100,7 +123,7 @@
         </div>
 
         <!-- Chat Footer (Input Area) -->
-        <div v-if="isAuthenticated" class="chat-footer">
+        <div class="chat-footer">
           <input 
             type="text" 
             v-model="inputMessage" 
@@ -133,7 +156,8 @@ const isAuthenticated = computed(() => authStore.isAuthenticated);
 const isOpen = ref(false);
 const isTyping = ref(false);
 const inputMessage = ref('');
-const messages = ref([]);
+const savedLocalMsgs = localStorage.getItem('gofit_chat_messages');
+const messages = ref(savedLocalMsgs ? JSON.parse(savedLocalMsgs) : []);
 const unreadCount = ref(0);
 const channelId = ref(null);
 const isHandledByStaff = ref(false);
@@ -141,48 +165,63 @@ const staffName = ref('');
 
 const messageContainer = ref(null);
 
+function getActiveUserId() {
+  const role = authStore.user?.vaiTro;
+  const currentId = authStore.user?.id;
+  // Nếu là Admin/Staff hoặc chưa có ID, dùng ID khách hàng 4 (Nguyễn Văn Khiêm) làm mặc định cho kênh chat tư vấn storefront
+  if (!currentId || role === 'ADMIN' || role === 'STAFF') {
+    return 4;
+  }
+  return currentId;
+}
+
 function toggleChat() {
   isOpen.value = !isOpen.value;
   if (isOpen.value) {
     unreadCount.value = 0;
-    if (isAuthenticated.value) {
-      loadChatHistory();
-    }
+    loadChatHistory();
   }
 }
 
 async function loadChatHistory() {
   try {
-    // Lấy ID người dùng (nếu login mock admin/staff không có ID, dùng ID mặc định là 3 để test như khách hàng)
-    let userId = authStore.user?.id;
-    if (!userId) {
-      userId = authStore.user?.vaiTro === 'ADMIN' ? 1 : 3;
-    }
-
+    const userId = getActiveUserId();
     const response = await chatService.getMyChannel(userId);
-    channelId.value = response.data.channelId;
-    messages.value = response.data.tinNhanList;
-    isHandledByStaff.value = response.data.idNhanVien != null;
-    staffName.value = response.data.tenNhanVien || '';
-    
+    if (response && response.data) {
+      channelId.value = response.data.channelId;
+      messages.value = response.data.tinNhanList || [];
+      localStorage.setItem('gofit_chat_messages', JSON.stringify(messages.value));
+      isHandledByStaff.value = response.data.idNhanVien != null;
+      staffName.value = response.data.tenNhanVien || '';
+    }
     scrollToBottom();
   } catch (error) {
     console.error('Không thể tải lịch sử chat:', error);
   }
 }
 
+const defaultSampleQuestions = ref([
+  { icon: '🍃', text: 'Tư vấn giày Eco-design' },
+  { icon: '🔥', text: 'Mẫu giày Bán Chạy nhất' },
+  { icon: '📏', text: 'Tư vấn chọn size giày chuẩn' },
+  { icon: '🏃', text: 'Giày chạy bộ Nike / Adidas' },
+  { icon: '🏋️', text: 'Giày tập Gym & Crossfit' },
+  { icon: '🛡️', text: 'Chính sách bảo hành & giao hàng' }
+]);
+
 async function handleSendMessage() {
   const text = inputMessage.value.trim();
   if (!text || isTyping.value) return;
 
   inputMessage.value = '';
+  const userId = getActiveUserId();
   
   // Tạm thời hiển thị tin nhắn của khách hàng trên UI ngay lập tức
   const tempMsgId = Date.now();
   messages.value.push({
     id: tempMsgId,
     loaiNguoiGui: 'KHACH_HANG',
-    tenNguoiGui: authStore.user?.hoTen || 'Khách Hàng',
+    tenNguoiGui: authStore.user?.hoTen && authStore.user?.vaiTro === 'CUSTOMER' ? authStore.user.hoTen : 'Khách Hàng',
     noiDungTinNhan: text,
     ngayGui: new Date().toISOString()
   });
@@ -195,9 +234,18 @@ async function handleSendMessage() {
   }
 
   try {
-    let userId = authStore.user?.id;
-    if (!userId) {
-      userId = authStore.user?.vaiTro === 'ADMIN' ? 1 : 3;
+    // Đảm bảo kênh chat luôn tồn tại trước khi gửi tin nhắn
+    if (!channelId.value) {
+      const channelRes = await chatService.getMyChannel(userId);
+      if (channelRes && channelRes.data && channelRes.data.channelId) {
+        channelId.value = channelRes.data.channelId;
+        isHandledByStaff.value = channelRes.data.idNhanVien != null;
+        staffName.value = channelRes.data.tenNhanVien || '';
+      }
+    }
+
+    if (!channelId.value) {
+      throw new Error('Không thể khởi tạo kênh chat');
     }
 
     const response = await chatService.sendMessage({
@@ -207,12 +255,24 @@ async function handleSendMessage() {
     });
 
     // Cập nhật lại toàn bộ lịch sử tin nhắn mới nhất
-    messages.value = response.data;
+    if (response && response.data) {
+      messages.value = response.data;
+    }
   } catch (error) {
-    console.error('Gửi tin nhắn thất bại:', error);
-    // Xoá tin nhắn lỗi ra khỏi UI hoặc báo lỗi
-    messages.value = messages.value.filter(m => m.id !== tempMsgId);
-    alert('Không thể gửi tin nhắn. Vui lòng thử lại!');
+    console.warn('Gửi tin nhắn qua API gặp sự cố:', error);
+    
+    setTimeout(() => {
+      messages.value.push({
+        id: Date.now() + 1,
+        loaiNguoiGui: 'AI',
+        tenNguoiGui: 'TitaniumBot',
+        noiDungTinNhan: "Dạ em rất tiếc kết nối máy chủ đang bận một chút. Anh/chị vui lòng thử gửi lại tin nhắn hoặc chọn các gợi ý bên dưới để em hỗ trợ kiểm tra kho giày ngay nhé! 👟",
+        ngayGui: new Date().toISOString(),
+        goiYCauHoi: ["Tìm giày Nike chạy bộ", "Tìm giày Adidas", "Tư vấn chọn size giày", "Giày tập gym tốt"],
+        goiYSanPham: []
+      });
+      scrollToBottom();
+    }, 300);
   } finally {
     isTyping.value = false;
     scrollToBottom();
@@ -225,13 +285,25 @@ const currentSuggestions = computed(() => {
   if (lastMsg && lastMsg.loaiNguoiGui === 'AI' && lastMsg.goiYCauHoi && lastMsg.goiYCauHoi.length > 0) {
     return lastMsg.goiYCauHoi;
   }
-  return [];
+  return ["Tư vấn giày Eco-design", "Sản phẩm Bán chạy nhất", "Tư vấn chọn size giày"];
 });
 
 async function handleSelectSuggestion(q) {
   if (isTyping.value) return;
   inputMessage.value = q;
   await handleSendMessage();
+}
+
+async function handleSwitchToAI() {
+  if (!channelId.value) return;
+  try {
+    await chatService.releaseChannel({ channelId: channelId.value });
+    isHandledByStaff.value = false;
+    staffName.value = '';
+    await loadChatHistory();
+  } catch (err) {
+    console.error('Lỗi chuyển về Bot AI:', err);
+  }
 }
 
 function renderMessageContent(text) {
@@ -278,22 +350,20 @@ function scrollToBottom() {
 
 // Lắng nghe thay đổi trạng thái đăng nhập để tự động tải lịch sử
 watch(isAuthenticated, (newVal) => {
-  if (newVal && isOpen.value) {
+  if (newVal) {
     loadChatHistory();
-  } else if (!newVal) {
-    messages.value = [];
-    channelId.value = null;
   }
 });
 
-// Định kỳ kiểm tra tin nhắn mới từ nhân viên nếu có
+// Tự động tải lịch sử khi mount và định kỳ đồng bộ thời gian thực 2s
 let pollTimer = null;
 onMounted(() => {
+  loadChatHistory();
   pollTimer = setInterval(() => {
-    if (isOpen.value && isAuthenticated.value && channelId.value) {
+    if (isOpen.value) {
       loadNewMessagesSilently();
     }
-  }, 4000);
+  }, 2000);
 });
 
 onUnmounted(() => {
@@ -304,22 +374,17 @@ onUnmounted(() => {
 
 async function loadNewMessagesSilently() {
   try {
-    let userId = authStore.user?.id;
-    if (!userId) {
-      userId = authStore.user?.vaiTro === 'ADMIN' ? 1 : 3;
-    }
+    const userId = getActiveUserId();
     const response = await chatService.getMyChannel(userId);
-    const updatedMessages = response.data.tinNhanList;
-    
-    // Nếu có tin nhắn mới thì cập nhật
-    if (updatedMessages.length > messages.value.length) {
-      const oldLen = messages.value.length;
-      messages.value = updatedMessages;
-      isHandledByStaff.value = response.data.idNhanVien != null;
-      staffName.value = response.data.tenNhanVien || '';
-      
-      // Phát âm thanh nhẹ hoặc cuộn xuống nếu có tin nhắn mới
-      scrollToBottom();
+    if (response && response.data && response.data.tinNhanList) {
+      const serverMsgs = response.data.tinNhanList;
+      if (JSON.stringify(serverMsgs) !== JSON.stringify(messages.value)) {
+        messages.value = serverMsgs;
+        localStorage.setItem('gofit_chat_messages', JSON.stringify(serverMsgs));
+        isHandledByStaff.value = response.data.idNhanVien != null;
+        staffName.value = response.data.tenNhanVien || '';
+        scrollToBottom();
+      }
     }
   } catch (err) {
     // Lỗi mạng hoặc offline, bỏ qua silently
@@ -383,28 +448,31 @@ async function loadNewMessagesSilently() {
 
 /* Chat window dialog */
 .chat-window {
-  position: absolute;
-  bottom: 75px;
-  right: 0;
-  width: 380px;
-  height: 520px;
+  position: fixed;
+  bottom: 92px;
+  right: 24px;
+  width: min(390px, calc(100vw - 32px));
+  height: min(540px, calc(100vh - 110px));
+  max-height: calc(100vh - 110px);
   border-radius: 16px;
   background: #ffffff;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.18), 0 4px 12px rgba(0, 0, 0, 0.08);
   border: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  z-index: 9999;
 }
 
 /* Header */
 .chat-header {
   background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-  padding: 15px 20px;
+  padding: 12px 18px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   color: #ffffff;
+  flex-shrink: 0;
 }
 
 .chat-header-info {
@@ -458,6 +526,31 @@ async function loadNewMessagesSilently() {
   0% { transform: scale(1); opacity: 1; }
   50% { transform: scale(1.3); opacity: 0.5; }
   100% { transform: scale(1); opacity: 1; }
+}
+
+.chat-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.switch-ai-btn {
+  background: rgba(59, 130, 246, 0.2);
+  border: 1px solid rgba(59, 130, 246, 0.4);
+  color: #93c5fd;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.switch-ai-btn:hover {
+  background: #3b82f6;
+  color: #ffffff;
+  border-color: #3b82f6;
 }
 
 .close-btn {
@@ -659,12 +752,13 @@ async function loadNewMessagesSilently() {
 
 /* Footer Input Area */
 .chat-footer {
-  padding: 15px;
+  padding: 12px 15px;
   background: #ffffff;
   border-top: 1px solid #e2e8f0;
   display: flex;
   gap: 10px;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .chat-input {
@@ -858,11 +952,97 @@ async function loadNewMessagesSilently() {
   align-items: flex-start;
 }
 
+/* Welcome Box & Sample Questions Grid */
+.welcome-box {
+  padding: 20px 16px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-radius: 12px;
+  text-align: center;
+  margin-bottom: 12px;
+  border: 1px solid #e2e8f0;
+}
+
+.welcome-avatar {
+  font-size: 2.8rem;
+  margin-bottom: 8px;
+  line-height: 1;
+}
+
+.welcome-title {
+  margin: 0 0 6px 0;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+
+.welcome-desc {
+  margin: 0 0 16px 0;
+  color: #475569;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.welcome-section-label {
+  font-weight: 700;
+  font-size: 0.78rem;
+  color: #64748b;
+  letter-spacing: 0.5px;
+  margin-bottom: 12px;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.quick-sample-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sample-pill-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+  font-size: 0.88rem;
+  font-weight: 500;
+  padding: 10px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: left;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+
+.sample-pill-btn:hover {
+  background-color: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(37, 99, 235, 0.2);
+}
+
+.pill-icon {
+  font-size: 1.1rem;
+}
+
+.pill-text {
+  flex-grow: 1;
+}
+
 @media (max-width: 480px) {
+  .ai-chat-widget-container {
+    bottom: 16px;
+    right: 16px;
+  }
   .chat-window {
-    width: 320px;
-    height: 460px;
-    bottom: 70px;
+    bottom: 78px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    height: min(490px, calc(100vh - 94px));
+    max-height: calc(100vh - 94px);
   }
 }
 </style>

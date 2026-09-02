@@ -25,13 +25,39 @@ public class SanPhamController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long brandId,
             @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) Integer soleId,
+            @RequestParam(required = false) Integer materialId,
+            @RequestParam(required = false) Integer collarId,
+            @RequestParam(required = false) String gender,
+            @RequestParam(required = false) Integer sizeId,
+            @RequestParam(required = false) Integer colorId,
+            @RequestParam(required = false) java.math.BigDecimal minPrice,
+            @RequestParam(required = false) java.math.BigDecimal maxPrice,
+            @RequestParam(required = false) String stockStatus,
             @RequestParam(required = false) Byte status,
+            @RequestParam(defaultValue = "id_desc") String sortBy,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
-        Page<SanPhamResponse> products = sanPhamService.getProducts(keyword, brandId, categoryId, status, pageable);
+        Sort sort = Sort.by(Sort.Direction.DESC, "id");
+        if ("id_asc".equalsIgnoreCase(sortBy)) {
+            sort = Sort.by(Sort.Direction.ASC, "id");
+        } else if ("name_asc".equalsIgnoreCase(sortBy)) {
+            sort = Sort.by(Sort.Direction.ASC, "tenSanPham");
+        } else if ("name_desc".equalsIgnoreCase(sortBy)) {
+            sort = Sort.by(Sort.Direction.DESC, "tenSanPham");
+        }
+
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<SanPhamResponse> products = sanPhamService.getProducts(
+                keyword, brandId, categoryId, soleId, materialId, collarId, 
+                gender, sizeId, colorId, minPrice, maxPrice, stockStatus, status, pageable);
         return ResponseEntity.ok(products);
+    }
+
+    @GetMapping("/statistics")
+    public ResponseEntity<java.util.Map<String, Object>> getProductStatistics() {
+        return ResponseEntity.ok(sanPhamService.getProductStatistics());
     }
 
     @GetMapping("/{id}")

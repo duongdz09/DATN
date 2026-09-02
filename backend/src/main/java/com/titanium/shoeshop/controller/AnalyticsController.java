@@ -16,7 +16,11 @@ public class AnalyticsController {
     private final AnalyticsService analyticsService;
 
     @GetMapping
-    public ResponseEntity<AnalyticsResponse> getAnalytics() {
-        return ResponseEntity.ok(analyticsService.getAnalyticsData());
+    public ResponseEntity<AnalyticsResponse> getAnalytics(
+            @org.springframework.web.bind.annotation.RequestParam(required = false, defaultValue = "today") String period,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String startDate,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String endDate
+    ) {
+        return ResponseEntity.ok(analyticsService.getAnalyticsData(period, startDate, endDate));
     }
 }

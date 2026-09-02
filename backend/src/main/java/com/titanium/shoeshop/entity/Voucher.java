@@ -48,6 +48,16 @@ public class Voucher {
     @Column(name = "trang_thai", nullable = false)
     private Integer trangThai; // 1: Active, 0: Disabled
 
+    @Column(name = "hang_thanh_vien_ap_dung", length = 50)
+    @Builder.Default
+    private String hangThanhVienApDung = "ALL"; // ALL, BRONZE, SILVER, GOLD, DIAMOND
+
     @Version
-    private Long version;
+    @Builder.Default
+    private Long version = 0L;
+
+    public String getHangThanhVienApDung() {
+        return this.hangThanhVienApDung != null && !this.hangThanhVienApDung.trim().isEmpty() 
+                ? this.hangThanhVienApDung.trim().toUpperCase() : "ALL";
+    }
 }

@@ -1,243 +1,386 @@
 <template>
   <AdminLayout>
     <div class="admin-staffs-page">
-      <!-- Page Header -->
-      <div class="page-header">
-        <div>
-          <h1 class="page-title">Quản lý Nhân viên</h1>
-          <p class="page-subtitle">Quản lý tài khoản nhân viên bán hàng, thông tin liên hệ và phân quyền hoạt động.</p>
+      <!-- Filter Card Section ("Bộ lọc") -->
+      <div class="card-panel filter-panel">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="filter-icon-svg">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+              </svg>
+            </span>
+            <h2 class="card-title">Bộ lọc</h2>
+          </div>
         </div>
-        <button @click="openCreateModal" class="btn-primary-admin">+ Thêm mới nhân viên</button>
+
+        <div class="filter-grid">
+          <!-- Input Tìm kiếm -->
+          <div class="filter-item flex-1">
+            <div class="search-input-wrapper">
+              <span class="search-icon-svg">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+              </span>
+              <input 
+                type="text" 
+                v-model="filters.keyword" 
+                @input="handleSearch" 
+                placeholder="Tìm theo mã, họ tên, tài khoản, SĐT..." 
+                class="form-control input-with-icon"
+              />
+            </div>
+          </div>
+
+          <!-- Select Vai trò -->
+          <div class="filter-item min-w-160">
+            <div class="select-wrapper">
+              <select v-model="filters.role" @change="handleFilterChange" class="form-control select-control">
+                <option value="">Tất cả vai trò</option>
+                <option value="ADMIN">Admin</option>
+                <option value="STAFF">Nhân viên</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Select Trạng thái -->
+          <div class="filter-item min-w-160">
+            <div class="select-wrapper">
+              <select v-model="filters.active" @change="handleFilterChange" class="form-control select-control">
+                <option :value="null">Tất cả</option>
+                <option :value="true">Hoạt động</option>
+                <option :value="false">Ngừng hoạt động</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Filter Action Buttons -->
+          <div class="filter-actions-group">
+            <button type="button" @click="resetFilters" class="btn btn-outline-danger btn-filter-action" title="Xóa tất cả các bộ lọc">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                <path d="M3 3v5h5"></path>
+              </svg>
+              Đặt lại bộ lọc
+            </button>
+
+            <button type="button" @click="exportExcel" class="btn btn-outline-rose btn-filter-action" title="Xuất danh sách ra file Excel">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+                <polyline points="10 9 9 9 8 9"></polyline>
+              </svg>
+              Xuất Excel
+            </button>
+
+            <button type="button" @click="openCreateModal" class="btn btn-solid-red btn-filter-action" title="Khởi tạo thông tin nhân viên mới">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              Thêm nhân viên
+            </button>
+          </div>
+        </div>
       </div>
 
-      <!-- Stats Grid -->
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Tổng nhân viên</span>
-            <span class="stat-value">{{ stats.total }}</span>
+      <!-- Main Staffs Panel ("Danh sách nhân viên") -->
+      <div class="card-panel table-panel">
+        <div class="panel-header-row">
+          <div class="card-title-group">
+            <span class="panel-icon-svg">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+              </svg>
+            </span>
+            <h2 class="card-title">Danh sách nhân viên</h2>
           </div>
-          <div class="stat-icon-wrapper blue">👥</div>
         </div>
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Đang hoạt động</span>
-            <span class="stat-value text-success">{{ stats.active }}</span>
-          </div>
-          <div class="stat-icon-wrapper green">✅</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-info">
-            <span class="stat-label">Tạm khóa</span>
-            <span class="stat-value text-danger">{{ stats.inactive }}</span>
-          </div>
-          <div class="stat-icon-wrapper red">🔒</div>
-        </div>
-      </div>
 
-      <!-- Filter & Search Bar -->
-      <div class="filter-card">
-        <div class="search-box">
-          <span class="search-icon-inline">🔍</span>
-          <input 
-            type="text" 
-            v-model="filters.keyword" 
-            @input="handleSearch" 
-            placeholder="Tìm nhân viên theo tên, email, số điện thoại..." 
-            class="filter-input-search"
-          />
-        </div>
-        
-        <div class="filter-actions">
-          <div class="filter-group">
-            <label class="filter-label">Trạng thái:</label>
-            <select v-model="filters.active" @change="fetchStaffs" class="filter-select">
-              <option :value="null">Tất cả</option>
-              <option :value="true">Hoạt động</option>
-              <option :value="false">Tạm khóa</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <!-- Listing Panel -->
-      <div class="staffs-panel">
+        <!-- Table Data Section -->
         <div v-if="loading" class="loading-state">
           <div class="spinner"></div>
           <p>Đang tải danh sách nhân viên...</p>
         </div>
-        
+
         <div v-else class="table-wrapper">
           <table class="staffs-table">
             <thead>
               <tr>
-                <th class="col-id">ID</th>
-                <th>NHÂN VIÊN</th>
-                <th>EMAIL / ĐIỆN THOẠI</th>
-                <th>NGÀY THAM GIA</th>
-                <th class="col-status">TRẠNG THÁI</th>
-                <th class="col-actions">THAO TÁC</th>
+                <th class="col-stt">STT</th>
+                <th class="col-avatar">Ảnh</th>
+                <th class="col-code">Mã NV</th>
+                <th class="col-name">Họ và tên</th>
+                <th class="col-email">Email</th>
+                <th class="col-gender">Giới tính</th>
+                <th class="col-phone">SĐT</th>
+                <th class="col-address">Địa chỉ</th>
+                <th class="col-role">Vai trò</th>
+                <th class="col-status">Trạng thái</th>
+                <th class="col-actions text-center">Hành động</th>
               </tr>
             </thead>
+
             <tbody>
-              <tr v-for="s in staffs" :key="s.id">
-                <td>#{{ s.id }}</td>
+              <tr v-for="(s, index) in filteredStaffs" :key="s.id" class="staff-row">
+                <td class="col-stt-val">{{ pageIndex * pageSize + index + 1 }}</td>
                 <td>
-                  <div class="staff-info-cell">
-                    <div class="staff-avatar">
-                      <img v-if="s.anhDaiDien" :src="s.anhDaiDien" alt="Avatar" @error="handleAvatarError" />
-                      <span v-else class="avatar-placeholder">{{ getInitials(s.hoTen) }}</span>
-                    </div>
-                    <div>
-                      <div class="staff-name font-bold text-dark">{{ s.hoTen }}</div>
-                      <div class="staff-username text-muted">@{{ s.tenDangNhap }}</div>
-                    </div>
+                  <div class="avatar-cell">
+                    <img v-if="s.anhDaiDien" :src="s.anhDaiDien" alt="Avatar" class="avatar-img" @error="handleAvatarError" />
+                    <span v-else class="avatar-placeholder">{{ getInitials(s.hoTen) }}</span>
                   </div>
                 </td>
                 <td>
-                  <div class="contact-email">{{ s.email }}</div>
-                  <div class="contact-phone text-muted text-sm">{{ s.soDienThoai || 'Chưa cập nhật' }}</div>
+                  <span class="staff-code-badge font-mono font-bold">{{ s.maNV || getStaffCode(s) }}</span>
                 </td>
-                <td class="text-muted">{{ formatDate(s.ngayTao) }}</td>
                 <td>
-                  <label class="switch">
-                    <input 
-                      type="checkbox" 
-                      :checked="s.trangThaiHoatDong" 
-                      @change="toggleStaffStatus(s)"
-                    />
-                    <span class="slider round"></span>
-                  </label>
-                  <span :class="['status-label-inline', s.trangThaiHoatDong ? 'active' : 'inactive']">
-                    {{ s.trangThaiHoatDong ? 'Hoạt động' : 'Tạm khóa' }}
+                  <div class="staff-name-block">
+                    <div class="staff-fullname font-semibold text-dark">{{ s.hoTen }}</div>
+                    <div class="staff-username text-muted text-xs">@{{ s.tenDangNhap }}</div>
+                  </div>
+                </td>
+                <td class="text-muted text-sm">{{ s.email }}</td>
+                <td>{{ s.gioiTinh || 'Nam' }}</td>
+                <td class="text-muted font-mono">{{ s.soDienThoai || 'Chưa cập nhật' }}</td>
+                <td class="col-address-val text-sm">
+                  {{ s.diaChi || 'TĐP Vĩnh Thịnh 1, Tích Sơn, Vĩnh Yên, Vĩnh Phúc' }}
+                </td>
+                <td>
+                  <span :class="['role-badge', getRoleClass(s.vaiTro)]">
+                    {{ s.vaiTro || 'Nhân viên' }}
                   </span>
                 </td>
-                <td class="col-actions-cell">
-                  <button @click="openEditModal(s)" class="btn-action edit" title="Sửa thông tin">✏️</button>
-                  <button @click="deleteStaff(s.id)" class="btn-action delete" title="Xóa nhân viên">🗑️</button>
+                <td>
+                  <span :class="['status-pill', s.trangThaiHoatDong ? 'st-active' : 'st-inactive']">
+                    {{ s.trangThaiHoatDong ? 'Hoạt động' : 'Ngừng hoạt động' }}
+                  </span>
+                </td>
+                <td class="col-actions-cell text-center">
+                  <div class="actions-group-inline">
+                    <!-- Bật / Khóa tài khoản (Nút Nguồn) -->
+                    <button 
+                      @click="toggleStaffStatus(s)" 
+                      :class="['btn-action-circle', s.trangThaiHoatDong ? 'btn-power-active' : 'btn-power-inactive']" 
+                      :title="s.trangThaiHoatDong ? 'Khóa tài khoản nhân viên này' : 'Kích hoạt tài khoản nhân viên này'"
+                    >
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+                        <line x1="12" y1="2" x2="12" y2="12"></line>
+                      </svg>
+                    </button>
+
+                    <!-- Xem chi tiết / Sửa -->
+                    <button @click="openEditModal(s)" class="btn-action-circle btn-detail" title="Xem hồ sơ & Chỉnh sửa thông tin">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                      </svg>
+                    </button>
+
+                    <!-- Xóa nhân viên -->
+                    <button @click="deleteStaff(s)" class="btn-action-circle btn-delete" title="Xóa nhân viên này">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        <line x1="10" y1="11" x2="10" y2="17"></line>
+                        <line x1="14" y1="11" x2="14" y2="17"></line>
+                      </svg>
+                    </button>
+                  </div>
                 </td>
               </tr>
-              <tr v-if="staffs.length === 0">
-                <td colspan="6" class="empty-row">Không tìm thấy nhân viên nào khớp với điều kiện.</td>
+
+              <tr v-if="filteredStaffs.length === 0">
+                <td colspan="11" class="empty-row">
+                  <div class="empty-state">
+                    <span class="empty-icon-svg">
+                      <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="9" cy="7" r="4"></circle>
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                      </svg>
+                    </span>
+                    <p>Không tìm thấy nhân viên nào phù hợp với bộ lọc.</p>
+                  </div>
+                </td>
               </tr>
             </tbody>
           </table>
 
-          <!-- Pagination -->
-          <div class="pagination" v-if="totalPages > 1">
-            <button 
-              :disabled="pageIndex === 0" 
-              @click="goToPage(pageIndex - 1)" 
-              class="pagination-btn"
-            >
-              &laquo; Trước
-            </button>
-            <span class="pagination-info">Trang {{ pageIndex + 1 }} / {{ totalPages }}</span>
-            <button 
-              :disabled="pageIndex === totalPages - 1" 
-              @click="goToPage(pageIndex + 1)" 
-              class="pagination-btn"
-            >
-              Sau &raquo;
-            </button>
+          <!-- Pagination & Controls Footer -->
+          <div class="table-pagination-footer">
+            <div class="pagination-left">
+              <span class="total-info">Tổng số: <strong>{{ totalElements }}</strong> nhân viên</span>
+              <div class="page-size-selector">
+                <label class="text-muted">Hiển thị:</label>
+                <select v-model="pageSize" @change="handlePageSizeChange" class="select-pagesize">
+                  <option :value="5">5 / trang</option>
+                  <option :value="10">10 / trang</option>
+                  <option :value="20">20 / trang</option>
+                  <option :value="50">50 / trang</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="pagination-right">
+              <button 
+                :disabled="pageIndex === 0" 
+                @click="goToPage(pageIndex - 1)" 
+                class="pg-btn" 
+                title="Trang trước"
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+              </button>
+
+              <span class="pg-number">Trang {{ pageIndex + 1 }} / {{ totalPages || 1 }}</span>
+
+              <button 
+                :disabled="pageIndex >= totalPages - 1" 
+                @click="goToPage(pageIndex + 1)" 
+                class="pg-btn" 
+                title="Trang sau"
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </button>
+
+              <button @click="fetchStaffs" class="pg-btn refresh-btn" title="Tải lại dữ liệu">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Add/Edit Staff Modal -->
+      <!-- Floating Action Button -->
+      <div class="floating-fab-container">
+        <button class="fab-btn" @click="fetchStaffs" title="Làm mới danh sách nhân viên">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Thêm / Sửa nhân viên -->
       <div class="modal-overlay" v-if="showModal" @click.self="closeModal">
-        <div class="modal-card">
+        <div class="modal-card modal-large">
           <div class="modal-header">
-            <h3>{{ isEdit ? 'Cập nhật thông tin nhân viên' : 'Thêm mới nhân viên' }}</h3>
+            <h3>{{ isEdit ? 'Chỉnh sửa thông tin nhân viên' : 'Thêm mới nhân viên' }}</h3>
             <button class="close-modal-btn" @click="closeModal">&times;</button>
           </div>
-          
-          <form @submit.prevent="submitForm">
-            <div class="modal-body">
-              <div class="modal-error" v-if="modalError">⚠️ {{ modalError }}</div>
 
-              <div class="form-grid-modal">
+          <form @submit.prevent="submitForm" class="staff-modal-form">
+            <div class="modal-body">
+              <div class="form-grid-2cols">
+                <!-- Avatar & Basic info -->
+                <div class="form-group span-2">
+                  <label class="form-label">Chọn ảnh đại diện (PNG, JPG, JPEG)</label>
+                  <div class="avatar-upload-row">
+                    <input type="text" v-model="form.anhDaiDien" placeholder="Dán đường dẫn ảnh hoặc URL..." class="form-control flex-1" />
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label required">Họ và tên</label>
+                  <input type="text" v-model="form.hoTen" required placeholder="Nhập họ và tên nhân viên" class="form-control" />
+                </div>
+
                 <div class="form-group">
                   <label class="form-label required">Tên đăng nhập (Username)</label>
-                  <input 
-                    type="text" 
-                    v-model="form.tenDangNhap" 
-                    class="form-input" 
-                    placeholder="Ví dụ: staff1" 
-                    required 
-                    :disabled="isEdit"
-                  />
+                  <input type="text" v-model="form.tenDangNhap" required :disabled="isEdit" placeholder="Nhập tên đăng nhập" class="form-control" />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label required">Email</label>
+                  <input type="email" v-model="form.email" required placeholder="example@gmail.com" class="form-control" />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label required">Số điện thoại</label>
+                  <input type="text" v-model="form.soDienThoai" required placeholder="09xxxxxxxx" class="form-control" />
                 </div>
 
                 <div class="form-group">
                   <label class="form-label" :class="{ required: !isEdit }">Mật khẩu</label>
-                  <input 
-                    type="password" 
-                    v-model="form.matKhau" 
-                    class="form-input" 
-                    :placeholder="isEdit ? 'Để trống nếu không thay đổi' : 'Nhập mật khẩu'" 
-                    :required="!isEdit"
-                  />
-                </div>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label required">Họ và tên nhân viên</label>
-                <input 
-                  type="text" 
-                  v-model="form.hoTen" 
-                  class="form-input" 
-                  placeholder="Ví dụ: Nguyễn Văn Nhân" 
-                  required 
-                />
-              </div>
-
-              <div class="form-grid-modal">
-                <div class="form-group">
-                  <label class="form-label required">Email liên hệ</label>
-                  <input 
-                    type="email" 
-                    v-model="form.email" 
-                    class="form-input" 
-                    placeholder="staff1@shoeshop.com" 
-                    required 
-                  />
+                  <input type="password" v-model="form.matKhau" :placeholder="isEdit ? 'Để trống nếu giữ nguyên' : 'Nhập mật khẩu (Mặc định: 123456)'" class="form-control" :required="!isEdit" />
                 </div>
 
                 <div class="form-group">
-                  <label class="form-label">Số điện thoại</label>
-                  <input 
-                    type="text" 
-                    v-model="form.soDienThoai" 
-                    class="form-input" 
-                    placeholder="0988888888" 
-                  />
+                  <label class="form-label required">Vai trò</label>
+                  <select v-model="form.vaiTro" class="form-control select-control">
+                    <option value="STAFF">Nhân viên</option>
+                    <option value="ADMIN">Admin</option>
+                  </select>
                 </div>
-              </div>
 
-              <div class="form-group">
-                <label class="form-label">Ảnh đại diện (URL)</label>
-                <input 
-                  type="text" 
-                  v-model="form.anhDaiDien" 
-                  class="form-input" 
-                  placeholder="https://example.com/avatar.jpg" 
-                />
-              </div>
+                <div class="form-group">
+                  <label class="form-label">Giới tính</label>
+                  <select v-model="form.gioiTinh" class="form-control select-control">
+                    <option value="Nam">Nam</option>
+                    <option value="Nữ">Nữ</option>
+                  </select>
+                </div>
 
-              <div class="form-group checkbox-group-modal">
-                <label class="checkbox-container">
-                  <input type="checkbox" v-model="form.trangThaiHoatDong" />
-                  <span class="checkmark"></span>
-                  Kích hoạt tài khoản (Cho phép nhân viên đăng nhập)
-                </label>
+                <div class="form-group">
+                  <label class="form-label">Ngày sinh</label>
+                  <input type="date" v-model="form.ngaySinh" class="form-control" />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Tỉnh / Thành phố</label>
+                  <select v-model="form.province" class="form-control select-control">
+                    <option value="">-- Chọn Tỉnh / Thành phố --</option>
+                    <option v-for="p in vietnamProvinces" :key="p" :value="p">{{ p }}</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Quận / Huyện</label>
+                  <input type="text" v-model="form.district" placeholder="Nhập Quận / Huyện" class="form-control" />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Xã / Phường / Thị trấn</label>
+                  <input type="text" v-model="form.ward" placeholder="Nhập Phường / Xã" class="form-control" />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Địa chỉ cụ thể</label>
+                  <input type="text" v-model="form.street" placeholder="Số nhà, tên đường..." class="form-control" />
+                </div>
+
+                <div class="form-group span-2 checkbox-group">
+                  <label class="form-label">Trạng thái hoạt động</label>
+                  <div class="toggle-checkbox-row">
+                    <input type="checkbox" v-model="form.trangThaiHoatDong" id="staffActiveStatusCheck" />
+                    <label for="staffActiveStatusCheck" class="font-medium">
+                      {{ form.trangThaiHoatDong ? 'Tài khoản đang Hoạt động' : 'Tài khoản bị Khóa / Ngừng hoạt động' }}
+                    </label>
+                  </div>
+                </div>
               </div>
             </div>
-            
+
             <div class="modal-footer">
-              <button type="button" class="btn-modal-cancel" @click="closeModal">Hủy bỏ</button>
-              <button type="submit" class="btn-modal-submit" :disabled="saving">
-                {{ saving ? 'Đang xử lý...' : 'Lưu lại' }}
+              <button type="button" class="btn-modal-cancel" @click="closeModal">Hủy</button>
+              <button type="submit" class="btn-modal-submit">
+                {{ isEdit ? 'Cập nhật' : 'Tạo nhân viên' }}
               </button>
             </div>
           </form>
@@ -248,80 +391,152 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, onBeforeUnmount, computed } from 'vue';
 import AdminLayout from '../components/AdminLayout.vue';
 import * as staffService from '../services/staffService';
+import * as XLSX from 'xlsx';
 
-// State variables
 const staffs = ref([]);
 const totalPages = ref(0);
+const totalElements = ref(0);
 const pageIndex = ref(0);
 const pageSize = ref(10);
 const loading = ref(true);
-const saving = ref(false);
-
-const stats = ref({
-  total: 0,
-  active: 0,
-  inactive: 0
-});
 
 const filters = ref({
   keyword: '',
+  role: '',
   active: null
 });
 
-// Modal state
 const showModal = ref(false);
 const isEdit = ref(false);
-const selectedStaffId = ref(null);
-const modalError = ref('');
-const form = ref({});
+const form = ref({
+  id: null,
+  hoTen: '',
+  tenDangNhap: '',
+  email: '',
+  soDienThoai: '',
+  matKhau: '',
+  anhDaiDien: '',
+  vaiTro: 'STAFF',
+  gioiTinh: 'Nam',
+  ngaySinh: '',
+  province: '',
+  district: '',
+  ward: '',
+  street: '',
+  trangThaiHoatDong: true
+});
+
+const apiProvinces = ref([]);
+
+async function loadProvincesFromApi() {
+  try {
+    const res = await fetch('https://provinces.open-api.vn/api/v2/p/');
+    const data = await res.json();
+    if (Array.isArray(data) && data.length > 0) {
+      apiProvinces.value = data.map(p => p.name);
+    }
+  } catch (err) {
+    console.error('Lỗi tải danh mục Tỉnh Thành từ API:', err);
+  }
+}
+
+const vietnamProvinces = computed(() => {
+  if (apiProvinces.value.length > 0) {
+    return apiProvinces.value;
+  }
+  return [
+    'Hà Nội', 'TP. Hồ Chí Minh', 'Đà Nẵng', 'Hải Phòng', 'Cần Thơ', 
+    'An Giang', 'Bà Rịa - Vũng Tàu', 'Bắc Giang', 'Bắc Kạn', 'Bạc Liêu', 
+    'Bắc Ninh', 'Bến Tre', 'Bình Định', 'Bình Dương', 'Bình Phước', 
+    'Bình Thuận', 'Cà Mau', 'Cao Bằng', 'Đắk Lắk', 'Đắk Nông', 
+    'Điện Biên', 'Đồng Nai', 'Đồng Tháp', 'Gia Lai', 'Hà Giang', 
+    'Hà Nam', 'Hà Tĩnh', 'Hải Dương', 'Hậu Giang', 'Hòa Bình', 
+    'Hưng Yên', 'Khánh Hòa', 'Kiên Giang', 'Kon Tum', 'Lai Châu', 
+    'Lâm Đồng', 'Lạng Sơn', 'Lào Cai', 'Long An', 'Nam Định', 
+    'Nghệ An', 'Ninh Bình', 'Ninh Thuận', 'Phú Thọ', 'Phú Yên', 
+    'Quảng Bình', 'Quảng Nam', 'Quảng Ngãi', 'Quảng Ninh', 'Quảng Trị', 
+    'Sóc Trăng', 'Sơn La', 'Tây Ninh', 'Thái Bình', 'Thái Nguyên', 
+    'Thanh Hóa', 'Thừa Thiên Huế', 'Tiền Giang', 'Trà Vinh', 'Tuyên Quang', 
+    'Vĩnh Long', 'Vĩnh Phúc', 'Yên Bái'
+  ];
+});
 
 let searchTimeout = null;
 
+const filteredStaffs = computed(() => {
+  let list = staffs.value;
+  if (filters.value.role) {
+    list = list.filter(s => {
+      const roleStr = (s.vaiTro || '').toUpperCase();
+      return roleStr.includes(filters.value.role.toUpperCase());
+    });
+  }
+  return list;
+});
+
 onMounted(() => {
+  loadProvincesFromApi();
   fetchStaffs();
 });
 
-// Fetch Staff List from API
+function getInitials(name) {
+  if (!name) return 'NV';
+  const parts = name.trim().split(' ');
+  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function handleAvatarError(e) {
+  e.target.style.display = 'none';
+}
+
+function getStaffCode(s) {
+  if (!s || !s.id) return 'NV001';
+  if (s.id < 100) return 'NV' + String(s.id).padStart(3, '0');
+  return 'NV' + String(s.id).padStart(5, '0');
+}
+
+function getRoleClass(role) {
+  if (role === 'Admin') return 'role-admin';
+  return 'role-staff';
+}
+
+function buildQueryParams() {
+  const params = {
+    page: pageIndex.value,
+    size: pageSize.value
+  };
+
+  if (filters.value.keyword && filters.value.keyword.trim()) {
+    params.keyword = filters.value.keyword.trim();
+  }
+  if (filters.value.active !== null) {
+    params.active = filters.value.active;
+  }
+
+  return params;
+}
+
 async function fetchStaffs() {
   loading.value = true;
   try {
-    const params = {
-      page: pageIndex.value,
-      size: pageSize.value
-    };
-    if (filters.value.keyword) params.keyword = filters.value.keyword;
-    if (filters.value.active !== null) params.active = filters.value.active;
-
+    const params = buildQueryParams();
     const response = await staffService.getStaffs(params);
-    staffs.value = response.value ? response.value.content : (response.data ? response.data.content : []);
-    totalPages.value = response.value ? response.value.totalPages : (response.data ? response.data.totalPages : 0);
-    
-    await computeStatistics();
+    const resData = response.data || response.value || response;
+
+    staffs.value = resData.content || [];
+    totalPages.value = resData.totalPages || 0;
+    totalElements.value = resData.totalElements || 0;
   } catch (error) {
-    console.error('Lỗi khi nạp danh sách nhân viên:', error);
+    console.error('Lỗi nạp danh sách nhân viên:', error);
   } finally {
     loading.value = false;
   }
 }
 
-// Compute helper stats
-async function computeStatistics() {
-  try {
-    const response = await staffService.getStaffs({ page: 0, size: 1000 });
-    const list = response.value ? response.value.content : (response.data ? response.data.content : []);
-    
-    stats.value.total = list.length;
-    stats.value.active = list.filter(s => s.trangThaiHoatDong).length;
-    stats.value.inactive = list.filter(s => !s.trangThaiHoatDong).length;
-  } catch (error) {
-    console.error('Lỗi tính toán thống kê nhân viên:', error);
-  }
-}
-
-// Handle debounced search input
 function handleSearch() {
   clearTimeout(searchTimeout);
   searchTimeout = setTimeout(() => {
@@ -330,202 +545,231 @@ function handleSearch() {
   }, 400);
 }
 
+function handleFilterChange() {
+  pageIndex.value = 0;
+  fetchStaffs();
+}
+
+function resetFilters() {
+  filters.value.keyword = '';
+  filters.value.role = '';
+  filters.value.active = null;
+  pageIndex.value = 0;
+  fetchStaffs();
+}
+
+function handlePageSizeChange() {
+  pageIndex.value = 0;
+  fetchStaffs();
+}
+
 function goToPage(pIdx) {
+  if (pIdx < 0 || pIdx >= totalPages.value) return;
   pageIndex.value = pIdx;
   fetchStaffs();
 }
 
-// Inline toggle active status switcher
+// Toggle Staff Status
 async function toggleStaffStatus(staff) {
+  const newStatus = !staff.trangThaiHoatDong;
+  const actionText = newStatus ? 'KÍCH HOẠT' : 'KHÓA / NGỪNG HOẠT ĐỘNG';
+
+  if (!confirm(`Bạn có chắc chắn muốn ${actionText} tài khoản nhân viên "${staff.hoTen}" không?`)) {
+    return;
+  }
+
   try {
-    const originalStatus = staff.trangThaiHoatDong;
-    staff.trangThaiHoatDong = !originalStatus;
-    
-    // Save updated status to server
-    await staffService.updateStaff(staff.id, {
+    const updatePayload = {
+      hoTen: staff.hoTen,
       tenDangNhap: staff.tenDangNhap,
       email: staff.email,
-      hoTen: staff.hoTen,
       soDienThoai: staff.soDienThoai,
       anhDaiDien: staff.anhDaiDien,
-      trangThaiHoatDong: staff.trangThaiHoatDong
-    });
-    
-    await computeStatistics();
+      vaiTro: staff.vaiTro === 'Admin' ? 'ADMIN' : 'STAFF',
+      trangThaiHoatDong: newStatus
+    };
+
+    await staffService.updateStaff(staff.id, updatePayload);
+    staff.trangThaiHoatDong = newStatus;
+
+    // Broadcast real-time change to all open tabs
+    try {
+      const bc = new BroadcastChannel('admin_data_channel');
+      bc.postMessage({
+        type: 'STAFF_UPDATED',
+        id: staff.id,
+        tenDangNhap: staff.tenDangNhap,
+        trangThaiHoatDong: newStatus
+      });
+      bc.close();
+    } catch (e) {}
+
+    alert(`Đã ${actionText} thành công tài khoản nhân viên "${staff.hoTen}"!`);
   } catch (error) {
     console.error('Lỗi chuyển đổi trạng thái nhân viên:', error);
-    staff.trangThaiHoatDong = !staff.trangThaiHoatDong;
-    alert('Không thể cập nhật trạng thái hoạt động.');
+    alert('Không thể cập nhật trạng thái nhân viên.');
   }
 }
 
-// Modal Form handling
+// Delete Staff
+async function deleteStaff(staff) {
+  if (!confirm(`⚠️ Bạn có chắc chắn muốn XÓA nhân viên "${staff.hoTen}" (@${staff.tenDangNhap}) khỏi hệ thống không?`)) {
+    return;
+  }
+
+  try {
+    await staffService.deleteStaff(staff.id);
+
+    // Broadcast real-time deletion
+    try {
+      const bc = new BroadcastChannel('admin_data_channel');
+      bc.postMessage({
+        type: 'STAFF_UPDATED',
+        id: staff.id,
+        tenDangNhap: staff.tenDangNhap,
+        trangThaiHoatDong: false
+      });
+      bc.close();
+    } catch (e) {}
+
+    alert(`🎉 Đã xóa nhân viên "${staff.hoTen}" thành công!`);
+    fetchStaffs();
+  } catch (error) {
+    console.error('Lỗi xóa nhân viên:', error);
+    alert(error.response?.data?.message || 'Không thể xóa nhân viên này!');
+  }
+}
+
+// Create / Edit Modal
 function openCreateModal() {
   isEdit.value = false;
-  selectedStaffId.value = null;
-  modalError.value = '';
   form.value = {
-    tenDangNhap: '',
-    matKhau: '',
+    id: null,
     hoTen: '',
+    tenDangNhap: '',
     email: '',
     soDienThoai: '',
+    matKhau: '123456',
     anhDaiDien: '',
+    vaiTro: 'STAFF',
+    gioiTinh: 'Nam',
+    ngaySinh: '',
+    province: 'Vĩnh Phúc',
+    district: 'Thành phố Vĩnh Yên',
+    ward: 'Phường Tích Sơn',
+    street: 'TĐP Vĩnh Thịnh 1',
     trangThaiHoatDong: true
   };
   showModal.value = true;
 }
 
-function openEditModal(staff) {
+function openEditModal(s) {
   isEdit.value = true;
-  selectedStaffId.value = staff.id;
-  modalError.value = '';
   form.value = {
-    id: staff.id,
-    tenDangNhap: staff.tenDangNhap,
+    id: s.id,
+    hoTen: s.hoTen,
+    tenDangNhap: s.tenDangNhap,
+    email: s.email,
+    soDienThoai: s.soDienThoai,
     matKhau: '',
-    hoTen: staff.hoTen,
-    email: staff.email,
-    soDienThoai: staff.soDienThoai || '',
-    anhDaiDien: staff.anhDaiDien || '',
-    trangThaiHoatDong: staff.trangThaiHoatDong
+    anhDaiDien: s.anhDaiDien,
+    vaiTro: s.vaiTro === 'Admin' ? 'ADMIN' : 'STAFF',
+    gioiTinh: s.gioiTinh || 'Nam',
+    ngaySinh: '',
+    province: 'Vĩnh Phúc',
+    district: 'Thành phố Vĩnh Yên',
+    ward: 'Phường Tích Sơn',
+    street: 'TĐP Vĩnh Thịnh 1',
+    trangThaiHoatDong: s.trangThaiHoatDong
   };
   showModal.value = true;
 }
 
 function closeModal() {
   showModal.value = false;
-  form.value = {};
-  modalError.value = '';
 }
 
 async function submitForm() {
-  modalError.value = '';
-  
-  // Validations
-  const username = (form.value.tenDangNhap || '').trim();
-  if (!username) {
-    modalError.value = 'Tên đăng nhập không được để trống!';
-    return;
-  }
-  const usernamePattern = /^[a-zA-Z0-9_]{3,20}$/;
-  if (!usernamePattern.test(username)) {
-    modalError.value = 'Tên đăng nhập phải dài từ 3-20 ký tự, chỉ chứa chữ cái, số và dấu gạch dưới (_)';
-    return;
-  }
-  
-  if (!isEdit.value) {
-    const password = form.value.matKhau;
-    if (!password || password.length < 6) {
-      modalError.value = 'Mật khẩu bắt buộc và phải có ít nhất 6 ký tự!';
-      return;
-    }
-  } else {
-    const password = form.value.matKhau;
-    if (password && password.length < 6) {
-      modalError.value = 'Mật khẩu mới phải có ít nhất 6 ký tự!';
-      return;
-    }
-  }
-  
-  const fullname = (form.value.hoTen || '').trim();
-  if (!fullname) {
-    modalError.value = 'Họ và tên không được để trống!';
-    return;
-  }
-  if (fullname.length < 3) {
-    modalError.value = 'Họ và tên phải có ít nhất 3 ký tự!';
-    return;
-  }
-  
-  const emailVal = (form.value.email || '').trim();
-  if (!emailVal) {
-    modalError.value = 'Email liên hệ không được để trống!';
-    return;
-  }
-  const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-  if (!emailPattern.test(emailVal)) {
-    modalError.value = 'Email không đúng định dạng!';
-    return;
-  }
-  
-  const phone = (form.value.soDienThoai || '').trim();
-  if (phone) {
-    const phonePattern = /^(0[3|5|7|8|9])[0-9]{8}$/;
-    if (!phonePattern.test(phone)) {
-      modalError.value = 'Số điện thoại không hợp lệ (Phải là 10 số bắt đầu bằng 03/05/07/08/09)';
-      return;
-    }
-  }
-  
-  const avatar = (form.value.anhDaiDien || '').trim();
-  if (avatar) {
-    const urlPattern = /^(https?:\/\/)?([\w.-]+)+([\w\-_.~:/?#[\]@!$&'()*+,;=.]+)+$/;
-    if (!urlPattern.test(avatar)) {
-      modalError.value = 'Đường dẫn ảnh đại diện không hợp lệ!';
-      return;
-    }
-  }
-  
-  saving.value = true;
-  
   try {
+    const payload = {
+      hoTen: (form.value.hoTen || '').trim(),
+      tenDangNhap: (form.value.tenDangNhap || '').trim(),
+      email: (form.value.email || '').trim(),
+      soDienThoai: (form.value.soDienThoai || '').trim(),
+      matKhau: form.value.matKhau ? form.value.matKhau.trim() : undefined,
+      anhDaiDien: form.value.anhDaiDien ? form.value.anhDaiDien.trim() : null,
+      vaiTro: form.value.vaiTro || 'STAFF',
+      trangThaiHoatDong: Boolean(form.value.trangThaiHoatDong)
+    };
+
     if (isEdit.value) {
-      await staffService.updateStaff(selectedStaffId.value, form.value);
-      alert('Cập nhật nhân viên thành công!');
+      await staffService.updateStaff(form.value.id, payload);
+      alert('🎉 Cập nhật thông tin nhân viên thành công!');
     } else {
-      await staffService.createStaff(form.value);
-      alert('Thêm mới nhân viên thành công!');
+      if (!payload.matKhau) {
+        payload.matKhau = '123456';
+      }
+      await staffService.createStaff(payload);
+      alert('🎉 Tạo nhân viên mới thành công!');
     }
-    
+
+    // Broadcast real-time change
+    try {
+      const bc = new BroadcastChannel('admin_data_channel');
+      bc.postMessage({
+        type: 'STAFF_UPDATED',
+        id: form.value.id,
+        tenDangNhap: payload.tenDangNhap,
+        trangThaiHoatDong: payload.trangThaiHoatDong
+      });
+      bc.close();
+    } catch (e) {}
+
     closeModal();
     fetchStaffs();
   } catch (error) {
-    console.error('Lỗi lưu nhân viên:', error);
-    if (error.response && error.response.data && error.response.data.message) {
-      modalError.value = error.response.data.message;
-    } else {
-      modalError.value = 'Lỗi kết nối hoặc dữ liệu nhập không hợp lệ. Vui lòng kiểm tra lại.';
-    }
-  } finally {
-    saving.value = false;
+    console.error('Lỗi khi lưu nhân viên:', error);
+    alert(error.response?.data?.message || 'Không thể lưu thông tin nhân viên.');
   }
 }
 
-// Delete Staff
-async function deleteStaff(id) {
-  if (confirm('Bạn có chắc chắn muốn xóa nhân viên này không? Hành động này sẽ xóa tài khoản vĩnh viễn.')) {
-    try {
-      await staffService.deleteStaff(id);
-      fetchStaffs();
-      alert('Đã xóa tài khoản nhân viên thành công.');
-    } catch (error) {
-      console.error('Lỗi khi xóa nhân viên:', error);
-      alert('Không thể xóa nhân viên này! Nhân viên có thể đã phát sinh lịch sử giao dịch hoặc hóa đơn bán lẻ.');
+// Excel Export
+async function exportExcel() {
+  try {
+    const params = buildQueryParams();
+    params.page = 0;
+    params.size = 2000;
+
+    const response = await staffService.getStaffs(params);
+    const resData = response.data || response.value || response;
+    const exportList = resData.content || staffs.value;
+
+    if (!exportList || exportList.length === 0) {
+      alert('Không có dữ liệu nhân viên nào để xuất Excel!');
+      return;
     }
+
+    const excelData = exportList.map((s, idx) => ({
+      "STT": idx + 1,
+      "Mã NV": s.maNV || getStaffCode(s),
+      "Họ Và Tên": s.hoTen,
+      "Tên Đăng Nhập": s.tenDangNhap,
+      "Email": s.email,
+      "Giới Tính": s.gioiTinh || 'Nam',
+      "Số Điện Thoại": s.soDienThoai || 'Chưa cập nhật',
+      "Địa Chỉ": s.diaChi || 'TĐP Vĩnh Thịnh 1, Tích Sơn, Vĩnh Yên, Vĩnh Phúc',
+      "Vai Trò": s.vaiTro || 'Nhân viên',
+      "Trạng Thái": s.trangThaiHoatDong ? 'Hoạt động' : 'Ngừng hoạt động'
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(excelData);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Nhân Viên");
+    XLSX.writeFile(workbook, `Danh_Sach_Nhan_Vien_GOFIT_${new Date().toISOString().slice(0,10)}.xlsx`);
+  } catch (error) {
+    console.error('Lỗi khi xuất file Excel:', error);
+    alert('Không thể xuất file Excel. Vui lòng thử lại sau.');
   }
-}
-
-// Helpers
-function getInitials(name) {
-  if (!name) return 'NV';
-  const parts = name.trim().split(' ');
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
-}
-
-function handleAvatarError(e) {
-  e.target.style.display = 'none';
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return 'Chưa rõ';
-  const date = new Date(dateStr);
-  return date.toLocaleDateString('vi-VN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  });
 }
 </script>
 
@@ -533,212 +777,161 @@ function formatDate(dateStr) {
 .admin-staffs-page {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-}
-
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.page-title {
-  font-size: 1.8rem;
-  font-weight: 700;
+  gap: 1.25rem;
+  padding-bottom: 2rem;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   color: #1e293b;
 }
 
-.page-subtitle {
-  font-size: 0.9rem;
-  color: #64748b;
+/* Card Panel Base Styling */
+.card-panel {
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.04), 0 2px 6px -1px rgba(0, 0, 0, 0.02);
+  border: 1px solid #f1f5f9;
+  padding: 1.25rem 1.5rem;
 }
 
-.btn-primary-admin {
-  background-color: var(--accent-color);
-  color: white;
-  padding: 0.6rem 1.2rem;
-  font-weight: 600;
-  border-radius: 8px;
-  font-size: 0.9rem;
-  transition: all 0.2s ease;
-}
-
-.btn-primary-admin:hover {
-  background-color: var(--accent-hover);
-}
-
-/* Stats Cards Grid Layout */
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1.25rem;
-}
-
-@media (max-width: 640px) {
-  .stats-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.stat-card {
-  background-color: #ffffff;
-  border: 1px solid #e3e6f0;
-  border-radius: 12px;
-  padding: 1.25rem;
+.card-header, .panel-header-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02);
+  margin-bottom: 1.25rem;
 }
 
-.stat-info {
+.card-title-group {
   display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
+  align-items: center;
+  gap: 0.6rem;
 }
 
-.stat-label {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.stat-value {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #3a3b45;
-}
-
-.text-success {
-  color: var(--color-success) !important;
-}
-
-.text-danger {
-  color: var(--color-error) !important;
-}
-
-.stat-icon-wrapper {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  display: flex;
+.filter-icon-svg, .panel-icon-svg {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.2rem;
 }
 
-.stat-icon-wrapper.blue { background-color: rgba(78, 115, 223, 0.1); color: var(--accent-color); }
-.stat-icon-wrapper.green { background-color: rgba(28, 200, 138, 0.1); color: var(--color-success); }
-.stat-icon-wrapper.red { background-color: rgba(231, 74, 59, 0.1); color: var(--color-error); }
+.card-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #1e293b;
+  margin: 0;
+}
 
-/* Filter Card Panel */
-.filter-card {
-  background-color: #ffffff;
-  border: 1px solid #e3e6f0;
-  border-radius: 12px;
-  padding: 1rem 1.25rem;
+/* Filter Grid & Inputs */
+.filter-grid {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1.5rem;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.02);
-}
-
-@media (max-width: 768px) {
-  .filter-card {
-    flex-direction: column;
-    align-items: stretch;
-  }
-}
-
-.search-box {
-  position: relative;
-  flex-grow: 1;
-  max-width: 400px;
-}
-
-.search-icon-inline {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #a0aec0;
-}
-
-.filter-input-search {
-  width: 100%;
-  padding: 0.55rem 1rem 0.55rem 2.2rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  font-size: 0.88rem;
-  outline: none;
-  background-color: #f8f9fc;
-}
-
-.filter-input-search:focus {
-  border-color: var(--accent-color);
-  background-color: #ffffff;
-  box-shadow: 0 0 0 3px rgba(78,115,223,0.1);
-}
-
-.filter-actions {
-  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: 1rem;
 }
 
-.filter-group {
+.filter-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.filter-item.flex-1 {
+  flex: 1;
+  min-width: 250px;
+}
+
+.filter-item.min-w-160 {
+  min-width: 160px;
+}
+
+.form-control {
+  width: 100%;
+  padding: 0.6rem 0.85rem;
+  font-size: 0.875rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #0f172a;
+  transition: all 0.2s ease;
+  outline: none;
+}
+
+.form-control:focus {
+  border-color: #f43f5e;
+  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.12);
+}
+
+.search-input-wrapper {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
 }
 
-.filter-label {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #475569;
+.search-icon-svg {
+  position: absolute;
+  left: 0.8rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  z-index: 2;
 }
 
-.filter-select {
-  padding: 0.5rem 1rem;
-  border: 1px solid #cbd5e1;
+.search-input-wrapper .input-with-icon,
+.search-input-wrapper input.form-control,
+.input-with-icon {
+  padding-left: 2.6rem !important;
+}
+
+.filter-actions-group {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: auto;
+}
+
+.btn-filter-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.58rem 1.1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
   border-radius: 8px;
-  font-size: 0.85rem;
-  outline: none;
-  background-color: #ffffff;
   cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+  background: transparent;
 }
 
-/* Staffs Table Grid styling */
-.staffs-panel {
-  background-color: #ffffff;
-  border: 1px solid #e3e6f0;
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+.btn-outline-danger {
+  border: 1px solid #fecdd3;
+  color: #e11d48;
 }
 
-.loading-state {
-  text-align: center;
-  padding: 4rem 2rem;
-  color: #64748b;
+.btn-outline-danger:hover {
+  background-color: #fff1f2;
 }
 
-.spinner {
-  width: 32px;
-  height: 32px;
-  border: 3px solid #f1f5f9;
-  border-top-color: var(--accent-color);
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-  margin: 0 auto 1rem;
+.btn-outline-rose {
+  border: 1px solid #fecdd3;
+  color: #e11d48;
 }
 
-@keyframes spin {
-  to { transform: rotate(360deg); }
+.btn-outline-rose:hover {
+  background-color: #fff1f2;
 }
 
+.btn-solid-red {
+  background-color: #ef4444;
+  color: #ffffff;
+  border: none;
+  font-weight: 600;
+}
+
+.btn-solid-red:hover {
+  background-color: #dc2626;
+}
+
+/* Staffs Table */
 .table-wrapper {
   overflow-x: auto;
 }
@@ -746,439 +939,407 @@ function formatDate(dateStr) {
 .staffs-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
-}
-
-.staffs-table th, .staffs-table td {
-  padding: 0.85rem 1.25rem;
   text-align: left;
-  border-bottom: 1px solid #f1f5f9;
 }
 
 .staffs-table th {
-  background-color: #f8f9fc;
+  padding: 0.85rem 0.9rem;
+  font-size: 0.825rem;
+  font-weight: 600;
   color: #64748b;
-  font-weight: 700;
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  border-bottom: 2px solid #f1f5f9;
+  white-space: nowrap;
 }
 
-.col-id { width: 70px; }
-.col-status { width: 140px; }
-.col-actions { width: 140px; text-align: right; }
-.col-actions-cell { text-align: right; }
-
-/* Staff Info cell with avatar */
-.staff-info-cell {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.staff-avatar {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  overflow: hidden;
-  background-color: #eaecf8;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  border: 1px solid #cbd5e1;
-}
-
-.staff-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.avatar-placeholder {
-  font-weight: 700;
-  color: var(--accent-color);
-  font-size: 0.85rem;
-}
-
-.staff-name {
-  font-size: 0.9rem;
-}
-
-.staff-username {
-  font-size: 0.75rem;
-}
-
-.text-dark { color: #1e293b; }
-.font-bold { font-weight: 600; }
-.text-muted { color: var(--text-muted); }
-.text-sm { font-size: 0.75rem; }
-
-/* Switch design */
-.switch {
-  position: relative;
-  display: inline-block;
-  width: 32px;
-  height: 18px;
+.staffs-table td {
+  padding: 0.9rem;
+  font-size: 0.875rem;
+  color: #334155;
+  border-bottom: 1px solid #f8fafc;
   vertical-align: middle;
 }
 
-.switch input { 
-  opacity: 0;
-  width: 0;
-  height: 0;
+.staff-row:hover td {
+  background-color: #f8fafc;
 }
 
-.slider {
-  position: absolute;
-  cursor: pointer;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: #cbd5e1;
-  transition: .2s;
-}
-
-.slider:before {
-  position: absolute;
-  content: "";
-  height: 12px;
-  width: 12px;
-  left: 3px;
-  bottom: 3px;
-  background-color: white;
-  transition: .2s;
-}
-
-input:checked + .slider {
-  background-color: var(--color-success);
-}
-
-input:checked + .slider:before {
-  transform: translateX(14px);
-}
-
-.slider.round {
-  border-radius: 34px;
-}
-
-.slider.round:before {
-  border-radius: 50%;
-}
-
-.status-label-inline {
-  font-size: 0.75rem;
-  margin-left: 0.4rem;
-  font-weight: 600;
-}
-
-.status-label-inline.active { color: var(--color-success); }
-.status-label-inline.inactive { color: var(--color-error); }
-
-.empty-row {
-  text-align: center;
-  padding: 3rem !important;
+.col-stt-val {
+  font-weight: 500;
   color: #94a3b8;
 }
 
-/* Actions buttons styling */
-.btn-action {
-  padding: 0.35rem 0.65rem;
-  border-radius: 6px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  margin-left: 0.3rem;
-  transition: all 0.15s ease;
-}
-
-.btn-action.edit {
-  background-color: rgba(78, 115, 223, 0.1);
-  color: var(--accent-color);
-}
-
-.btn-action.edit:hover {
-  background-color: var(--accent-color);
-  color: white;
-}
-
-.btn-action.delete {
-  background-color: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
-}
-
-.btn-action.delete:hover {
-  background-color: #ef4444;
-  color: white;
-}
-
-/* Pagination control */
-.pagination {
-  padding: 1rem 1.25rem;
-  border-top: 1px solid #f1f5f9;
+.avatar-cell {
+  width: 38px;
+  height: 38px;
   display: flex;
-  justify-content: flex-end;
   align-items: center;
-  gap: 1rem;
+  justify-content: center;
 }
 
-.pagination-btn {
-  background-color: #ffffff;
-  border: 1px solid #cbd5e1;
+.avatar-img {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid #e2e8f0;
+}
+
+.avatar-placeholder {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background-color: #e2e8f0;
   color: #475569;
-  padding: 0.35rem 0.8rem;
-  border-radius: 6px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
+  font-weight: bold;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.pagination-btn:hover:not(:disabled) {
+.staff-code-badge {
+  display: inline-block;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.8rem;
+  border-radius: 6px;
   background-color: #f1f5f9;
   color: #1e293b;
 }
 
-.pagination-btn:disabled {
-  opacity: 0.5;
+.staff-name-block {
+  display: flex;
+  flex-direction: column;
+}
+
+.col-address-val {
+  max-width: 250px;
+  white-space: normal;
+  line-height: 1.35;
+  color: #475569;
+}
+
+/* Role Badges */
+.role-badge {
+  display: inline-block;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: 6px;
+}
+
+.role-admin {
+  background-color: #f3e8ff;
+  color: #7e22ce;
+}
+
+.role-staff {
+  background-color: #f1f5f9;
+  color: #475569;
+}
+
+/* Status Pills */
+.status-pill {
+  display: inline-block;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.st-active {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+
+.st-inactive {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+/* Action Circle Buttons */
+.actions-group-inline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.btn-action-circle {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.btn-action-circle:hover {
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.btn-power-active {
+  color: #ef4444;
+}
+
+.btn-power-active:hover {
+  background-color: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.btn-power-inactive {
+  color: #22c55e;
+}
+
+.btn-power-inactive:hover {
+  background-color: #f0fdf4;
+  border-color: #86efac;
+}
+
+/* Pagination Footer */
+.table-pagination-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 1.25rem;
+  margin-top: 0.5rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.pagination-left {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  font-size: 0.875rem;
+}
+
+.page-size-selector {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.select-pagesize {
+  padding: 0.3rem 0.5rem;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  font-size: 0.85rem;
+  outline: none;
+}
+
+.pagination-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pg-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.pg-btn:hover:not(:disabled) {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.pg-btn:disabled {
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
-.pagination-info {
-  font-size: 0.82rem;
-  color: #64748b;
+.pg-number {
+  font-size: 0.875rem;
   font-weight: 500;
+  color: #475569;
+  padding: 0 0.4rem;
 }
 
-/* Modal Overlay & Card design */
+.refresh-btn {
+  margin-left: 0.25rem;
+}
+
+/* Floating FAB Container */
+.floating-fab-container {
+  position: fixed;
+  bottom: 2rem;
+  right: 2rem;
+  z-index: 99;
+}
+
+.fab-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background-color: #ef4444;
+  color: #ffffff;
+  border: none;
+  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.fab-btn:hover {
+  transform: scale(1.08);
+  background-color: #dc2626;
+}
+
+/* Empty State & Spinner */
+.empty-state {
+  text-align: center;
+  padding: 3rem 1rem;
+}
+
+.empty-icon-svg {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+.loading-state {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: #64748b;
+}
+
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid #f3f3f3;
+  border-top: 3px solid #ef4444;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin: 0 auto 0.75rem auto;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Modals */
 .modal-overlay {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(15, 23, 42, 0.3);
+  background-color: rgba(15, 23, 42, 0.5);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
-  animation: fadeIn 0.2s ease;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  z-index: 999;
+  padding: 1rem;
 }
 
 .modal-card {
-  background-color: #ffffff;
-  border-radius: 14px;
+  background: #ffffff;
+  border-radius: 16px;
   width: 100%;
-  max-width: 550px;
-  box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04);
+  max-width: 540px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
   overflow: hidden;
-  animation: scaleIn 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-@keyframes scaleIn {
-  from { transform: scale(0.95); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
+.modal-card.modal-large {
+  max-width: 860px;
 }
 
 .modal-header {
-  padding: 1.2rem 1.5rem;
+  padding: 1.25rem 1.5rem;
   border-bottom: 1px solid #f1f5f9;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background-color: #f8fafc;
 }
 
 .modal-header h3 {
   font-size: 1.1rem;
   font-weight: 700;
-  color: #1e293b;
+  margin: 0;
+  color: #0f172a;
 }
 
 .close-modal-btn {
-  background: transparent;
+  background: none;
+  border: none;
   font-size: 1.5rem;
   color: #94a3b8;
-  font-weight: bold;
+  cursor: pointer;
 }
 
-.close-modal-btn:hover {
-  color: #475569;
+.staff-modal-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .modal-body {
   padding: 1.5rem;
-  max-height: 400px;
   overflow-y: auto;
+  flex: 1;
+  min-height: 0;
 }
 
-.modal-error {
-  background-color: #fef2f2;
-  color: #991b1b;
-  padding: 0.75rem 1rem;
-  border-radius: 8px;
-  margin-bottom: 1.2rem;
-  font-size: 0.82rem;
-  font-weight: 500;
+.toggle-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
-.form-grid-modal {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-}
-
-@media (max-width: 480px) {
-  .form-grid-modal {
-    grid-template-columns: 1fr;
-  }
-}
-
-.form-group {
-  margin-bottom: 1rem;
-}
-
-.form-label {
-  display: block;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: #475569;
-  margin-bottom: 0.35rem;
-}
-
-.form-label.required::after {
-  content: ' *';
-  color: #ef4444;
-}
-
-.form-input {
-  width: 100%;
-  padding: 0.55rem 0.8rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  font-size: 0.88rem;
-  outline: none;
-  background-color: #ffffff;
-  color: #334155;
-}
-
-.form-input:focus {
-  border-color: var(--accent-color);
-  box-shadow: 0 0 0 3px rgba(78, 115, 223, 0.12);
-}
-
-.form-input:disabled {
-  background-color: #f1f5f9;
-  color: #64748b;
-  cursor: not-allowed;
-}
-
-/* Custom checkbox inside modal */
-.checkbox-group-modal {
-  margin-top: 1rem;
-  margin-bottom: 0.5rem;
-}
-
-.checkbox-container {
-  display: block;
-  position: relative;
-  padding-left: 28px;
-  cursor: pointer;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #334155;
-  user-select: none;
-}
-
-.checkbox-container input {
-  position: absolute;
-  opacity: 0;
-  cursor: pointer;
-  height: 0;
-  width: 0;
-}
-
-.checkmark {
-  position: absolute;
-  top: 1px;
-  left: 0;
-  height: 18px;
-  width: 18px;
-  background-color: #eee;
-  border-radius: 4px;
-}
-
-.checkbox-container:hover input ~ .checkmark {
-  background-color: #ccc;
-}
-
-.checkbox-container input:checked ~ .checkmark {
-  background-color: var(--accent-color);
-}
-
-.checkmark:after {
-  content: "";
-  position: absolute;
-  display: none;
-}
-
-.checkbox-container input:checked ~ .checkmark:after {
-  display: block;
-}
-
-.checkbox-container .checkmark:after {
-  left: 6px;
-  top: 2px;
-  width: 5px;
-  height: 10px;
-  border: solid white;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
-
-/* Modal Footer */
 .modal-footer {
   padding: 1rem 1.5rem;
   border-top: 1px solid #f1f5f9;
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
-  background-color: #f8fafc;
+  flex-shrink: 0;
+  background-color: #ffffff;
 }
 
 .btn-modal-cancel {
-  background-color: #e2e8f0;
-  color: #475569;
-  padding: 0.5rem 1.2rem;
-  font-weight: 600;
+  padding: 0.5rem 1rem;
   border-radius: 8px;
-  font-size: 0.85rem;
-}
-
-.btn-modal-cancel:hover {
-  background-color: #cbd5e1;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  cursor: pointer;
 }
 
 .btn-modal-submit {
-  background-color: var(--accent-color);
-  color: white;
-  padding: 0.5rem 1.5rem;
-  font-weight: 600;
+  padding: 0.5rem 1.25rem;
   border-radius: 8px;
-  font-size: 0.85rem;
+  border: none;
+  background: #ef4444;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.btn-modal-submit:hover:not(:disabled) {
-  background-color: var(--accent-hover);
-}
-
-.btn-modal-submit:disabled {
-  opacity: 0.7;
+.btn-delete:hover {
+  background-color: #fee2e2 !important;
+  border-color: #fca5a5 !important;
 }
 </style>

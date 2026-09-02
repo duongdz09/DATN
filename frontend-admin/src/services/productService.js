@@ -9,6 +9,13 @@ export const getProducts = (params) => {
 };
 
 /**
+ * Lấy số liệu thống kê tổng quan sản phẩm (tổng SP, tồn kho, sắp hết hàng, v.v.)
+ */
+export const getProductStatistics = () => {
+  return api.get('/admin/products/statistics');
+};
+
+/**
  * Chi tiết sản phẩm theo ID
  * @param {number|string} id ID sản phẩm
  */

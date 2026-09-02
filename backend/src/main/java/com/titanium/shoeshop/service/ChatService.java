@@ -22,9 +22,13 @@ public interface ChatService {
 
     public List<KenhChat> getAllOpenChannels();
 
+    public List<KenhChat> getAllChannels();
+
     public KenhChat takeOverChannel(Long channelId, Long staffId);
 
     public KenhChat releaseChannel(Long channelId);
+
+    public KenhChat closeChannel(Long channelId);
 
     public List<TinNhanChat> sendAdminMessage(Long channelId, Long staffId, String text);
 

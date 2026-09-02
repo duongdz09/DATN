@@ -45,4 +45,6 @@ public class VoucherRequest {
 
     @NotNull(message = "Trạng thái không được để trống")
     private Integer trangThai; // 1: Active, 0: Disabled
+
+    private String hangThanhVienApDung; // ALL, BRONZE, SILVER, GOLD, DIAMOND
 }

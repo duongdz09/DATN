@@ -51,4 +51,24 @@ const router = createRouter({
   routes,
 });
 
+router.beforeEach((to, from, next) => {
+  const userStr = localStorage.getItem('user');
+  if (userStr) {
+    try {
+      const user = JSON.parse(userStr);
+      if (user && (user.trangThaiHoatDong === false || user.trangThaiHoatDong === 0)) {
+        localStorage.removeItem('user');
+        localStorage.removeItem('token');
+        if (to.path === '/checkout' || to.path === '/account') {
+          alert('⚠️ Tài khoản của bạn hiện đang bị KHÓA hoặc NGỪNG HOẠT ĐỘNG bởi quản trị viên. Không thể truy cập!');
+          return next('/login');
+        }
+      }
+    } catch (e) {
+      console.warn('Lỗi parse user trong navigation guard:', e);
+    }
+  }
+  next();
+});
+
 export default router;

@@ -35,10 +35,13 @@ public class DataInitializer implements CommandLineRunner {
     private final HoaDonRepository hoaDonRepository;
     private final HoaDonChiTietRepository hoaDonChiTietRepository;
     private final VoucherRepository voucherRepository;
-    private final DoiTraHangRepository doiTraHangRepository;
     private final NhaCungCapRepository nhaCungCapRepository;
     private final PhieuNhapKhoRepository phieuNhapKhoRepository;
     private final PhieuNhapKhoChiTietRepository phieuNhapKhoChiTietRepository;
+    private final KenhChatRepository kenhChatRepository;
+    private final TinNhanChatRepository tinNhanChatRepository;
+    private final CaLamViecRepository caLamViecRepository;
+    private final DiaChiKhachHangRepository diaChiKhachHangRepository;
 
     @Override
     @Transactional
@@ -159,9 +162,6 @@ public class DataInitializer implements CommandLineRunner {
         if (danhMucRepository.findByTenDanhMuc("Giày Sneaker").isEmpty()) {
             danhMucRepository.save(DanhMuc.builder().tenDanhMuc("Giày Sneaker").duongDanTinh("giay-sneaker").build());
         }
-        if (danhMucRepository.findByTenDanhMuc("Giày Lười").isEmpty()) {
-            danhMucRepository.save(DanhMuc.builder().tenDanhMuc("Giày Lười").duongDanTinh("giay-luoi").build());
-        }
         if (danhMucRepository.findByTenDanhMuc("Giày Trail").isEmpty()) {
             danhMucRepository.save(DanhMuc.builder().tenDanhMuc("Giày Trail").duongDanTinh("giay-trail").build());
         }
@@ -170,42 +170,45 @@ public class DataInitializer implements CommandLineRunner {
         }
 
         // 3. Seed DeGiay (Soles)
-        if (deGiayRepository.count() == 0) {
-            deGiayRepository.save(DeGiay.builder().tenDeGiay("Đế Cao Su").build());
-            deGiayRepository.save(DeGiay.builder().tenDeGiay("Đế Phylon").build());
-            deGiayRepository.save(DeGiay.builder().tenDeGiay("Đế Carbon").build());
-            deGiayRepository.save(DeGiay.builder().tenDeGiay("Đế TPU").build());
+        List<String> solesToSeed = Arrays.asList("Đế Cao Su", "Đế Phylon", "Đế Carbon", "Đế TPU");
+        for (String soleName : solesToSeed) {
+            if (deGiayRepository.findAll().stream().noneMatch(s -> s.getTenDeGiay().equalsIgnoreCase(soleName))) {
+                deGiayRepository.save(DeGiay.builder().tenDeGiay(soleName).build());
+            }
         }
 
         // 4. Seed ChatLieu (Materials)
-        if (chatLieuRepository.count() == 0) {
-            chatLieuRepository.save(ChatLieu.builder().tenChatLieu("Da Thật").build());
-            chatLieuRepository.save(ChatLieu.builder().tenChatLieu("Vải Lưới (Mesh)").build());
-            chatLieuRepository.save(ChatLieu.builder().tenChatLieu("Da Lộn (Suede)").build());
-            chatLieuRepository.save(ChatLieu.builder().tenChatLieu("Canvas").build());
+        List<String> matsToSeed = Arrays.asList("Da Thật", "Vải Lưới (Mesh)", "Da Lộn (Suede)", "Canvas");
+        for (String matName : matsToSeed) {
+            if (chatLieuRepository.findAll().stream().noneMatch(m -> m.getTenChatLieu().equalsIgnoreCase(matName))) {
+                chatLieuRepository.save(ChatLieu.builder().tenChatLieu(matName).build());
+            }
         }
 
         // 5. Seed CoGiay (Collar Heights)
-        if (coGiayRepository.count() == 0) {
-            coGiayRepository.save(CoGiay.builder().tenCoGiay("Cổ Thấp (Low-top)").build());
-            coGiayRepository.save(CoGiay.builder().tenCoGiay("Cổ Trung (Mid-top)").build());
-            coGiayRepository.save(CoGiay.builder().tenCoGiay("Cổ Cao (High-top)").build());
+        List<String> collarsToSeed = Arrays.asList("Cổ Thấp (Low-top)", "Cổ Trung (Mid-top)", "Cổ Cao (High-top)");
+        for (String collarName : collarsToSeed) {
+            if (coGiayRepository.findAll().stream().noneMatch(c -> c.getTenCoGiay().equalsIgnoreCase(collarName))) {
+                coGiayRepository.save(CoGiay.builder().tenCoGiay(collarName).build());
+            }
         }
 
         // 6. Seed KichCo (Sizes)
-        if (kichCoRepository.count() == 0) {
-            for (int size : Arrays.asList(38, 39, 40, 41, 42, 43)) {
+        for (int size : Arrays.asList(38, 39, 40, 41, 42, 43)) {
+            if (kichCoRepository.findByGiaTri(size).isEmpty()) {
                 kichCoRepository.save(KichCo.builder().giaTri(size).build());
             }
         }
 
         // 7. Seed MauSac (Colors)
-        if (mauSacRepository.count() == 0) {
-            mauSacRepository.save(MauSac.builder().tenMau("Trắng").maHex("#FFFFFF").build());
-            mauSacRepository.save(MauSac.builder().tenMau("Đen").maHex("#000000").build());
-            mauSacRepository.save(MauSac.builder().tenMau("Đỏ").maHex("#FF0000").build());
-            mauSacRepository.save(MauSac.builder().tenMau("Xanh Dương").maHex("#0000FF").build());
-            mauSacRepository.save(MauSac.builder().tenMau("Xám").maHex("#808080").build());
+        List<String> colorsToSeed = Arrays.asList("Trắng", "Đen", "Đỏ", "Xanh Dương", "Xám");
+        List<String> hexCodes = Arrays.asList("#FFFFFF", "#000000", "#FF0000", "#0000FF", "#808080");
+        for (int i = 0; i < colorsToSeed.size(); i++) {
+            String colorName = colorsToSeed.get(i);
+            String hex = hexCodes.get(i);
+            if (mauSacRepository.findByTenMau(colorName).isEmpty()) {
+                mauSacRepository.save(MauSac.builder().tenMau(colorName).maHex(hex).build());
+            }
         }
 
         // 8. Seed SanPham & SanPhamChiTiet
@@ -236,10 +239,7 @@ public class DataInitializer implements CommandLineRunner {
                         .gioiTinh(GioiTinh.NAM)
                         .build();
                 sp1 = sanPhamRepository.save(sp1);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp1).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Cortez Shoes/NIKE+CORTEZ (1).avif").laAnhChinh(true).thuTuHienThi(1).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đỏ")).findFirst().get()).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp1).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Cortez Shoes/NIKE+CORTEZ (2).avif").laAnhChinh(false).thuTuHienThi(2).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp1).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Cortez Shoes/NIKE+CORTEZ (3).avif").laAnhChinh(false).thuTuHienThi(3).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp1).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Cortez Shoes/NIKE+CORTEZ.avif").laAnhChinh(false).thuTuHienThi(4).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp1).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/giay-sneaker/AIR+FORCE+1+'07+LV8.avif").laAnhChinh(true).thuTuHienThi(1).build());
 
                 // Add variants sp1
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp1).maSku("NKE-AM90-RED-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đỏ")).findFirst().get()).giaNiemYet(new BigDecimal("2800000")).giaBan(new BigDecimal("2500000")).giaNhap(new BigDecimal("1500000")).soLuongTon(15).mucTonKhoToiThieu(5).build());
@@ -265,10 +265,7 @@ public class DataInitializer implements CommandLineRunner {
                         .gioiTinh(GioiTinh.NU)
                         .build();
                 sp2 = sanPhamRepository.save(sp2);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp2).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/adidasOriginals/GIAY_JAPAN_trang_KJ2424_HM4_hover.avif").laAnhChinh(true).thuTuHienThi(1).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp2).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/adidasOriginals/iwp_ori_samba_desktop_341f359451.avif").laAnhChinh(false).thuTuHienThi(2).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp2).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/adidasOriginals/iwp_ori_spezial_desktop_e59c2a2c1e.avif").laAnhChinh(false).thuTuHienThi(3).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp2).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/adidasOriginals/iwp_ori_sstr_desktop_fbcb3686de.avif").laAnhChinh(false).thuTuHienThi(4).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp2).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/giay-chay-bo/Giay_Chay_Bo_Trail_Terrex_Agravic_Speed_Ultra_2_trang_JS3534_HM1.avif").laAnhChinh(true).thuTuHienThi(1).build());
 
                 // Add variants sp2
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp2).maSku("ADI-UB22-WHT-39").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 39).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("4500000")).giaBan(new BigDecimal("3900000")).giaNhap(new BigDecimal("2300000")).soLuongTon(8).mucTonKhoToiThieu(3).build());
@@ -293,9 +290,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp3 = sanPhamRepository.save(sp3);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp3).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Puma/GiayChayBo/Deviate-Pure-NITRO™-Running-Shoes-Men (1).avif").laAnhChinh(true).thuTuHienThi(1).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp3).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Puma/GiayChayBo/Deviate-Pure-NITRO™-Running-Shoes-Men (2).avif").laAnhChinh(false).thuTuHienThi(2).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp3).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Puma/GiayChayBo/Deviate-Pure-NITRO™-Running-Shoes-Men (3).avif").laAnhChinh(false).thuTuHienThi(3).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp3).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Puma/giay-sneaker/Giày-Thể-Thao-Homura-OG+-Unisex.avif").laAnhChinh(true).thuTuHienThi(1).build());
 
                 // Add variants sp3
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp3).maSku("PMA-CALI-WHT-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("2200000")).giaBan(new BigDecimal("1950000")).giaNhap(new BigDecimal("1150000")).soLuongTon(20).mucTonKhoToiThieu(5).build());
@@ -319,9 +314,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp4 = sanPhamRepository.save(sp4);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp4).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Puma/GiayChayBo/Deviate-Pure-NITRO™-Running-Shoes-Men (4).avif").laAnhChinh(true).thuTuHienThi(1).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp4).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Puma/GiayChayBo/Deviate-Pure-NITRO™-Running-Shoes-Men.avif").laAnhChinh(false).thuTuHienThi(2).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp4).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Puma/GIÀY BÓNG RỔ/Giày-Bóng-Rổ-All-Pro-NITRO™-2-Elite-Unisex.avif").laAnhChinh(false).thuTuHienThi(3).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp4).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Biti's Hunter/giay-sneaker/hsm009300xld__1__1527123d74094930aa1802d96480e5bb_large.webp").laAnhChinh(true).thuTuHienThi(1).build());
 
                 // Add variants sp4
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp4).maSku("BTS-HTS-BLK-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("950000")).giaBan(new BigDecimal("850000")).giaNhap(new BigDecimal("500000")).soLuongTon(30).mucTonKhoToiThieu(10).build());
@@ -345,10 +338,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp5 = sanPhamRepository.save(sp5);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp5).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Cortez Shoes/W+NIKE+CORTEZ.avif").laAnhChinh(true).thuTuHienThi(1).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp5).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Air Force 1/AIR+FORCE+1+'07+LV8 (1).avif").laAnhChinh(false).thuTuHienThi(2).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp5).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Air Force 1/AIR+FORCE+1+'07+LV8+SPORT.avif").laAnhChinh(false).thuTuHienThi(3).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp5).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Air Force 1/AIR+FORCE+1+'07+LV8.avif").laAnhChinh(false).thuTuHienThi(4).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp5).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/giay-chay-bo/W+NIKE+STRUCTURE+26.avif").laAnhChinh(true).thuTuHienThi(1).build());
 
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp5).maSku("NKE-PEG39-WHT-39").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 39).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("3500000")).giaBan(new BigDecimal("2950000")).giaNhap(new BigDecimal("1800000")).soLuongTon(15).mucTonKhoToiThieu(5).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp5).maSku("NKE-PEG39-BLK-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("3500000")).giaBan(new BigDecimal("2950000")).giaNhap(new BigDecimal("1800000")).soLuongTon(10).mucTonKhoToiThieu(5).build());
@@ -373,9 +363,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp6 = sanPhamRepository.save(sp6);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp6).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Air Force 1/AIR+FORCE+1+LOW+RETRO+PRM+ESS.avif").laAnhChinh(true).thuTuHienThi(1).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp6).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Air Force 1/W+AIR+FORCE+1+'07.avif").laAnhChinh(false).thuTuHienThi(2).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp6).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Dunk Shoes/NIKE+DUNK+LOW+LV8+STR+JKT+(GS) (1).avif").laAnhChinh(false).thuTuHienThi(3).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp6).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/giay-trail/W+NIKE+ACG+PEGASUS+TRAIL.avif").laAnhChinh(true).thuTuHienThi(1).build());
 
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp6).maSku("NKE-TRL4-GRY-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Xám")).findFirst().get()).giaNiemYet(new BigDecimal("3800000")).giaBan(new BigDecimal("3200000")).giaNhap(new BigDecimal("1900000")).soLuongTon(12).mucTonKhoToiThieu(5).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp6).maSku("NKE-TRL4-BLK-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("3800000")).giaBan(new BigDecimal("3200000")).giaNhap(new BigDecimal("1900000")).soLuongTon(18).mucTonKhoToiThieu(5).build());
@@ -399,9 +387,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp7 = sanPhamRepository.save(sp7);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp7).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Salomon/Giày Outdoor/giay-hiking-nam-salomon-shoes-x-ultra-alpine-gtx-l47686200__1__6244207c4f504d28a33d1b653b963017_medium.webp").laAnhChinh(true).thuTuHienThi(1).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp7).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Salomon/Giày Outdoor/omon-nam-genesis-mid-gore-tex-dark-navy-spellbound-alloy-l45409300__1__01e1d3f27b3847448bd2df0dae23bd84_medium.webp").laAnhChinh(false).thuTuHienThi(2).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp7).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Salomon/Giày Outdoor/omon-nam-x-ultra-5-mid-gore-tex-black-asphalt-castlerock-l47754200__1__76cb979f5d0d413c92db63858861df02_medium.webp").laAnhChinh(false).thuTuHienThi(3).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp7).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Salomon/giay-trail/giay-chay-bo-dia-hinh-nam-salomon-speedcross-6-l47465300__1__7ca20dc9cce54cf1bb0962ac43137044_1024x1024.webp").laAnhChinh(true).thuTuHienThi(1).build());
 
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp7).maSku("SLM-SC6-BLK-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("4200000")).giaBan(new BigDecimal("3600000")).giaNhap(new BigDecimal("2100000")).soLuongTon(15).mucTonKhoToiThieu(3).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp7).maSku("SLM-SC6-GRY-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Xám")).findFirst().get()).giaNiemYet(new BigDecimal("4200000")).giaBan(new BigDecimal("3500000")).giaNhap(new BigDecimal("2100000")).soLuongTon(10).mucTonKhoToiThieu(3).build());
@@ -424,10 +410,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp8 = sanPhamRepository.save(sp8);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp8).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Dunk Shoes/NIKE+DUNK+LOW+LV8+STR+JKT+(GS).avif").laAnhChinh(true).thuTuHienThi(1).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp8).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Dunk Shoes/NIKE+DUNK+LOW+RETRO+PRM.avif").laAnhChinh(false).thuTuHienThi(2).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp8).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Dunk Shoes/NIKE+DUNK+LOW+RETRO.avif").laAnhChinh(false).thuTuHienThi(3).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp8).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Dunk Shoes/WMNS+NIKE+DUNK+LOW.avif").laAnhChinh(false).thuTuHienThi(4).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp8).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/giay-tap-luyen/NIKE+FREE+METCON+7.avif").laAnhChinh(true).thuTuHienThi(1).build());
 
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp8).maSku("NKE-MET8-BLK-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("3900000")).giaBan(new BigDecimal("3350000")).giaNhap(new BigDecimal("2000000")).soLuongTon(20).mucTonKhoToiThieu(5).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp8).maSku("NKE-MET8-WHT-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("3900000")).giaBan(new BigDecimal("3350000")).giaNhap(new BigDecimal("2000000")).soLuongTon(15).mucTonKhoToiThieu(5).build());
@@ -451,9 +434,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp9 = sanPhamRepository.save(sp9);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp9).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Reebok/Basketball/100256186_SLC_eCom.webp").laAnhChinh(true).thuTuHienThi(1).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp9).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Reebok/Basketball/100256188_SLC_eCom.webp").laAnhChinh(false).thuTuHienThi(2).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp9).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Reebok/Basketball/100262063_SLC_eCom.webp").laAnhChinh(false).thuTuHienThi(3).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp9).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Reebok/giay-tap-luyen/100262811_SLC_eCom.webp").laAnhChinh(true).thuTuHienThi(1).build());
 
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp9).maSku("RBK-NNO3-WHT-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("3600000")).giaBan(new BigDecimal("3100000")).giaNhap(new BigDecimal("1800000")).soLuongTon(14).mucTonKhoToiThieu(3).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp9).maSku("RBK-NNO3-BLK-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("3600000")).giaBan(new BigDecimal("2990000")).giaNhap(new BigDecimal("1800000")).soLuongTon(8).mucTonKhoToiThieu(3).build());
@@ -476,9 +457,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp10 = sanPhamRepository.save(sp10);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp10).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Vomero Plus Shoes/W+NIKE+VOMERO+PLUS+KH.avif").laAnhChinh(true).thuTuHienThi(1).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp10).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Vomero Plus Shoes/W+NIKE+VOMERO+PLUS+SE.avif").laAnhChinh(false).thuTuHienThi(2).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp10).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Vomero Plus Shoes/W+NIKE+VOMERO+PLUS.avif").laAnhChinh(false).thuTuHienThi(3).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp10).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/giay-chay-bo/W+NIKE+STRUCTURE+26.avif").laAnhChinh(true).thuTuHienThi(1).build());
 
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp10).maSku("NKE-PEG40-WHT-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("3800000")).giaBan(new BigDecimal("3400000")).giaNhap(new BigDecimal("2000000")).soLuongTon(15).mucTonKhoToiThieu(3).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp10).maSku("NKE-PEG40-BLK-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("3800000")).giaBan(new BigDecimal("3400000")).giaNhap(new BigDecimal("2000000")).soLuongTon(10).mucTonKhoToiThieu(3).build());
@@ -501,9 +480,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp11 = sanPhamRepository.save(sp11);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp11).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/sportswear/advantage_c840e3d962.avif").laAnhChinh(true).thuTuHienThi(1).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp11).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/sportswear/cloudfoam_4e43ed3ec3.avif").laAnhChinh(false).thuTuHienThi(2).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp11).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/sportswear/grand_court_ff2e09be05.avif").laAnhChinh(false).thuTuHienThi(3).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp11).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/giay-chay-bo/Giay_Chay_Bo_Trail_Terrex_Agravic_Speed_Ultra_2_trang_JS3534_HM1.avif").laAnhChinh(true).thuTuHienThi(1).build());
 
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp11).maSku("ADI-PB23-RED-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đỏ")).findFirst().get()).giaNiemYet(new BigDecimal("2900000")).giaBan(new BigDecimal("2500000")).giaNhap(new BigDecimal("1400000")).soLuongTon(20).mucTonKhoToiThieu(3).build());
             }
@@ -525,10 +502,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp12 = sanPhamRepository.save(sp12);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp12).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Cortez Shoes/NIKE+CORTEZ (1).avif").laAnhChinh(true).thuTuHienThi(1).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp12).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Cortez Shoes/NIKE+CORTEZ (2).avif").laAnhChinh(false).thuTuHienThi(2).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp12).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Cortez Shoes/NIKE+CORTEZ (3).avif").laAnhChinh(false).thuTuHienThi(3).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp12).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Cortez Shoes/NIKE+CORTEZ.avif").laAnhChinh(false).thuTuHienThi(4).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp12).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/giay-trail/W+NIKE+ACG+PEGASUS+TRAIL.avif").laAnhChinh(true).thuTuHienThi(1).build());
 
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp12).maSku("NKE-GTX4-BLK-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("4500000")).giaBan(new BigDecimal("3900000")).giaNhap(new BigDecimal("2400000")).soLuongTon(12).mucTonKhoToiThieu(3).build());
             }
@@ -550,9 +524,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp13 = sanPhamRepository.save(sp13);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp13).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Salomon/Giày Outdoor/salomon-nu-x-ultra-5-gtx-giay-hiking-iron-shadow-gray-l49140300__1__641b4d3130f94fb388c34a472780cb71_medium.webp").laAnhChinh(true).thuTuHienThi(1).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp13).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Salomon/Road Running/giay-chay-bo-dia-hinh-nam-salomon-speedcross-6-l47465300__1__7ca20dc9cce54cf1bb0962ac43137044_medium.webp").laAnhChinh(false).thuTuHienThi(2).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp13).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Salomon/Road Running/giay-chay-bo-dia-hinh-nu-salomon-sense-ride-5-l47314100__8__f9bf2cfe359141c58dc66c0f81ae651a_medium.webp").laAnhChinh(false).thuTuHienThi(3).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp13).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Salomon/giay-trail/giay-chay-bo-dia-hinh-nam-salomon-speedcross-6-l47465300__1__7ca20dc9cce54cf1bb0962ac43137044_1024x1024.webp").laAnhChinh(true).thuTuHienThi(1).build());
 
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp13).maSku("SLM-WLD-GRY-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Xám")).findFirst().get()).giaNiemYet(new BigDecimal("3500000")).giaBan(new BigDecimal("3100000")).giaNhap(new BigDecimal("1800000")).soLuongTon(10).mucTonKhoToiThieu(3).build());
             }
@@ -574,9 +546,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp14 = sanPhamRepository.save(sp14);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp14).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Reebok/Basketball/100272107_SLC_eCom.webp").laAnhChinh(true).thuTuHienThi(1).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp14).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Reebok/Basketball/100272893_SLC_eCom.webp").laAnhChinh(false).thuTuHienThi(2).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp14).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Reebok/Running/100225503_SLC_eCom.webp").laAnhChinh(false).thuTuHienThi(3).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp14).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Reebok/giay-tap-luyen/100262811_SLC_eCom.webp").laAnhChinh(true).thuTuHienThi(1).build());
 
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp14).maSku("RBK-NNO2-WHT-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("2800000")).giaBan(new BigDecimal("2200000")).giaNhap(new BigDecimal("1200000")).soLuongTon(15).mucTonKhoToiThieu(3).build());
             }
@@ -598,10 +568,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp15 = sanPhamRepository.save(sp15);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp15).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Cortez Shoes/W+NIKE+CORTEZ.avif").laAnhChinh(true).thuTuHienThi(1).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp15).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Air Force 1/AIR+FORCE+1+'07+LV8 (1).avif").laAnhChinh(false).thuTuHienThi(2).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp15).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Air Force 1/AIR+FORCE+1+'07+LV8+SPORT.avif").laAnhChinh(false).thuTuHienThi(3).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp15).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Air Force 1/AIR+FORCE+1+'07+LV8.avif").laAnhChinh(false).thuTuHienThi(4).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp15).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/giay-bong-ro/GIANNIS+FREAK+8+EP.avif").laAnhChinh(true).thuTuHienThi(1).build());
 
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp15).maSku("NKE-LBW7-BLK-43").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 43).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("3400000")).giaBan(new BigDecimal("2900000")).giaNhap(new BigDecimal("1750000")).soLuongTon(10).mucTonKhoToiThieu(3).build());
             }
@@ -623,7 +590,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp = sanPhamRepository.save(sp);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/sportswear/vl_court_1d22afcdf0.avif").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/giay-chay-bo/Giay_Chay_Bo_Trail_Terrex_Agravic_Speed_Ultra_2_trang_JS3534_HM1.avif").laAnhChinh(true).thuTuHienThi(1).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("ADI-DRM10-BLK-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("2200000")).giaBan(new BigDecimal("1800000")).giaNhap(new BigDecimal("1200000")).soLuongTon(20).mucTonKhoToiThieu(5).build());
             }
 
@@ -644,7 +611,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp = sanPhamRepository.save(sp);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/Terrex/Giay_Chay_Bo_DJia_Hinh_Tracefinder_DJen_IH2930_HM1.avif").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/giay-bong-ro/Jabbar_Hi_Shoes_White_JP6497_01_00_standard.avif").laAnhChinh(true).thuTuHienThi(1).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("ADI-DME8-BLU-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Xanh Dương")).findFirst().get()).giaNiemYet(new BigDecimal("3800000")).giaBan(new BigDecimal("3200000")).giaNhap(new BigDecimal("2000000")).soLuongTon(18).mucTonKhoToiThieu(5).build());
             }
 
@@ -665,7 +632,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp = sanPhamRepository.save(sp);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Air Force 1/AIR+FORCE+1+LOW+RETRO+PRM+ESS.avif").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/giay-bong-ro/GIANNIS+FREAK+8+EP.avif").laAnhChinh(true).thuTuHienThi(1).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("NKE-KD15-RED-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đỏ")).findFirst().get()).giaNiemYet(new BigDecimal("4200000")).giaBan(new BigDecimal("3600000")).giaNhap(new BigDecimal("2200000")).soLuongTon(12).mucTonKhoToiThieu(5).build());
             }
 
@@ -686,7 +653,10 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp = sanPhamRepository.save(sp);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Puma/GIÀY BÓNG RỔ/Hali-1-Low-Basketball-Shoes-Unisex (1).avif").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Puma/giay-bong-ro/Giày-Bóng-Rổ-All-Pro-NITRO™-2-Elite-Unisex.avif").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Puma/giay-bong-ro/Hali-1-Low-Basketball-Shoes-Unisex (1).avif").laAnhChinh(false).thuTuHienThi(2).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Puma/giay-bong-ro/Hali-1-Low-Basketball-Shoes-Unisex (2).avif").laAnhChinh(false).thuTuHienThi(3).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Puma/giay-bong-ro/Hali-1-Low-Basketball-Shoes-Unisex.avif").laAnhChinh(false).thuTuHienThi(4).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("PMA-CRY9-WHT-43").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 43).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("4000000")).giaBan(new BigDecimal("3500000")).giaNhap(new BigDecimal("2100000")).soLuongTon(10).mucTonKhoToiThieu(5).build());
             }
 
@@ -707,7 +677,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp = sanPhamRepository.save(sp);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Air Force 1/W+AIR+FORCE+1+'07.avif").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/giay-bong-ro/GIANNIS+FREAK+8+EP.avif").laAnhChinh(true).thuTuHienThi(1).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("NKE-KYR6-BLK-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("3300000")).giaBan(new BigDecimal("2900000")).giaNhap(new BigDecimal("1700000")).soLuongTon(14).mucTonKhoToiThieu(5).build());
             }
 
@@ -728,7 +698,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp = sanPhamRepository.save(sp);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/Terrex/Giay_Chay_Bo_Trail_Terrex_Agravic_Speed_Ultra_2_trang_JS3534_HM1.avif").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/giay-sneaker/GIAY_JAPAN_trang_KJ2424_HM4_hover.avif").laAnhChinh(true).thuTuHienThi(1).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("ADI-FRML-WHT-39").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 39).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("3000000")).giaBan(new BigDecimal("2600000")).giaNhap(new BigDecimal("1500000")).soLuongTon(16).mucTonKhoToiThieu(5).build());
             }
 
@@ -749,112 +719,112 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp = sanPhamRepository.save(sp);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Dunk Shoes/NIKE+DUNK+LOW+LV8+STR+JKT+(GS) (1).avif").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/giay-sneaker/AIR+FORCE+1+'07+LV8.avif").laAnhChinh(true).thuTuHienThi(1).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("NKE-AF1-WHT-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("3200000")).giaBan(new BigDecimal("2800000")).giaNhap(new BigDecimal("1600000")).soLuongTon(25).mucTonKhoToiThieu(5).build());
             }
 
             // Product 23: Biti's Hunter Slip-On
             if (sanPhamRepository.findByDuongDanTinh("giay-luoi-da-bitis-hunter-slip-on").isEmpty()) {
                 SanPham sp = SanPham.builder()
-                        .tenSanPham("Giày Lười Biti's Hunter Slip-On")
+                        .tenSanPham("Giày Slip-On Thể Thao Biti's Hunter")
                         .duongDanTinh("giay-luoi-da-bitis-hunter-slip-on")
                         .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().contains("Biti's")).findFirst().get())
-                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Lười")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Sneaker")).findFirst().get())
                         .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
                         .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Canvas")).findFirst().get())
                         .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
-                        .moTaChiTiet("Giày lười Biti's Hunter Slip-On năng động, xỏ chân dễ dàng.")
+                        .moTaChiTiet("Giày Slip-On Biti's Hunter năng động, xỏ chân dễ dàng.")
                         .khoiLuongGram(280)
-                        .tieuDeSeo("Giày lười Biti's Hunter Slip-On")
-                        .moTaSeo("Mua giày lười Biti's Hunter Slip-On nhẹ êm ái.")
+                        .tieuDeSeo("Giày Slip-On Thể Thao Biti's Hunter")
+                        .moTaSeo("Mua giày Slip-On Biti's Hunter nhẹ êm ái.")
                         .trangThai((byte) 1)
                         .build();
                 sp = sanPhamRepository.save(sp);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Dunk Shoes/NIKE+DUNK+LOW+LV8+STR+JKT+(GS).avif").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Biti's Hunter/giay-sneaker/hsm009300xld__1__1527123d74094930aa1802d96480e5bb_large.webp").laAnhChinh(true).thuTuHienThi(1).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("BTS-SLP-BLK-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("890000")).giaBan(new BigDecimal("750000")).giaNhap(new BigDecimal("400000")).soLuongTon(15).mucTonKhoToiThieu(5).build());
             }
 
             // Product 24: Puma Lazy Slip-On
             if (sanPhamRepository.findByDuongDanTinh("giay-luoi-the-thao-puma-lazy-slip-on").isEmpty()) {
                 SanPham sp = SanPham.builder()
-                        .tenSanPham("Giày Lười Thể Thao Puma Lazy Slip-On")
+                        .tenSanPham("Giày Slip-On Thể Thao Puma Lazy")
                         .duongDanTinh("giay-luoi-the-thao-puma-lazy-slip-on")
                         .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Puma")).findFirst().get())
-                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Lười")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Sneaker")).findFirst().get())
                         .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
                         .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Canvas")).findFirst().get())
                         .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
-                        .moTaChiTiet("Giày lười thể thao Puma thiết kế giản đơn, chất liệu vải Canvas bền bỉ.")
+                        .moTaChiTiet("Giày Slip-On thể thao Puma thiết kế giản đơn, chất liệu vải Canvas bền bỉ.")
                         .khoiLuongGram(290)
                         .tieuDeSeo("Giày Puma Lazy Slip-On chính hãng")
-                        .moTaSeo("Mua giày lười Puma Lazy Slip-On vải canvas bền bỉ.")
+                        .moTaSeo("Mua giày Slip-On Puma Lazy vải canvas bền bỉ.")
                         .trangThai((byte) 1)
                         .build();
                 sp = sanPhamRepository.save(sp);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Puma/GIÀY BÓNG RỔ/Hali-1-Low-Basketball-Shoes-Unisex (2).avif").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Puma/giay-sneaker/Giày-Thể-Thao-Homura-OG+-Unisex.avif").laAnhChinh(true).thuTuHienThi(1).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("PMA-LAZY-WHT-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("1800000")).giaBan(new BigDecimal("1500000")).giaNhap(new BigDecimal("900000")).soLuongTon(12).mucTonKhoToiThieu(5).build());
             }
 
             // Product 25: Nike Toki Slip
             if (sanPhamRepository.findByDuongDanTinh("giay-luoi-canvas-nike-toki-slip").isEmpty()) {
                 SanPham sp = SanPham.builder()
-                        .tenSanPham("Giày Lười Canvas Nike Toki Slip")
+                        .tenSanPham("Giày Slip-On Canvas Nike Toki")
                         .duongDanTinh("giay-luoi-canvas-nike-toki-slip")
                         .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Nike")).findFirst().get())
-                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Lười")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Sneaker")).findFirst().get())
                         .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
                         .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Canvas")).findFirst().get())
                         .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
                         .moTaChiTiet("Nike Toki Slip cực kỳ tối giản, ôm chân vừa vặn cho các hoạt động đi dạo.")
                         .khoiLuongGram(280)
-                        .tieuDeSeo("Giày lười Nike Toki Slip chính hãng")
-                        .moTaSeo("Mua giày lười Nike Toki Slip chính hãng tiện lợi.")
+                        .tieuDeSeo("Giày Slip-On Nike Toki chính hãng")
+                        .moTaSeo("Mua giày Slip-On Nike Toki chính hãng tiện lợi.")
                         .trangThai((byte) 1)
                         .build();
                 sp = sanPhamRepository.save(sp);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/Nike Dunk Shoes/NIKE+DUNK+LOW+RETRO+PRM.avif").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Nike/giay-sneaker/AIR+FORCE+1+'07+LV8.avif").laAnhChinh(true).thuTuHienThi(1).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("NKE-TOKI-BLK-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("2400000")).giaBan(new BigDecimal("1900000")).giaNhap(new BigDecimal("1100000")).soLuongTon(14).mucTonKhoToiThieu(5).build());
             }
 
             // Product 26: Adidas Lite Racer Slip
             if (sanPhamRepository.findByDuongDanTinh("giay-luoi-suede-adidas-lite-racer-slip").isEmpty()) {
                 SanPham sp = SanPham.builder()
-                        .tenSanPham("Giày Lười Adidas Lite Racer Slip")
+                        .tenSanPham("Giày Slip-On Adidas Lite Racer")
                         .duongDanTinh("giay-luoi-suede-adidas-lite-racer-slip")
                         .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().equals("Adidas")).findFirst().get())
-                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Lười")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Sneaker")).findFirst().get())
                         .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Phylon")).findFirst().get())
                         .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Vải Lưới (Mesh)")).findFirst().get())
                         .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
                         .moTaChiTiet("Adidas Lite Racer Slip chất liệu lưới cực thoáng và đế đệm êm ái Cloudfoam.")
                         .khoiLuongGram(270)
-                        .tieuDeSeo("Giày lười Adidas Lite Racer chính hãng")
-                        .moTaSeo("Mua giày lười Adidas Lite Racer êm ái thoáng mát.")
+                        .tieuDeSeo("Giày Slip-On Adidas Lite Racer chính hãng")
+                        .moTaSeo("Mua giày Slip-On Adidas Lite Racer êm ái thoáng mát.")
                         .trangThai((byte) 1)
                         .build();
                 sp = sanPhamRepository.save(sp);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/Terrex/Giay_Hiking_TERREX_Freehiker_SL_GORE-TEX_trang_KI5163_01_00_standard.avif").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/giay-sneaker/GIAY_JAPAN_trang_KJ2424_HM4_hover.avif").laAnhChinh(true).thuTuHienThi(1).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("ADI-LTRC-GRY-39").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 39).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Xám")).findFirst().get()).giaNiemYet(new BigDecimal("2100000")).giaBan(new BigDecimal("1750000")).giaNhap(new BigDecimal("1000000")).soLuongTon(20).mucTonKhoToiThieu(5).build());
             }
 
             // Product 27: Biti's Hunter Street Slip-on
             if (sanPhamRepository.findByDuongDanTinh("giay-luoi-nam-bitis-hunter-street-slip-on").isEmpty()) {
                 SanPham sp = SanPham.builder()
-                        .tenSanPham("Giày Lười Nam Biti's Hunter Street Slip-on")
+                        .tenSanPham("Giày Slip-On Biti's Hunter Street")
                         .duongDanTinh("giay-luoi-nam-bitis-hunter-street-slip-on")
                         .thuongHieu(brands.stream().filter(b -> b.getTenThuongHieu().contains("Biti's")).findFirst().get())
-                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Lười")).findFirst().get())
+                        .danhMuc(cats.stream().filter(c -> c.getTenDanhMuc().equals("Giày Sneaker")).findFirst().get())
                         .deGiay(soles.stream().filter(s -> s.getTenDeGiay().equals("Đế Cao Su")).findFirst().get())
                         .chatLieu(mats.stream().filter(m -> m.getTenChatLieu().equals("Canvas")).findFirst().get())
                         .coGiay(collars.stream().filter(c -> c.getTenCoGiay().contains("Cổ Thấp")).findFirst().get())
-                        .moTaChiTiet("Mẫu giày lười Hunter Street tối giản phong cách đường phố năng động.")
+                        .moTaChiTiet("Mẫu giày Slip-On Hunter Street tối giản phong cách đường phố năng động.")
                         .khoiLuongGram(290)
-                        .tieuDeSeo("Giày lười Biti's Hunter Street chính hãng")
-                        .moTaSeo("Mua giày lười Biti's Hunter Street thời trang nam tính.")
+                        .tieuDeSeo("Giày Slip-On Biti's Hunter Street chính hãng")
+                        .moTaSeo("Mua giày Slip-On Biti's Hunter Street thời trang nam tính.")
                         .trangThai((byte) 1)
                         .build();
                 sp = sanPhamRepository.save(sp);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/adidasOriginals/GIAY_JAPAN_trang_KJ2424_HM4_hover.avif").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Biti's Hunter/giay-sneaker/hsm009300xld__1__1527123d74094930aa1802d96480e5bb_large.webp").laAnhChinh(true).thuTuHienThi(1).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("BTS-HTSL-WHT-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get()).giaNiemYet(new BigDecimal("950000")).giaBan(new BigDecimal("800000")).giaNhap(new BigDecimal("450000")).soLuongTon(18).mucTonKhoToiThieu(5).build());
             }
 
@@ -875,7 +845,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp = sanPhamRepository.save(sp);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Salomon/Road Running/giay-chay-bo-nam-salomon-drx-bliss-l47200500__1__7e177413dedd4bb2b507eb1fea304bef_medium.webp").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Salomon/giay-trail/giay-chay-bo-dia-hinh-nam-salomon-speedcross-6-l47465300__1__7ca20dc9cce54cf1bb0962ac43137044_1024x1024.webp").laAnhChinh(true).thuTuHienThi(1).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("SLM-SRD5-RED-42").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 42).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đỏ")).findFirst().get()).giaNiemYet(new BigDecimal("4500000")).giaBan(new BigDecimal("3800000")).giaNhap(new BigDecimal("2100000")).soLuongTon(15).mucTonKhoToiThieu(3).build());
             }
 
@@ -896,7 +866,9 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp = sanPhamRepository.save(sp);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Puma/GIÀY BÓNG RỔ/Hali-1-Low-Basketball-Shoes-Unisex.avif").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Puma/giay-tap-luyen/Giày-tập-luyện-nữ-PWR-NITRO™-SQD-2.avif").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Puma/giay-tap-luyen/Giày-tập-luyện-PWR-NITRO™-SQD-2 (1).avif").laAnhChinh(false).thuTuHienThi(2).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Puma/giay-tap-luyen/Giày-tập-luyện-PWR-NITRO™-SQD-2.avif").laAnhChinh(false).thuTuHienThi(3).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("PMA-FUS2-BLK-41").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 41).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đen")).findFirst().get()).giaNiemYet(new BigDecimal("2600000")).giaBan(new BigDecimal("2100000")).giaNhap(new BigDecimal("1200000")).soLuongTon(16).mucTonKhoToiThieu(5).build());
             }
 
@@ -917,7 +889,7 @@ public class DataInitializer implements CommandLineRunner {
                         .trangThai((byte) 1)
                         .build();
                 sp = sanPhamRepository.save(sp);
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/adidasOriginals/iwp_ori_samba_desktop_341f359451.avif").laAnhChinh(true).thuTuHienThi(1).build());
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Adidas/giay-tap-luyen/Dropset_Control_Training_Shoes_Grey_JQ1444_HM1.avif").laAnhChinh(true).thuTuHienThi(1).build());
                 sanPhamChiTietRepository.save(SanPhamChiTiet.builder().sanPham(sp).maSku("ADI-DRST-RED-40").kichCo(sizes.stream().filter(s -> s.getGiaTri() == 40).findFirst().get()).mauSac(colors.stream().filter(c -> c.getTenMau().equals("Đỏ")).findFirst().get()).giaNiemYet(new BigDecimal("3400000")).giaBan(new BigDecimal("2900000")).giaNhap(new BigDecimal("1600000")).soLuongTon(12).mucTonKhoToiThieu(5).build());
             }
 
@@ -939,25 +911,13 @@ public class DataInitializer implements CommandLineRunner {
                         .gioiTinh(GioiTinh.NAM)
                         .build();
                 sp31 = sanPhamRepository.save(sp31);
+                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/anhGiayTheoThuongHieu/Biti's Hunter/giay-sneaker/hsm009300xld__1__1527123d74094930aa1802d96480e5bb_large.webp").laAnhChinh(true).thuTuHienThi(1).build());
 
                 // Add Images - Màu Trắng
                 MauSac whiteColor = colors.stream().filter(c -> c.getTenMau().equals("Trắng")).findFirst().get();
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Trang/hsm007801trg-1_b344b11091f4434b80d6af039c9faf21_large.webp").laAnhChinh(true).thuTuHienThi(1).mauSac(whiteColor).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Trang/hsm007801trg-2_51902a62cecb4fb68730b718607b4a55_large.webp").laAnhChinh(false).thuTuHienThi(2).mauSac(whiteColor).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Trang/hsm007801trg-3_8045a69934a14b9d8ccbee44bbadca62_large.webp").laAnhChinh(false).thuTuHienThi(3).mauSac(whiteColor).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Trang/hsm007801trg-4_0418e7eec94b4c8498234dc8a0ed840c_large.webp").laAnhChinh(false).thuTuHienThi(4).mauSac(whiteColor).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Trang/hsm007801trg-5_0aeec6152244474e97291c3199312441_large.webp").laAnhChinh(false).thuTuHienThi(5).mauSac(whiteColor).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Trang/hsm007801trg-6_dbd1d0292cdb4dda9ec53e339945a998_large.webp").laAnhChinh(false).thuTuHienThi(6).mauSac(whiteColor).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Trang/hsm007801trg-7_8ebdf3e9450842b1a206db19b02f28e3_large.webp").laAnhChinh(false).thuTuHienThi(7).mauSac(whiteColor).build());
 
                 // Add Images - Màu Xám
                 MauSac greyColor = colors.stream().filter(c -> c.getTenMau().equals("Xám")).findFirst().get();
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Xam/hsm007801xam-1_a589b3ae74fe429b8faca7f5f3008795_large.webp").laAnhChinh(false).thuTuHienThi(8).mauSac(greyColor).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Xam/hsm007801xam-2_e35ee55dadb2466d851c17d8de091b65_large.webp").laAnhChinh(false).thuTuHienThi(9).mauSac(greyColor).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Xam/hsm007801xam-4_f6f6e943a033433282f5dbaf965dc102_large.webp").laAnhChinh(false).thuTuHienThi(10).mauSac(greyColor).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Xam/hsm007801xam-5_9e3ceb79be704a8fbba4bb4a906a6a9d_large.webp").laAnhChinh(false).thuTuHienThi(11).mauSac(greyColor).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Xam/hsm007801xam-6_a2066d4ee3df475cb71160a504b01677_large.webp").laAnhChinh(false).thuTuHienThi(12).mauSac(greyColor).build());
-                hinhAnhSanPhamRepository.save(HinhAnhSanPham.builder().sanPham(sp31).duongDanAnh("/uploads/images/bitis_Xam/hsm007801xam-7_2635ef1ee15241d4821efae52c7148dd_large.webp").laAnhChinh(false).thuTuHienThi(13).mauSac(greyColor).build());
 
                 // Add variants
                 for (int sz : Arrays.asList(39, 40, 41, 42)) {
@@ -1451,66 +1411,6 @@ public class DataInitializer implements CommandLineRunner {
             }
         }
 
-        // 11. Seed DoiTraHang (Returns & Exchanges)
-        if (doiTraHangRepository.count() == 0) {
-            List<HoaDon> orders = hoaDonRepository.findAll();
-            if (orders.size() >= 5) {
-                HoaDon hd1 = orders.stream().filter(h -> h.getMaHoaDon().equals("HD-POS-001")).findFirst().orElse(null);
-                HoaDon hd5 = orders.stream().filter(h -> h.getMaHoaDon().equals("HD-WEB-005")).findFirst().orElse(null);
-                
-                NguoiDung staff1 = nguoiDungRepository.findByTenDangNhap("staff1").orElse(null);
-
-                if (hd1 != null) {
-                    List<HoaDonChiTiet> hd1Details = hoaDonChiTietRepository.findByHoaDonId(hd1.getId());
-                    if (!hd1Details.isEmpty()) {
-                        HoaDonChiTiet dt1 = hd1Details.get(0);
-                        List<SanPhamChiTiet> variants = sanPhamChiTietRepository.findAll();
-                        SanPhamChiTiet newVar = variants.stream()
-                                .filter(v -> v.getSanPham().getId().equals(dt1.getSanPhamChiTiet().getSanPham().getId()) && v.getKichCo().getGiaTri() == 41)
-                                .findFirst().orElse(null);
-
-                        doiTraHangRepository.save(DoiTraHang.builder()
-                                .maYeuCau("DT-00000001")
-                                .hoaDon(hd1)
-                                .hoaDonChiTiet(dt1)
-                                .soLuong(1)
-                                .kieuYeuCau(1) // Đổi hàng
-                                .lyDo("Size 40 hơi chật, đổi sang size 41")
-                                .ngayTao(LocalDateTime.now().minusDays(1))
-                                .ngayXuLy(LocalDateTime.now())
-                                .trangThai(2) // Đã hoàn thành
-                                .sanPhamChiTietMoi(newVar)
-                                .phiDoiTra(BigDecimal.ZERO)
-                                .tienHoanTra(BigDecimal.ZERO)
-                                .ghiChu("Đã đổi hàng thành công tại quầy")
-                                .nhanVien(staff1)
-                                .build());
-                    }
-                }
-
-                if (hd5 != null) {
-                    List<HoaDonChiTiet> hd5Details = hoaDonChiTietRepository.findByHoaDonId(hd5.getId());
-                    if (!hd5Details.isEmpty()) {
-                        HoaDonChiTiet dt5 = hd5Details.get(0);
-                        doiTraHangRepository.save(DoiTraHang.builder()
-                                .maYeuCau("DT-00000002")
-                                .hoaDon(hd5)
-                                .hoaDonChiTiet(dt5)
-                                .soLuong(1)
-                                .kieuYeuCau(0) // Trả hàng hoàn tiền
-                                .lyDo("Đế giày bị bong keo nhẹ")
-                                .ngayTao(LocalDateTime.now().minusHours(4))
-                                .trangThai(0) // Chờ xử lý
-                                .phiDoiTra(BigDecimal.ZERO)
-                                .tienHoanTra(dt5.getDonGia())
-                                .ghiChu("Khách gửi bưu điện yêu cầu hoàn tiền")
-                                .nhanVien(null)
-                                .build());
-                    }
-                }
-            }
-        }
-
         // 12. Seed NhaCungCap
         if (nhaCungCapRepository.count() == 0) {
             nhaCungCapRepository.save(NhaCungCap.builder()
@@ -1569,6 +1469,277 @@ public class DataInitializer implements CommandLineRunner {
                             .donGiaNhap(new BigDecimal("1400000"))
                             .build());
                 }
+            }
+        }
+
+        // 14. Seed dữ liệu thực tế cho Khách hàng Quyến Trần Quang
+        seedQuyenTranQuangData();
+    }
+
+    private void seedQuyenTranQuangData() {
+        NguoiDung quyenUser = nguoiDungRepository.findByEmail("quyentq118@gmail.com")
+                .orElseGet(() -> nguoiDungRepository.findByTenDangNhap("quyentq118").orElse(null));
+
+        VaiTro customerRole = vaiTroRepository.findByTenVaiTro("CUSTOMER").orElse(null);
+
+        if (quyenUser == null && customerRole != null) {
+            quyenUser = NguoiDung.builder()
+                    .tenDangNhap("quyentq118")
+                    .matKhau("123456")
+                    .email("quyentq118@gmail.com")
+                    .hoTen("Quyến Trần Quang")
+                    .soDienThoai("0988889999")
+                    .anhDaiDien("https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80")
+                    .vaiTro(customerRole)
+                    .diemTichLuy(1580)
+                    .hangThanhVien("DIAMOND")
+                    .trangThaiHoatDong(true)
+                    .build();
+            quyenUser = nguoiDungRepository.save(quyenUser);
+        }
+
+        if (quyenUser != null) {
+            List<SanPhamChiTiet> variants = sanPhamChiTietRepository.findAll();
+            NguoiDung staff1 = nguoiDungRepository.findByTenDangNhap("staff1").orElse(null);
+
+            // 1. Tạo đơn hàng thực tế kèm các Địa chỉ giao hàng khác nhau cho Quyến Trần Quang
+            if (hoaDonRepository.findByKhachHangId(quyenUser.getId()).isEmpty()) {
+                // Đơn hàng 1 (Hà Nội - Đã hoàn thành)
+                if (!variants.isEmpty()) {
+                    SanPhamChiTiet var1 = variants.get(0);
+                    HoaDon hd1 = HoaDon.builder()
+                            .maHoaDon("HDWEB-QUYENTQ-01")
+                            .hoTenNguoiNhan("Quyến Trần Quang")
+                            .soDienThoaiNhan("0988889999")
+                            .diaChiGiao("Số 18, Đường Cầu Giấy, Phường Quan Hoa, Quận Cầu Giấy, Thành phố Hà Nội")
+                            .ngayTao(LocalDateTime.now().minusDays(15))
+                            .phuongThucThanhToan("Chuyển khoản VNPAY")
+                            .trangThai(3) // HOAN_THANH
+                            .ghiChu("Giao hỏa tốc trong ngày")
+                            .khachHang(quyenUser)
+                            .phiShip(new BigDecimal("30000.00"))
+                            .tongTien(var1.getGiaBan().multiply(new BigDecimal(2)))
+                            .build();
+                    hd1 = hoaDonRepository.save(hd1);
+                    hoaDonChiTietRepository.save(HoaDonChiTiet.builder()
+                            .hoaDon(hd1)
+                            .sanPhamChiTiet(var1)
+                            .soLuong(2)
+                            .donGia(var1.getGiaBan())
+                            .giaNhap(var1.getGiaNhap())
+                            .build());
+                }
+
+                // Đơn hàng 2 (TP. Hồ Chí Minh - Đang giao)
+                if (variants.size() > 1) {
+                    SanPhamChiTiet var2 = variants.get(1);
+                    HoaDon hd2 = HoaDon.builder()
+                            .maHoaDon("HDWEB-QUYENTQ-02")
+                            .hoTenNguoiNhan("Quyến Trần Quang")
+                            .soDienThoaiNhan("0988889999")
+                            .diaChiGiao("Tòa nhà Titanium, 235 Đồng Khởi, Phường Bến Nghé, Quận 1, Thành phố Hồ Chí Minh")
+                            .ngayTao(LocalDateTime.now().minusDays(7))
+                            .phuongThucThanhToan("COD")
+                            .trangThai(2) // DANG_GIAO
+                            .ghiChu("Giao giờ hành chính")
+                            .khachHang(quyenUser)
+                            .phiShip(new BigDecimal("45000.00"))
+                            .tongTien(var2.getGiaBan())
+                            .build();
+                    hd2 = hoaDonRepository.save(hd2);
+                    hoaDonChiTietRepository.save(HoaDonChiTiet.builder()
+                            .hoaDon(hd2)
+                            .sanPhamChiTiet(var2)
+                            .soLuong(1)
+                            .donGia(var2.getGiaBan())
+                            .giaNhap(var2.getGiaNhap())
+                            .build());
+                }
+
+                // Đơn hàng 3 (Vĩnh Phúc - Chờ giao)
+                if (variants.size() > 2) {
+                    SanPhamChiTiet var3 = variants.get(2);
+                    HoaDon hd3 = HoaDon.builder()
+                            .maHoaDon("HDWEB-QUYENTQ-03")
+                            .hoTenNguoiNhan("Quyến Trần Quang")
+                            .soDienThoaiNhan("0988889999")
+                            .diaChiGiao("TĐP Vĩnh Thịnh 1, Thị trấn Tứ Trưng, Huyện Vĩnh Tường, Tỉnh Vĩnh Phúc")
+                            .ngayTao(LocalDateTime.now().minusDays(2))
+                            .phuongThucThanhToan("Chuyển khoản MBBank")
+                            .trangThai(1) // CHO_GIAO
+                            .ghiChu("Kiểm tra hàng trước khi thanh toán")
+                            .khachHang(quyenUser)
+                            .phiShip(new BigDecimal("35000.00"))
+                            .tongTien(var3.getGiaBan())
+                            .build();
+                    hd3 = hoaDonRepository.save(hd3);
+                    hoaDonChiTietRepository.save(HoaDonChiTiet.builder()
+                            .hoaDon(hd3)
+                            .sanPhamChiTiet(var3)
+                            .soLuong(1)
+                            .donGia(var3.getGiaBan())
+                            .giaNhap(var3.getGiaNhap())
+                            .build());
+                }
+
+                // Đơn hàng 4 (POS - Mua tại quầy)
+                if (!variants.isEmpty()) {
+                    SanPhamChiTiet var4 = variants.get(0);
+                    HoaDon hd4 = HoaDon.builder()
+                            .maHoaDon("HDPOS-QUYENTQ-04")
+                            .hoTenNguoiNhan("Quyến Trần Quang")
+                            .soDienThoaiNhan("0988889999")
+                            .diaChiGiao("Mua trực tiếp tại quầy POS GOFIT")
+                            .ngayTao(LocalDateTime.now().minusDays(1))
+                            .phuongThucThanhToan("Tiền mặt")
+                            .trangThai(3) // HOAN_THANH
+                            .khachHang(quyenUser)
+                            .nhanVien(staff1)
+                            .phiShip(BigDecimal.ZERO)
+                            .tongTien(var4.getGiaBan())
+                            .build();
+                    hd4 = hoaDonRepository.save(hd4);
+                    hoaDonChiTietRepository.save(HoaDonChiTiet.builder()
+                            .hoaDon(hd4)
+                            .sanPhamChiTiet(var4)
+                            .soLuong(1)
+                            .donGia(var4.getGiaBan())
+                            .giaNhap(var4.getGiaNhap())
+                            .build());
+                }
+            }
+
+            // Seed CaLamViec nếu chưa có
+            if (caLamViecRepository.count() == 0 && staff1 != null) {
+                CaLamViec ca1 = CaLamViec.builder()
+                        .maCa("CA-20260817-001")
+                        .nhanVien(staff1)
+                        .thoiGianMo(LocalDateTime.now().minusDays(1).withHour(8).withMinute(0))
+                        .thoiGianDong(LocalDateTime.now().minusDays(1).withHour(16).withMinute(0))
+                        .tienDauCa(new BigDecimal("2000000.00"))
+                        .doanhThuTienMat(new BigDecimal("5930000.00"))
+                        .doanhThuChuyenKhoan(new BigDecimal("3000000.00"))
+                        .tongThuKhac(BigDecimal.ZERO)
+                        .tongChiTrongCa(BigDecimal.ZERO)
+                        .tienCuoiCaHeThong(new BigDecimal("7930000.00"))
+                        .tienCuoiCaThucTe(new BigDecimal("7930000.00"))
+                        .chenhLech(BigDecimal.ZERO)
+                        .ghiChuMoCa("Mở ca sáng đầy đủ tiền lẻ")
+                        .ghiChuBanGiao("Đã bàn giao đủ doanh thu ca sáng")
+                        .trangThai(3) // Đã đóng
+                        .buocBanGiao(2)
+                        .build();
+                caLamViecRepository.save(ca1);
+
+                CaLamViec ca2 = CaLamViec.builder()
+                        .maCa("CA-20260818-001")
+                        .nhanVien(staff1)
+                        .thoiGianMo(LocalDateTime.now().withHour(8).withMinute(0))
+                        .tienDauCa(new BigDecimal("2000000.00"))
+                        .doanhThuTienMat(new BigDecimal("3500000.00"))
+                        .doanhThuChuyenKhoan(new BigDecimal("4380000.00"))
+                        .tongThuKhac(BigDecimal.ZERO)
+                        .tongChiTrongCa(BigDecimal.ZERO)
+                        .tienCuoiCaHeThong(new BigDecimal("5500000.00"))
+                        .tienCuoiCaThucTe(new BigDecimal("5500000.00"))
+                        .chenhLech(BigDecimal.ZERO)
+                        .ghiChuMoCa("Mở ca trực ngày hôm nay")
+                        .trangThai(1) // Đang hoạt động
+                        .buocBanGiao(1)
+                        .build();
+                caLamViecRepository.save(ca2);
+            }
+
+            // 2. Tạo Kênh Chat & Lịch sử tin nhắn sống động cho Quyến Trần Quang
+            if (kenhChatRepository.findActiveChannelByUserId(quyenUser.getId()).isEmpty()) {
+                KenhChat channel = KenhChat.builder()
+                        .nguoiDung(quyenUser)
+                        .nhanVien(staff1)
+                        .trangThai("OPEN")
+                        .build();
+                channel = kenhChatRepository.save(channel);
+
+                tinNhanChatRepository.save(TinNhanChat.builder()
+                        .kenhChat(channel)
+                        .nguoiGui(quyenUser)
+                        .loaiNguoiGui("KHACH_HANG")
+                        .noiDungTinNhan("Xin chào shop GOFIT, cho mình hỏi đôi Nike Air Zoom Pegasus 40 màu Đen size 42 có sẵn hàng ở cơ sở Cầu Giấy không ạ?")
+                        .ngayGui(LocalDateTime.now().minusMinutes(30))
+                        .build());
+
+                tinNhanChatRepository.save(TinNhanChat.builder()
+                        .kenhChat(channel)
+                        .loaiNguoiGui("AI_BOT")
+                        .noiDungTinNhan("Chào anh Quyến Trần Quang! Mẫu Nike Air Zoom Pegasus 40 Đen size 42 hiện đang còn sẵn hàng tại cửa hàng Cầu Giấy. Anh có muốn em giữ hàng hoặc hỗ trợ giao về địa chỉ Cầu Giấy không ạ?")
+                        .ngayGui(LocalDateTime.now().minusMinutes(28))
+                        .build());
+
+                tinNhanChatRepository.save(TinNhanChat.builder()
+                        .kenhChat(channel)
+                        .nguoiGui(quyenUser)
+                        .loaiNguoiGui("KHACH_HANG")
+                        .noiDungTinNhan("Tôi muốn gặp trực tiếp nhân viên tư vấn để chốt đơn giao gấp trong ngày nhé.")
+                        .ngayGui(LocalDateTime.now().minusMinutes(25))
+                        .build());
+
+                tinNhanChatRepository.save(TinNhanChat.builder()
+                        .kenhChat(channel)
+                        .loaiNguoiGui("AI_BOT")
+                        .noiDungTinNhan("Đã ghi nhận! Em đã kết nối anh với nhân viên hỗ trợ trực tiếp.")
+                        .ngayGui(LocalDateTime.now().minusMinutes(24))
+                        .build());
+
+                if (staff1 != null) {
+                    tinNhanChatRepository.save(TinNhanChat.builder()
+                            .kenhChat(channel)
+                            .nguoiGui(staff1)
+                            .loaiNguoiGui("NHAN_VIEN")
+                            .noiDungTinNhan("Dạ em chào anh Quyến ạ! Em đã nhận yêu cầu và sẽ cho shipper giao hỏa tốc đôi Nike Pegasus 40 size 42 đến Số 18 Cầu Giấy cho anh trong vòng 30 phút ạ!")
+                            .ngayGui(LocalDateTime.now().minusMinutes(10))
+                            .build());
+                }
+            }
+
+            // 3. Seed Sổ Địa Chỉ Giao Nhận thực tế cho Quyến Trần Quang
+            if (diaChiKhachHangRepository.findByNguoiDungIdOrderByIdDesc(quyenUser.getId()).isEmpty()) {
+                diaChiKhachHangRepository.save(DiaChiKhachHang.builder()
+                        .nguoiDung(quyenUser)
+                        .tenNguoiNhan("Quyến Trần Quang")
+                        .soDienThoaiNhan("0988889999")
+                        .tinhThanhPho("Thành phố Hà Nội")
+                        .quanHuyen("Quận Cầu Giấy")
+                        .phuongXa("Phường Quan Hoa")
+                        .diaChiChiTiet("Số 18, Đường Cầu Giấy")
+                        .diaChiDayDu("Số 18, Đường Cầu Giấy, Phường Quan Hoa, Quận Cầu Giấy, Thành phố Hà Nội")
+                        .tenGoiNho("Nhà riêng (Mặc định)")
+                        .laMacDinh(true)
+                        .build());
+
+                diaChiKhachHangRepository.save(DiaChiKhachHang.builder()
+                        .nguoiDung(quyenUser)
+                        .tenNguoiNhan("Quyến Trần Quang")
+                        .soDienThoaiNhan("0988889999")
+                        .tinhThanhPho("Thành phố Hồ Chí Minh")
+                        .quanHuyen("Quận 1")
+                        .phuongXa("Phường Bến Nghé")
+                        .diaChiChiTiet("Tòa nhà Titanium, 235 Đồng Khởi")
+                        .diaChiDayDu("Tòa nhà Titanium, 235 Đồng Khởi, Phường Bến Nghé, Quận 1, Thành phố Hồ Chí Minh")
+                        .tenGoiNho("Văn phòng làm việc")
+                        .laMacDinh(false)
+                        .build());
+
+                diaChiKhachHangRepository.save(DiaChiKhachHang.builder()
+                        .nguoiDung(quyenUser)
+                        .tenNguoiNhan("Quyến Trần Quang")
+                        .soDienThoaiNhan("0988889999")
+                        .tinhThanhPho("Tỉnh Vĩnh Phúc")
+                        .quanHuyen("Huyện Vĩnh Tường")
+                        .phuongXa("Thị trấn Tứ Trưng")
+                        .diaChiChiTiet("TDP Vĩnh Thịnh 1")
+                        .diaChiDayDu("TDP Vĩnh Thịnh 1, Thị trấn Tứ Trưng, Huyện Vĩnh Tường, Tỉnh Vĩnh Phúc")
+                        .tenGoiNho("Quê quán")
+                        .laMacDinh(false)
+                        .build());
             }
         }
     }

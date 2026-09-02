@@ -1,16 +1,73 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
 import { useCartStore } from './stores/cart';
 import { useAuthStore } from './stores/auth';
 import AIChatWidget from './components/AIChatWidget.vue';
+import * as orderService from './services/orderService';
+import * as customerService from './services/customerService';
 
 const router = useRouter();
 const cartStore = useCartStore();
 const authStore = useAuthStore();
 
+let appBcChannel = null;
+
+async function checkCurrentCustomerStatus() {
+  if (!authStore.user || !authStore.user.id) return;
+  // If not admin/staff, check customer status in DB
+  if (authStore.user.vaiTro === 'CUSTOMER' || !authStore.user.vaiTro || authStore.user.vaiTro === 'ROLE_CUSTOMER') {
+    try {
+      const res = await customerService.getCustomer(authStore.user.id);
+      const data = res.data || res.value || res;
+      if (data && (data.trangThaiHoatDong === false || data.trangThaiHoatDong === 0)) {
+        authStore.logout();
+        alert('⚠️ Thông báo: Tài khoản của bạn đã bị KHÓA hoặc NGỪNG HOẠT ĐỘNG bởi quản trị viên. Bạn đã được đăng xuất khỏi hệ thống.');
+        router.push('/login');
+      }
+    } catch (err) {
+      console.warn('Lỗi kiểm tra trạng thái tài khoản:', err);
+    }
+  }
+}
+
 onMounted(() => {
   cartStore.initStockStream();
+  fetchNotifications();
+  checkCurrentCustomerStatus();
+
+  try {
+    appBcChannel = new BroadcastChannel('admin_data_channel');
+    appBcChannel.onmessage = (event) => {
+      if (event.data.type === 'ORDER_UPDATED' || event.data.type === 'INVOICE_UPDATED') {
+        console.log('[Header App.vue] Real-time notification update received.');
+        fetchNotifications();
+      }
+      if (event.data.type === 'CUSTOMER_UPDATED') {
+        if (authStore.user) {
+          const isCurrent = (event.data.id && authStore.user.id === event.data.id) ||
+                            (event.data.tenDangNhap && authStore.user.tenDangNhap === event.data.tenDangNhap);
+          if (isCurrent) {
+            if (event.data.trangThaiHoatDong === false) {
+              authStore.logout();
+              alert('⚠️ Thông báo: Tài khoản của bạn vừa bị KHÓA / NGỪNG HOẠT ĐỘNG bởi quản trị viên. Hệ thống đã tự động đăng xuất.');
+              router.push('/login');
+            } else {
+              checkCurrentCustomerStatus();
+            }
+          }
+        }
+      }
+    };
+  } catch (e) {
+    console.error('Lỗi khởi tạo BroadcastChannel cho Header App.vue:', e);
+  }
+});
+
+onBeforeUnmount(() => {
+  if (appBcChannel) {
+    appBcChannel.close();
+  }
 });
 
 const totalItems = computed(() => cartStore.totalItemsCount);
@@ -26,11 +83,93 @@ const searchQuery = ref('');
 const showNotifications = ref(false);
 const showUserDropdown = ref(false);
 
-const notifications = ref([
-  { id: 1, text: '📦 Đơn hàng #GOFIT-8824 đã được bàn giao cho GHTK thành công!', time: '10 phút trước', unread: true },
-  { id: 2, text: '🎟️ Bạn đã nhận được mã giảm giá HE2026 giảm 15% cho đơn hàng tiếp theo.', time: '1 giờ trước', unread: true },
-  { id: 3, text: '👟 Sự kiện "Chào Hè 2026" đã bắt đầu! Giảm giá tới 20% cho giày chạy.', time: '1 ngày trước', unread: false }
-]);
+const notifications = ref([]);
+
+async function fetchNotifications() {
+  try {
+    const res = await orderService.getOrders({ page: 0, size: 20 });
+    const list = res.data?.content || res.data || [];
+    if (!Array.isArray(list) || list.length === 0) {
+      notifications.value = [];
+      return;
+    }
+    const notifs = [];
+    list.slice(0, 10).forEach((order, i) => {
+      const code = order.orderCode || order.maHoaDon || order.id;
+      const status = order.status !== undefined ? order.status : order.trangThai;
+      const dateStr = order.createdDate || order.ngayTao;
+      const timeText = formatRelativeTime(dateStr);
+
+      let text = '';
+      if (status === 0) {
+        text = `📝 Đơn hàng #${code} vừa tạo thành công và đang chờ xác nhận.`;
+      } else if (status === 1) {
+        text = `✔️ Đơn hàng #${code} đã được người bán xác nhận và đang đóng gói.`;
+      } else if (status === 2) {
+        text = `🚚 Đơn hàng #${code} đã được bàn giao cho đơn vị vận chuyển!`;
+      } else if (status === 3) {
+        text = `🤝 Đơn hàng #${code} đã được giao thành công! Cảm ơn bạn đã mua hàng.`;
+      } else if (status === 4) {
+        text = `❌ Đơn hàng #${code} đã bị hủy trên hệ thống.`;
+      } else if (status === 5) {
+        text = `🚫 Đơn hàng #${code} giao không thành công (Khách từ chối nhận/Giao thất bại). Hàng đã hoàn về kho.`;
+      }
+
+      if (text) {
+        notifs.push({
+          id: order.id || i,
+          orderCode: code,
+          text: text,
+          time: timeText,
+          unread: status === 0 || status === 1 || status === 2 || status === 5
+        });
+      }
+    });
+    notifications.value = notifs;
+  } catch (err) {
+    console.error('Lỗi khi nạp danh sách thông báo real-time:', err);
+  }
+}
+
+function formatRelativeTime(dateStr) {
+  if (!dateStr) return 'Vừa xong';
+  const date = new Date(dateStr);
+  const diffMs = new Date() - date;
+  const diffMins = Math.floor(diffMs / (1000 * 60));
+  if (diffMins < 1) return 'Vừa xong';
+  if (diffMins < 60) return `${diffMins} phút trước`;
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours < 24) return `${diffHours} giờ trước`;
+  const diffDays = Math.floor(diffHours / 24);
+  return `${diffDays} ngày trước`;
+}
+
+function getHeaderTierClass(tier) {
+  if (!tier) return 'tier-bronze-hdr';
+  const u = tier.trim().toUpperCase();
+  if (u === 'DIAMOND') return 'tier-diamond-hdr';
+  if (u === 'GOLD') return 'tier-gold-hdr';
+  if (u === 'SILVER') return 'tier-silver-hdr';
+  return 'tier-bronze-hdr';
+}
+
+function getHeaderTierText(tier) {
+  if (!tier) return '🟤 ĐỒNG';
+  const u = tier.trim().toUpperCase();
+  if (u === 'DIAMOND') return '💎 KIM CƯƠNG';
+  if (u === 'GOLD') return '🥇 VÀNG';
+  if (u === 'SILVER') return '🥈 BẠC';
+  return '🟤 ĐỒNG';
+}
+
+function goToOrder(code) {
+  showNotifications.value = false;
+  if (code) {
+    router.push({ path: '/account', query: { orderCode: code } });
+  } else {
+    router.push('/account');
+  }
+}
 
 const unreadCount = computed(() => notifications.value.filter(n => n.unread).length);
 
@@ -88,7 +227,7 @@ function handleLogoutClick() {
     <!-- Render Header ONLY for client storefront routes -->
     <header v-if="!isAdminRoute" class="site-header">
       <div class="announcement-bar">
-        🚀 MIỄN PHÍ VẬN CHUYỂN ĐƠN HÀNG TRÊN 500.000₫ – ĐỔI TRẢ MIỄN PHÍ 30 NGÀY
+        🚀 MIỄN PHÍ VẬN CHUYỂN ĐƠN HÀNG TRÊN 500.000₫ – THANH TOÁN TIỆN LỢI COD & VNPAY
       </div>
       <nav class="navbar">
         <div class="nav-content">
@@ -127,9 +266,19 @@ function handleLogoutClick() {
               <div v-if="showNotifications" class="notifications-dropdown">
                 <div class="notif-header">Thông báo của bạn</div>
                 <div class="notif-list">
-                  <div v-for="n in notifications" :key="n.id" class="notif-item" :class="{ unread: n.unread }">
+                  <div 
+                    v-for="n in notifications" 
+                    :key="n.id" 
+                    class="notif-item" 
+                    :class="{ unread: n.unread }"
+                    @click="goToOrder(n.orderCode)"
+                    style="cursor: pointer;"
+                  >
                     <p class="notif-text">{{ n.text }}</p>
                     <span class="notif-time">{{ n.time }}</span>
+                  </div>
+                  <div v-if="notifications.length === 0" class="notif-empty" style="padding: 16px; text-align: center; color: #94a3b8; font-size: 0.85rem;">
+                    Chưa có thông báo đơn hàng mới
                   </div>
                 </div>
               </div>
@@ -149,7 +298,12 @@ function handleLogoutClick() {
               <div v-if="showUserDropdown" class="user-dropdown-menu">
                 <div class="user-dropdown-header" v-if="isAuthenticated">
                   <span class="user-welcome">Xin chào,</span>
-                  <span class="user-email-display">{{ authStore.user?.hoTen || authStore.user?.tenDangNhap || 'Thành viên' }}</span>
+                  <div class="user-header-rank-row">
+                    <span class="user-email-display">{{ authStore.user?.hoTen || authStore.user?.tenDangNhap || 'Thành viên' }}</span>
+                    <span :class="['hdr-tier-pill', getHeaderTierClass(authStore.user?.hangThanhVien)]">
+                      {{ getHeaderTierText(authStore.user?.hangThanhVien) }}
+                    </span>
+                  </div>
                 </div>
                 <div class="user-dropdown-header" v-else>
                   <span class="user-welcome">Chào mừng đến với GOFIT</span>
@@ -166,7 +320,13 @@ function handleLogoutClick() {
                   🛒 Giỏ Hàng
                 </router-link>
                 <router-link v-if="isAuthenticated" to="/account" class="dropdown-menu-item" @click="showUserDropdown = false">
-                  📦 Đơn Hàng & Tài Khoản
+                  📦 Đơn Hàng Của Tôi
+                </router-link>
+                <router-link v-if="isAuthenticated" to="/account?tab=membership" class="dropdown-menu-item membership-link-highlight" @click="showUserDropdown = false">
+                  💎 Hạng Thành Viên & Đặc Quyền
+                </router-link>
+                <router-link v-else to="/account" class="dropdown-menu-item" @click="showUserDropdown = false">
+                  🔍 Tra Cứu Đơn Hàng
                 </router-link>
                 <router-link v-if="isAuthenticated && (authStore.isAdmin || authStore.isStaff)" to="/admin" class="dropdown-menu-item admin-link-highlight" @click="showUserDropdown = false">
                   ⚙️ Quản Trị Hệ Thống
@@ -188,9 +348,9 @@ function handleLogoutClick() {
 
     <!-- Main Content Shell -->
     <main :class="[isAdminRoute ? 'admin-main-wrapper' : 'main-content']">
-      <router-view v-slot="{ Component }">
+      <router-view v-slot="{ Component, route }">
         <transition name="fade" mode="out-in">
-          <component :is="Component" />
+          <component :is="Component" :key="route.fullPath" />
         </transition>
       </router-view>
     </main>
@@ -204,7 +364,7 @@ function handleLogoutClick() {
             <li><a href="#" @click.prevent>Hotline: 1800 9999 (Miễn phí)</a></li>
             <li><a href="#" @click.prevent>Email: support@gofit.vn</a></li>
             <li><router-link to="/account">Theo dõi đơn hàng</router-link></li>
-            <li><a href="#" @click.prevent>Chính sách đổi trả 30 ngày</a></li>
+            <li><a href="#" @click.prevent>Chính sách giao hàng toàn quốc</a></li>
             <li><a href="#" @click.prevent>Chính sách bảo hành 2 năm</a></li>
           </ul>
         </div>
@@ -740,5 +900,36 @@ function handleLogoutClick() {
     grid-template-columns: 1fr;
     gap: 2rem;
   }
+}
+
+.user-header-rank-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.hdr-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  width: fit-content;
+}
+
+.tier-bronze-hdr { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+.tier-silver-hdr { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+.tier-gold-hdr { background: #fef08a; color: #854d0e; border: 1px solid #facc15; }
+.tier-diamond-hdr { background: #e0e7ff; color: #4338ca; border: 1px solid #a5b4fc; }
+
+.membership-link-highlight {
+  color: #6366f1 !important;
+  font-weight: 700;
+}
+.membership-link-highlight:hover {
+  background-color: #f5f3ff !important;
 }
 </style>

@@ -1,99 +1,178 @@
 <template>
   <div class="home-container">
-    <!-- Hero Slider Section (GOFIT Premium Style) -->
+    <!-- Hero Slider Section (GOFIT Premium Athletic Style) -->
     <div class="hero-slider-wrapper">
       <div 
         v-for="(slide, index) in heroSlides" 
         :key="index"
         :class="['hero-slide', { active: activeSlideIndex === index }]"
       >
-        <!-- Full-bleed background image with overlay -->
+        <!-- Full-bleed background image with modern overlay -->
         <div class="slide-bg-layer" :style="{ backgroundImage: `url(${slide.bgImage})` }"></div>
         <div class="slide-overlay" :style="{ background: slide.overlayGradient }"></div>
 
         <!-- Slide 0: Siêu Deal Giữa Tháng -->
         <template v-if="index === 0">
           <div class="slide-inner slide-deal">
-            <div class="deal-left">
-              <div class="deal-header-row">
-                <h1 class="deal-hero-title">GOFIT — Elevate<br/><span class="deal-highlight">Your Stride</span></h1>
-                <div class="deal-date-pill">
-                  <span class="deal-date-icon">📅</span>
-                  <span>15.6 - 22.6</span>
-                </div>
+            <div class="hero-content-col">
+              <div class="hero-pill-badge">
+                <span class="pill-dot"></span>
+                <span>GOFIT SPECIAL EDITION • CHÍNH HÃNG 100%</span>
               </div>
               
-              <div class="deal-coupons-row">
-                <div class="deal-coupon" v-for="(cp, ci) in [{val:'5%',min:'350K',max:'30K',code:'06MID5'},{val:'7%',min:'650K',max:'80K',code:'06MID7'},{val:'9%',min:'1.2 triệu',max:'200K',code:'06MID9'},{val:'10%',min:'2.5 triệu',max:'500K',code:'06MID10'}]" :key="ci">
-                  <div class="coupon-top">
-                    <span class="coupon-percent">Giảm <strong>{{ cp.val }}</strong></span>
-                  </div>
-                  <div class="coupon-mid">
-                    <span>đơn từ {{ cp.min }} (tối đa {{ cp.max }})</span>
-                  </div>
-                  <div class="coupon-bot">
-                    <span class="coupon-code-tag">NHẬP MÃ: <strong>{{ cp.code }}</strong></span>
-                  </div>
-                </div>
-              </div>
+              <h1 class="hero-headline">
+                ELEVATE YOUR <br />
+                <span class="hero-text-accent text-cyan">STRIDE & SPEED</span>
+              </h1>
               
-              <div class="deal-football-strip">
-                <span class="football-emoji">⚽</span>
-                <span class="football-text"><strong>Giảm 10%</strong> đơn từ 600K (tối đa 200K) — có ít nhất 1 sản phẩm bóng đá</span>
-                <span class="football-code-pill">NHẬP MÃ: <strong>BONGDA</strong></span>
+              <p class="hero-subtext" v-if="heroDealProduct">
+                Khám phá {{ heroDealProduct.tenSanPham }} với công nghệ hoàn trả năng lượng tối tân, bứt phá tốc độ.
+              </p>
+              <p class="hero-subtext" v-else>
+                Khám phá các dòng giày chạy bộ hiệu năng cao với công nghệ hoàn trả năng lượng tối tân.
+              </p>
+
+              <!-- Coupon Chips Grid -->
+              <div class="hero-coupons-grid">
+                <div class="coupon-pill-card" v-for="(cp, ci) in [{val:'-5%',min:'350K',code:'06MID5'},{val:'-7%',min:'650K',code:'06MID7'},{val:'-9%',min:'1.2Tr',code:'06MID9'},{val:'-10%',min:'2.5Tr',code:'06MID10'}]" :key="ci">
+                  <span class="cp-discount">{{ cp.val }}</span>
+                  <span class="cp-min">Từ {{ cp.min }}</span>
+                  <span class="cp-code">{{ cp.code }}</span>
+                </div>
               </div>
 
-              <div class="deal-bottom-row">
-                <button @click="navigateSlide(slide.link)" class="btn-hero-action btn-deal">
+              <!-- Action button & guarantees -->
+              <div class="hero-action-group">
+                <button @click="heroDealProduct ? navigateProduct(heroDealProduct.id) : navigateSlide(slide.link)" class="btn-hero-cta btn-cyan">
                   <span>MUA NGAY</span>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
                 </button>
-                <span class="deal-fine-print">* Áp dụng cho đơn hàng website & app</span>
+                <div class="hero-guarantees">
+                  <span>🚚 Miễn phí vận chuyển</span>
+                  <span>🛡️ Bảo hành 2 năm</span>
+                </div>
               </div>
             </div>
-            <div class="deal-right" @click="navigateProduct(1)" style="cursor: pointer;">
-              <img src="https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=500" alt="Sneaker deal" class="deal-product-img" />
+
+            <!-- Right Showcase: Floating Shoe Stage with Layered Glass Info -->
+            <div class="hero-showcase-col" v-if="heroDealProduct" @click="navigateProduct(heroDealProduct.id)">
+              <div class="hero-stage">
+                <div class="hero-card-header">
+                  <span class="hero-brand-pill">{{ heroDealProduct.tenThuongHieu || 'GOFIT' }}</span>
+                  <span class="hero-badge-pill" v-if="getProductPriceInfo(heroDealProduct).hasDiscount">
+                    🔥 -{{ getProductPriceInfo(heroDealProduct).discountPercent }}%
+                  </span>
+                  <span class="hero-badge-pill badge-cyan" v-else>⭐ TOP DEAL</span>
+                </div>
+
+                <div class="hero-image-stage">
+                  <div class="hero-ambient-glow"></div>
+                  <div class="hero-pedestal-disc"></div>
+                  <img 
+                    :src="getProductImage(heroDealProduct)" 
+                    :alt="heroDealProduct.tenSanPham" 
+                    class="hero-shoe-img" 
+                    @error="handleProdImageError" 
+                  />
+                </div>
+
+                <div class="hero-card-footer">
+                  <h4 class="hero-card-title" :title="heroDealProduct.tenSanPham">{{ heroDealProduct.tenSanPham }}</h4>
+                  <div class="hero-card-bottom-row">
+                    <div class="hero-card-prices">
+                      <span class="price-now">{{ formatPrice(getProductPriceInfo(heroDealProduct).currentPrice) }}</span>
+                      <span class="price-old" v-if="getProductPriceInfo(heroDealProduct).hasDiscount">{{ formatPrice(getProductPriceInfo(heroDealProduct).originalPrice) }}</span>
+                    </div>
+                    <span class="hero-card-cta">
+                      Xem ngay
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </template>
 
         <!-- Slide 1: Chinh Phục Địa Hình -->
         <template v-else-if="index === 1">
-          <div class="slide-inner slide-sale">
-            <div class="sale-left">
-              <div class="sale-tag-row">
-                <span class="sale-event-tag">🔥 SỰ KIỆN HOT</span>
-                <span class="sale-timer-tag">Kết thúc sau 3 ngày</span>
+          <div class="slide-inner slide-trail">
+            <div class="hero-content-col">
+              <div class="hero-pill-badge badge-trail-theme">
+                <span class="pill-dot dot-emerald"></span>
+                <span>TRAIL & OUTDOOR SERIES • BÁM ĐƯỜNG VƯỢT TRỘI</span>
               </div>
-              <h1 class="sale-hero-title">Chinh Phục<br/>Địa Hình</h1>
-              <div class="sale-discount-row">
-                <span class="sale-discount-text">Giảm tới</span>
-                <span class="sale-discount-number">50<span class="sale-pct">%</span></span>
+              
+              <h1 class="hero-headline">
+                CHINH PHỤC <br />
+                <span class="hero-text-accent text-emerald">MỌI ĐỊA HÌNH</span>
+              </h1>
+              
+              <p class="hero-subtext" v-if="heroTrailProduct">
+                Khám phá {{ heroTrailProduct.tenSanPham }} với đệm phản hồi êm ái, bám đường vượt trội trên mọi cung đường.
+              </p>
+              <p class="hero-subtext" v-else>
+                Dòng giày chạy địa hình chuyên dụng giảm áp lực bàn chân, bám chắc trên các bề mặt hiểm trở.
+              </p>
+
+              <div class="hero-features-strip">
+                <div class="strip-item">
+                  <span class="strip-icon">⛰️</span>
+                  <span>Đế chống trượt</span>
+                </div>
+                <div class="strip-item">
+                  <span class="strip-icon">📦</span>
+                  <span>Kiểm hàng khi nhận</span>
+                </div>
+                <div class="strip-item">
+                  <span class="strip-icon">🚚</span>
+                  <span>Free ship từ 500K</span>
+                </div>
               </div>
-              <p class="sale-desc">Khám phá các dòng giày chạy trail Salomon, Nike Pegasus Trail và phụ kiện dã ngoại chuyên nghiệp giảm giá tới 50%.</p>
-              <div class="sale-features-row">
-                <div class="sale-feature-chip">
-                  <span class="sf-icon">🚚</span>
-                  <span>Free ship toàn quốc</span>
-                </div>
-                <div class="sale-feature-chip">
-                  <span class="sf-icon">🔄</span>
-                  <span>Đổi trả 30 ngày</span>
-                </div>
-                <div class="sale-feature-chip">
-                  <span class="sf-icon">✅</span>
-                  <span>Chính hãng 100%</span>
-                </div>
+
+              <div class="hero-action-group">
+                <button @click="heroTrailProduct ? navigateProduct(heroTrailProduct.id) : navigateSlide(slide.link)" class="btn-hero-cta btn-emerald">
+                  <span>KHÁM PHÁ NGAY</span>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                </button>
               </div>
-              <button @click="navigateSlide(slide.link)" class="btn-hero-action btn-sale">
-                <span>MUA NGAY</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-              </button>
             </div>
-            <div class="sale-right" @click="navigateProduct(7)" style="cursor: pointer;">
-              <div class="sale-product-showcase">
-                <img src="https://images.unsplash.com/photo-1460353581641-37baddab0fa2?w=500" alt="Salomon Speedcross 6" class="sale-main-product" />
-                <div class="sale-badge-float">-50%</div>
+
+            <!-- Right Showcase: Trail Shoe Stage -->
+            <div class="hero-showcase-col" v-if="heroTrailProduct" @click="navigateProduct(heroTrailProduct.id)">
+              <div class="hero-stage stage-emerald">
+                <div class="hero-card-header">
+                  <span class="hero-brand-pill brand-emerald">{{ heroTrailProduct.tenThuongHieu || 'TRAIL' }}</span>
+                  <span class="hero-badge-pill" v-if="getProductPriceInfo(heroTrailProduct).hasDiscount">
+                    🔥 -{{ getProductPriceInfo(heroTrailProduct).discountPercent }}%
+                  </span>
+                  <span class="hero-badge-pill badge-emerald" v-else>🌲 TRAIL PRO</span>
+                </div>
+
+                <div class="hero-image-stage">
+                  <div class="hero-ambient-glow glow-emerald"></div>
+                  <div class="hero-pedestal-disc disc-emerald"></div>
+                  <img 
+                    :src="getProductImage(heroTrailProduct)" 
+                    :alt="heroTrailProduct.tenSanPham" 
+                    class="hero-shoe-img" 
+                    @error="handleProdImageError" 
+                  />
+                </div>
+
+                <div class="hero-card-footer">
+                  <h4 class="hero-card-title" :title="heroTrailProduct.tenSanPham">{{ heroTrailProduct.tenSanPham }}</h4>
+                  <div class="hero-card-bottom-row">
+                    <div class="hero-card-prices">
+                      <span class="price-now text-emerald-price">{{ formatPrice(getProductPriceInfo(heroTrailProduct).currentPrice) }}</span>
+                      <span class="price-old" v-if="getProductPriceInfo(heroTrailProduct).hasDiscount">{{ formatPrice(getProductPriceInfo(heroTrailProduct).originalPrice) }}</span>
+                    </div>
+                    <span class="hero-card-cta cta-emerald">
+                      Xem ngay
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -101,36 +180,56 @@
 
         <!-- Slide 2: Bứt Phá Giới Hạn -->
         <template v-else-if="index === 2">
-          <div class="slide-inner slide-summer">
-            <div class="summer-left">
-              <span class="summer-label-tag">☀️ DÀNH CHO GYM & WORKOUT</span>
-              <h1 class="summer-hero-title">Bứt Phá<br/>Giới Hạn<br/><span class="summer-brand">Gym & Training</span></h1>
-              <div class="summer-promo-pill">
-                <span>Càng mua càng giảm — lên đến</span>
-                <span class="summer-25">25%</span>
+          <div class="slide-inner slide-gym">
+            <div class="hero-content-col">
+              <div class="hero-pill-badge badge-amber-theme">
+                <span class="pill-dot dot-amber"></span>
+                <span>GYM & FITNESS ESSENTIALS • BỀN BỈ & CÂN BẰNG</span>
               </div>
-              <button @click="navigateSlide(slide.link)" class="btn-hero-action btn-summer">
-                <span>KHÁM PHÁ NGAY</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-              </button>
+              
+              <h1 class="hero-headline">
+                BỨT PHÁ <br />
+                <span class="hero-text-accent text-amber">GIỚI HẠN TẬP LUYỆN</span>
+              </h1>
+              
+              <p class="hero-subtext">
+                Bộ sưu tập giày tập gym, cross-training chuẩn form thể thao, trợ lực tối đa từng bài tập.
+              </p>
+
+              <div class="hero-action-group">
+                <button @click="navigateSlide('/products?category=6')" class="btn-hero-cta btn-amber">
+                  <span>XEM BỘ SƯU TẬP</span>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                </button>
+                <div class="hero-guarantees">
+                  <span>⚡ Giá từ {{ heroTrainingProducts.length > 0 ? formatPrice(getProductPriceInfo(heroTrainingProducts[0]).currentPrice) : '750.000₫' }}</span>
+                </div>
+              </div>
             </div>
-            <div class="summer-right">
+
+            <!-- Right Showcase: 3 Athletic Cards for Gym & Training -->
+            <div class="hero-showcase-cards-col">
               <div 
-                class="summer-card" 
-                v-for="(prod, pi) in [
-                  {id: 6, name: 'Nike Pegasus Trail 4', old: '3.800.000đ', price: '3.200.000', img: 'https://images.unsplash.com/photo-1539185441755-769473a23570?w=200', tag: 'GIÁ GIẢM'},
-                  {id: 8, name: 'Nike Metcon 8', old: '3.900.000đ', price: '3.350.000', img: 'https://images.unsplash.com/photo-1511556532299-8f662fc26c06?w=200', tag: 'BÁN CHẠY'},
-                  {id: 5, name: 'Nike Pegasus 39', old: '3.500.000đ', price: '2.950.000', img: 'https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?w=200', tag: 'GIÁ GIẢM'}
-                ]" 
-                :key="pi"
+                class="athletic-mini-card" 
+                v-for="(prod, pi) in heroTrainingProducts" 
+                :key="prod.id"
                 @click="navigateProduct(prod.id)"
+                :title="prod.tenSanPham"
+                :class="{ 'card-highlight': pi === 1 }"
               >
-                <div class="summer-card-badge">{{ prod.tag }}</div>
-                <img :src="prod.img" :alt="prod.name" class="summer-card-img" />
-                <div class="summer-card-info">
-                  <span class="summer-card-name">{{ prod.name }}</span>
-                  <span class="summer-card-old">{{ prod.old }}</span>
-                  <span class="summer-card-price">{{ prod.price }}<sup>đ</sup></span>
+                <div class="mini-card-badge">
+                  {{ getProductPriceInfo(prod).hasDiscount ? `-${getProductPriceInfo(prod).discountPercent}%` : (isBestSeller(prod) ? 'HOT' : 'PRO') }}
+                </div>
+                <div class="mini-card-img-box">
+                  <img :src="getProductImage(prod)" :alt="prod.tenSanPham" class="mini-card-img" @error="handleProdImageError" />
+                </div>
+                <div class="mini-card-info">
+                  <span class="mini-card-brand">{{ prod.tenThuongHieu || 'GOFIT' }}</span>
+                  <span class="mini-card-name" :title="prod.tenSanPham">{{ prod.tenSanPham }}</span>
+                  <div class="mini-card-pricing">
+                    <span class="mini-price-now">{{ formatPrice(getProductPriceInfo(prod).currentPrice) }}</span>
+                    <span class="mini-price-old" v-if="getProductPriceInfo(prod).hasDiscount">{{ formatPrice(getProductPriceInfo(prod).originalPrice) }}</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -174,45 +273,84 @@
 
     <!-- Active Promotions / Flash Sale Section -->
     <section v-if="activePromotion" class="flash-sale-section">
-      <div class="flash-sale-banner">
-        <div class="sale-info-box">
-          <div class="sale-badge">⚡ CHƯƠNG TRÌNH KHUYẾN MÃI ĐANG DIỄN RA</div>
-          <h2 class="sale-title">{{ activePromotion.tenChienDich }}</h2>
-          <p class="sale-desc">Giảm trực tiếp <span class="highlight-discount">{{ activePromotion.giaTriGiam }}%</span> cho tất cả sản phẩm nằm trong danh mục ưu đãi chào hè. Nhanh tay lên!</p>
-          
-          <!-- Countdown Timer -->
-          <div class="countdown-timer">
-            <div class="timer-box">
-              <span class="timer-val">{{ countdown.days }}</span>
-              <span class="timer-label">Ngày</span>
-            </div>
-            <div class="timer-colon">:</div>
-            <div class="timer-box">
-              <span class="timer-val">{{ countdown.hours }}</span>
-              <span class="timer-label">Giờ</span>
-            </div>
-            <div class="timer-colon">:</div>
-            <div class="timer-box">
-              <span class="timer-val">{{ countdown.minutes }}</span>
-              <span class="timer-label">Phút</span>
-            </div>
-            <div class="timer-colon">:</div>
-            <div class="timer-box">
-              <span class="timer-val">{{ countdown.seconds }}</span>
-              <span class="timer-label">Giây</span>
-            </div>
-          </div>
-        </div>
+      <div class="flash-sale-card">
+        <!-- Ambient Decorative Flares -->
+        <div class="flash-ambient-flare flare-1"></div>
+        <div class="flash-ambient-flare flare-2"></div>
 
-        <div class="sale-progress-box">
-          <div class="progress-info-text">
-            <span>Tiến độ đợt giảm giá</span>
-            <strong>Thời gian có hạn</strong>
+        <div class="flash-sale-content">
+          <!-- Left Column: Details & Clock -->
+          <div class="flash-col-info">
+            <div class="flash-header-pills">
+              <span class="pill-fire-sale">
+                <span class="fire-emoji">⚡</span> FLASH SALE CHÍNH HÃNG
+              </span>
+              <span class="pill-discount-highlight" v-if="activePromotion.giaTriGiam">
+                GIẢM TRỰC TIẾP {{ activePromotion.giaTriGiam }}%
+              </span>
+            </div>
+
+            <h2 class="flash-campaign-title">{{ activePromotion.tenChienDich }}</h2>
+            
+            <p class="flash-campaign-desc">
+              Cơ hội sở hữu giày thể thao chính hãng với giá ưu đãi cực lớn. Nhanh tay săn deal trước khi hết hạn!
+            </p>
+
+            <!-- Digital Countdown Timer -->
+            <div class="flash-timer-row">
+              <span class="timer-lead-text">Ưu đãi kết thúc sau:</span>
+              <div class="flash-digits-group">
+                <div class="digit-box">
+                  <span class="digit-num">{{ String(countdown.days).padStart(2, '0') }}</span>
+                  <span class="digit-lbl">Ngày</span>
+                </div>
+                <div class="digit-colon">:</div>
+                <div class="digit-box">
+                  <span class="digit-num">{{ String(countdown.hours).padStart(2, '0') }}</span>
+                  <span class="digit-lbl">Giờ</span>
+                </div>
+                <div class="digit-colon">:</div>
+                <div class="digit-box">
+                  <span class="digit-num">{{ String(countdown.minutes).padStart(2, '0') }}</span>
+                  <span class="digit-lbl">Phút</span>
+                </div>
+                <div class="digit-colon">:</div>
+                <div class="digit-box digit-sec">
+                  <span class="digit-num">{{ String(countdown.seconds).padStart(2, '0') }}</span>
+                  <span class="digit-lbl">Giây</span>
+                </div>
+              </div>
+            </div>
           </div>
-          <div class="progress-bar-bg">
-            <div class="progress-bar-fill" :style="{ width: promotionProgress + '%' }"></div>
+
+          <!-- Right Column: Progress & CTA -->
+          <div class="flash-col-action">
+            <div class="flash-progress-panel">
+              <div class="progress-panel-top">
+                <div class="panel-tag">
+                  <span class="panel-dot"></span>
+                  <span>Tiến độ đợt khuyến mãi</span>
+                </div>
+                <span class="panel-urgency">Thời gian có hạn</span>
+              </div>
+
+              <div class="progress-track-custom">
+                <div class="progress-bar-custom" :style="{ width: `${promotionProgress}%` }">
+                  <div class="progress-glow-tip"></div>
+                </div>
+              </div>
+
+              <div class="progress-panel-bottom">
+                <span>Đã diễn ra: <strong>{{ promotionProgress }}%</strong></span>
+                <span>Kết thúc: <strong>{{ formatDateTime(activePromotion.ngayKetThuc) }}</strong></span>
+              </div>
+            </div>
+
+            <button @click="router.push({ path: '/products', query: { promotionId: activePromotion.id } })" class="btn-flash-action">
+              <span>SĂN DEAL NGAY</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </button>
           </div>
-          <p class="progress-note">Đợt khuyến mãi đang diễn ra và kết thúc vào {{ formatDateTime(activePromotion.ngayKetThuc) }}</p>
         </div>
       </div>
     </section>
@@ -227,10 +365,10 @@
         </div>
       </div>
       <div class="warranty-card">
-        <span class="warranty-icon">🔄</span>
+        <span class="warranty-icon">💳</span>
         <div class="warranty-info">
-          <span class="warranty-title">30 Ngày Đổi Trả</span>
-          <span class="warranty-subtitle">Đổi hàng miễn phí, linh hoạt tại quầy hoặc online.</span>
+          <span class="warranty-title">Thanh Toán Tiện Lợi</span>
+          <span class="warranty-subtitle">Hỗ trợ COD, QR Code & VNPay nhanh chóng, an toàn.</span>
         </div>
       </div>
       <div class="warranty-card">
@@ -694,7 +832,7 @@
 
       <!-- Chat Panel -->
       <div v-if="isChatOpen" class="chatbot-panel">
-        <div class="chatbot-header">
+            <div class="chatbot-header">
           <div class="chatbot-brand">
             <span class="chatbot-avatar">🤖</span>
             <div class="chatbot-title-info">
@@ -728,7 +866,7 @@
           <button @click="triggerSuggestion('Nike')">👟 Giày Nike</button>
           <button @click="triggerSuggestion('Adidas')">🏃 Giày Adidas</button>
           <button @click="triggerSuggestion('Khuyến mãi')">🔥 Đang giảm giá</button>
-          <button @click="triggerSuggestion('Đổi trả')">🔄 Đổi trả hàng</button>
+          <button @click="triggerSuggestion('Bảo hành')">🛡️ Chính sách bảo hành</button>
         </div>
 
         <form @submit.prevent="handleChatSubmit" class="chat-input-row">
@@ -805,19 +943,19 @@ let sliderInterval = null;
 
 const heroSlides = [
   {
-    bgImage: 'https://images.unsplash.com/photo-1556906781-9a412961c28c?w=1400&q=80',
-    overlayGradient: 'linear-gradient(135deg, rgba(0,40,90,0.95) 0%, rgba(0,80,150,0.85) 50%, rgba(0,80,150,0.6) 100%)',
-    link: '/products?promotionId=1'
+    bgImage: 'https://images.unsplash.com/photo-1552346154-21d32810aba3?w=1600&auto=format&fit=crop&q=80',
+    overlayGradient: 'linear-gradient(135deg, rgba(15,23,42,0.96) 0%, rgba(15,23,42,0.85) 45%, rgba(2,132,199,0.5) 100%)',
+    link: '/products'
   },
   {
-    bgImage: 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=1400&q=80',
-    overlayGradient: 'linear-gradient(135deg, rgba(0,35,74,0.92) 0%, rgba(0,66,131,0.85) 50%, rgba(0,0,0,0.3) 100%)',
-    link: '/products?promotionId=2'
+    bgImage: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=1600&auto=format&fit=crop&q=80',
+    overlayGradient: 'linear-gradient(135deg, rgba(6,32,42,0.96) 0%, rgba(15,43,56,0.88) 45%, rgba(13,148,136,0.5) 100%)',
+    link: '/products?category=5'
   },
   {
-    bgImage: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1400&q=80',
-    overlayGradient: 'linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(224,242,254,0.85) 50%, rgba(186,230,253,0.6) 100%)',
-    link: '/products?promotionId=3'
+    bgImage: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=1600&auto=format&fit=crop&q=80',
+    overlayGradient: 'linear-gradient(135deg, rgba(24,13,30,0.97) 0%, rgba(46,16,69,0.88) 45%, rgba(180,83,9,0.5) 100%)',
+    link: '/products?category=6'
   }
 ];
 
@@ -842,7 +980,7 @@ const isTyping = ref(false);
 const chatMessages = ref([
   {
     sender: 'bot',
-    text: 'Xin chào! Mình là trợ lý ảo **GOFIT Assistant** 🤖. Rất vui được hỗ trợ bạn.\nBạn muốn tìm kiếm thông tin về thương hiệu giày nào hôm nay? (Nike, Adidas, Biti\'s...) hoặc hỏi về chính sách đổi trả nhé!',
+    text: 'Xin chào! Mình là trợ lý ảo **GOFIT Assistant** 🤖. Rất vui được hỗ trợ bạn.\nBạn muốn tìm kiếm thông tin về thương hiệu giày nào hôm nay? (Nike, Adidas, Salomon...) hoặc hỏi về chính sách bảo hành nhé!',
     time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   }
 ]);
@@ -880,15 +1018,45 @@ const tabbedProducts = computed(() => {
 });
 
 const runningProducts = computed(() => {
-  return allProducts.value.filter(p => p.danhMucId === 1 || p.categoryId === 1 || (p.tenDanhMuc && p.tenDanhMuc.includes('Chạy'))).slice(0, 5);
+  return allProducts.value.filter(p => p.idDanhMuc === 1 || p.danhMucId === 1 || p.categoryId === 1 || (p.tenDanhMuc && p.tenDanhMuc.includes('Chạy'))).slice(0, 5);
 });
 
 const trailProducts = computed(() => {
-  return allProducts.value.filter(p => p.danhMucId === 5 || p.categoryId === 5 || (p.tenDanhMuc && p.tenDanhMuc.includes('Trail'))).slice(0, 5);
+  return allProducts.value.filter(p => p.idDanhMuc === 4 || p.danhMucId === 4 || p.categoryId === 4 || (p.tenDanhMuc && (p.tenDanhMuc.toLowerCase().includes('trail') || p.tenDanhMuc.toLowerCase().includes('địa hình')))).slice(0, 5);
 });
 
 const trainingProducts = computed(() => {
-  return allProducts.value.filter(p => p.danhMucId === 6 || p.categoryId === 6 || (p.tenDanhMuc && p.tenDanhMuc.includes('Tập'))).slice(0, 5);
+  return allProducts.value.filter(p => p.idDanhMuc === 5 || p.danhMucId === 5 || p.categoryId === 5 || (p.tenDanhMuc && (p.tenDanhMuc.toLowerCase().includes('tập') || p.tenDanhMuc.toLowerCase().includes('gym')))).slice(0, 5);
+});
+
+// Dynamic Hero Slider Real Products
+const heroDealProduct = computed(() => {
+  if (!allProducts.value || allProducts.value.length === 0) return null;
+  // Slide 0: Running & Speed (Ưu tiên Giày chạy bộ Adidas / Nike / Salomon)
+  const runningList = allProducts.value.filter(p => p.idDanhMuc === 1 || p.danhMucId === 1 || (p.tenDanhMuc && p.tenDanhMuc.includes('Chạy')));
+  const promoRunning = runningList.find(p => getProductPriceInfo(p).hasDiscount);
+  const flagshipRunning = runningList.find(p => p.id === 2 || p.id === 5 || p.id === 11);
+  return promoRunning || flagshipRunning || runningList[0] || allProducts.value[0];
+});
+
+const heroTrailProduct = computed(() => {
+  if (!allProducts.value || allProducts.value.length === 0) return null;
+  // Slide 1: Trail & Outdoor Series (Ưu tiên Giày địa hình Salomon / Nike ACG / Adidas Terrex)
+  const trailList = allProducts.value.filter(p => p.idDanhMuc === 4 || p.danhMucId === 4 || (p.tenDanhMuc && (p.tenDanhMuc.toLowerCase().includes('trail') || p.tenDanhMuc.toLowerCase().includes('địa hình'))));
+  const promoTrail = trailList.find(p => getProductPriceInfo(p).hasDiscount);
+  const flagshipTrail = trailList.find(p => p.id === 7 || p.id === 28 || p.id === 6 || p.id === 12);
+  return promoTrail || flagshipTrail || trailList[0] || (allProducts.value.length > 1 ? allProducts.value[1] : allProducts.value[0]);
+});
+
+const heroTrainingProducts = computed(() => {
+  if (!allProducts.value || allProducts.value.length === 0) return [];
+  // Slide 2: Gym & Training Essentials (Giày tập gym Adidas, Puma, Nike)
+  let list = allProducts.value.filter(p => p.idDanhMuc === 5 || p.danhMucId === 5 || (p.tenDanhMuc && (p.tenDanhMuc.toLowerCase().includes('tập') || p.tenDanhMuc.toLowerCase().includes('gym'))));
+  if (list.length < 3) {
+    const otherProducts = allProducts.value.filter(p => !list.some(item => item.id === p.id));
+    list = [...list, ...otherProducts];
+  }
+  return list.slice(0, 3);
 });
 
 // Dynamic Promotion Progress
@@ -1014,7 +1182,7 @@ async function fetchData() {
         { id: 1, tenDanhMuc: 'Giày Chạy Bộ' },
         { id: 2, tenDanhMuc: 'Giày Bóng Rổ' },
         { id: 3, tenDanhMuc: 'Giày Sneaker' },
-        { id: 4, tenDanhMuc: 'Giày Lười' }
+        { id: 4, tenDanhMuc: 'Giày Tập Luyện' }
       ];
     }
     
@@ -1213,7 +1381,6 @@ function getCategoryIcon(name) {
   if (n.includes('chạy')) return '🏃';
   if (n.includes('bóng rổ') || n.includes('rổ')) return '🏀';
   if (n.includes('sneaker') || n.includes('thể thao')) return '👟';
-  if (n.includes('lười')) return '👞';
   return '👟';
 }
 
@@ -1225,7 +1392,6 @@ function getCategoryDesc(name) {
   if (n.includes('chạy')) return 'Đệm khí siêu êm ái, bám đường trường tốt, giảm chấn tối đa.';
   if (n.includes('bóng rổ') || n.includes('rổ')) return 'Cổ cao ôm khít, hỗ trợ nhảy cao và chống lật cổ chân.';
   if (n.includes('sneaker')) return 'Kiểu dáng thời trang trẻ trung, thoải mái vận động hàng ngày.';
-  if (n.includes('lười')) return 'Da thật cao cấp, thiết kế tháo xỏ nhanh tiện dụng, thanh lịch.';
   return 'Chất lượng cao cấp đạt chuẩn thể thao quốc tế.';
 }
 
@@ -1459,8 +1625,8 @@ const generateBotReply = (query) => {
     return 'Shop hiện chưa có mẫu giày chuyên tập gym nào khác. Hãy xem thử giày thể thao đa năng.';
   }
 
-  if (q.includes('đổi') || q.includes('trả') || q.includes('hoàn tiền')) {
-    return '🛡️ **Chính sách đổi trả của GOFIT**:\n\n- Hỗ trợ đổi trả miễn phí trong vòng **30 ngày** kể từ khi nhận hàng.\n- Giày phải còn nguyên tem mác, hộp và chưa qua sử dụng.\n- Bạn có thể thực hiện đổi trả trực tiếp tại quầy POS hoặc gửi bưu điện.\n- Liên hệ hotline hoặc nhân viên tại quầy để được hoàn tiền nhanh nhất!';
+  if (q.includes('bảo hành') || q.includes('chính hãng')) {
+    return '🛡️ **Chính sách bảo hành của GOFIT**:\n\n- Cam kết 100% sản phẩm chính hãng từ các thương hiệu hàng đầu.\n- Bảo hành keo chỉ, lỗi nhà sản xuất trong vòng **2 năm**.\n- Hỗ trợ vệ sinh, làm sạch giày thể thao định kỳ miễn phí.\n- Mọi chi tiết xin liên hệ hotline 1800 9999 hoặc nhân viên tại quầy!';
   }
 
   if (q.includes('giao') || q.includes('ship') || q.includes('vận chuyển')) {
@@ -1487,7 +1653,7 @@ const generateBotReply = (query) => {
     return 'Xin chào! Mình là trợ lý ảo GOFIT AI. Rất vui được hỗ trợ bạn. Bạn muốn tìm kiếm mẫu giày thể thao nào hôm nay?';
   }
 
-  return 'Cảm ơn câu hỏi của bạn. Mình là GOFIT AI Assistant 🤖. Bạn có thể hỏi mình những câu như:\n\n- *"Tìm giày Nike"* hay *"Giày Adidas"*\n- *"Giày chạy bộ nào bán chạy?"*\n- *"Chính sách đổi trả ra sao?"*\n- *"Có sản phẩm nào đang giảm giá không?"*';
+  return 'Cảm ơn câu hỏi của bạn. Mình là GOFIT AI Assistant 🤖. Bạn có thể hỏi mình những câu như:\n\n- *"Tìm giày Nike"* hay *"Giày Adidas"*\n- *"Giày chạy bộ nào bán chạy?"*\n- *"Chính sách bảo hành ra sao?"*\n- *"Có sản phẩm nào đang giảm giá không?"*';
 };
 
 const renderMessageText = (text) => {
@@ -1519,23 +1685,25 @@ const handleChatContainerClick = (e) => {
 }
 
 /* ═══════════════════════════════════════════════════
-   HERO SLIDER — Premium GOFIT-Inspired
+   HERO SLIDER — World-Class Athletic Store Design
    ═══════════════════════════════════════════════════ */
 .hero-slider-wrapper {
   position: relative;
   width: 100%;
-  height: 420px;
-  border-radius: 16px;
-  margin-bottom: 1.5rem;
+  height: 440px;
+  border-radius: 20px;
+  margin-bottom: 2rem;
   overflow: hidden;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.35);
+  background: #090d16;
 }
+
 .hero-slide {
   position: absolute;
   inset: 0;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.6s ease, visibility 0.6s ease;
+  transition: opacity 0.7s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.7s ease;
   z-index: 1;
 }
 .hero-slide.active { opacity: 1; visibility: visible; z-index: 2; }
@@ -1544,371 +1712,917 @@ const handleChatContainerClick = (e) => {
   position: absolute; inset: 0;
   background-size: cover; background-position: center;
   z-index: 0;
+  filter: brightness(0.65) saturate(1.2);
 }
-.hero-slide.active .slide-bg-layer { animation: slowZoom 12s ease forwards; }
-@keyframes slowZoom { 0%{transform:scale(1)} 100%{transform:scale(1.08)} }
+.hero-slide.active .slide-bg-layer { animation: slowZoom 14s ease forwards; }
+@keyframes slowZoom { 0%{transform:scale(1)} 100%{transform:scale(1.06)} }
+
 .slide-overlay { position: absolute; inset: 0; z-index: 1; }
+
 .slide-inner {
   position: relative; z-index: 2;
-  display: flex; align-items: center; height: 100%;
-  padding: 2rem 3rem; gap: 2rem;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 100%;
+  padding: 2.2rem 3.5rem;
+  gap: 2.5rem;
 }
 
-/* ─── SLIDE 0: SIÊU DEAL ─── */
-.slide-deal { justify-content: space-between; }
-.deal-left { flex: 1; display: flex; flex-direction: column; gap: 0.65rem; }
-.deal-right { flex: 0 0 220px; display: flex; align-items: center; justify-content: center; }
-.deal-product-img {
-  width: 200px; height: 200px; object-fit: contain;
-  filter: drop-shadow(0 12px 24px rgba(0,0,0,0.35));
-  animation: floatProd 3s ease-in-out infinite alternate;
+/* ─── LEFT CONTENT COLUMN ─── */
+.hero-content-col {
+  flex: 1;
+  max-width: 580px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.65rem;
 }
-@keyframes floatProd { 0%{transform:translateY(0) rotate(-5deg)} 100%{transform:translateY(-10px) rotate(-2deg)} }
-.deal-header-row { display: flex; align-items: flex-end; gap: 1rem; }
-.deal-hero-title {
-  font-size: 2rem; font-weight: 950; color: #fff;
-  line-height: 1.05; margin: 0; text-shadow: 0 2px 8px rgba(0,0,0,0.3);
-}
-.deal-highlight { color: #93c5fd; }
-.deal-date-pill {
-  display: inline-flex; align-items: center; gap: 0.35rem;
-  background: #ffffff; color: var(--accent-color, #0082c3);
-  font-size: 0.82rem; font-weight: 800;
-  padding: 0.3rem 0.85rem; border-radius: 99px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1); white-space: nowrap;
-}
-.deal-date-icon { font-size: 0.9rem; }
-.deal-coupons-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 0.6rem; }
-.deal-coupon {
-  background: rgba(255,255,255,0.1); backdrop-filter: blur(8px);
-  border: 1px solid rgba(255,255,255,0.18); border-radius: 10px;
-  padding: 0.55rem 0.4rem; display: flex; flex-direction: column;
-  align-items: center; gap: 0.2rem;
-  transition: transform 0.25s, background 0.25s, box-shadow 0.25s; cursor: default;
-}
-.deal-coupon:hover { transform: translateY(-3px); background: rgba(255,255,255,0.18); box-shadow: 0 6px 16px rgba(0,0,0,0.15); }
-.coupon-percent { font-size: 1rem; font-weight: 700; color: #ffffff; }
-.coupon-percent strong { font-size: 1.3rem; font-weight: 950; }
-.coupon-mid { font-size: 0.62rem; color: rgba(255,255,255,0.85); text-align: center; line-height: 1.3; }
-.coupon-code-tag {
-  display: inline-block; font-size: 0.62rem; color: #fff;
-  background: rgba(0,0,0,0.4); padding: 2px 7px; border-radius: 4px;
-  border: 1px dashed rgba(255,255,255,0.25); letter-spacing: 0.5px;
-}
-.coupon-code-tag strong { color: #93c5fd; }
-.deal-football-strip {
-  display: flex; align-items: center; gap: 0.65rem;
-  background: rgba(0,130,195,0.25); backdrop-filter: blur(6px);
-  border: 1px dashed rgba(255,255,255,0.35); border-radius: 8px;
-  padding: 0.45rem 0.85rem;
-}
-.football-emoji { font-size: 1.15rem; }
-.football-text { flex: 1; font-size: 0.72rem; color: rgba(255,255,255,0.85); line-height: 1.35; }
-.football-text strong { color: #fff; }
-.football-code-pill {
-  font-size: 0.72rem; color: #ffffff; background: rgba(255,255,255,0.15);
-  padding: 3px 8px; border-radius: 4px; white-space: nowrap;
-}
-.deal-bottom-row { display: flex; align-items: center; gap: 1rem; margin-top: 0.25rem; }
-.deal-fine-print { font-size: 0.68rem; color: rgba(255,255,255,0.5); }
 
-/* ─── SLIDE 1: SIÊU SALE HÈ ─── */
-.slide-sale { justify-content: space-between; }
-.sale-left { flex: 1; display: flex; flex-direction: column; gap: 0.5rem; }
-.sale-right { flex: 0 0 280px; display: flex; align-items: center; justify-content: center; }
-.sale-tag-row { display: flex; gap: 0.5rem; align-items: center; }
-.sale-event-tag {
-  background: rgba(255,255,255,0.2); backdrop-filter: blur(6px);
-  color: #fff; font-size: 0.72rem; font-weight: 800;
-  padding: 0.25rem 0.65rem; border-radius: 99px; letter-spacing: 0.5px;
+.hero-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  padding: 0.32rem 0.85rem;
+  border-radius: 99px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
 }
-.sale-timer-tag {
-  background: rgba(255,255,255,0.25); color: #ffffff;
-  font-size: 0.68rem; font-weight: 700;
-  padding: 0.25rem 0.65rem; border-radius: 99px;
-  animation: pulse 2s ease-in-out infinite;
-}
-@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.65} }
-.sale-hero-title {
-  font-size: 3.5rem; font-weight: 950; color: #fff;
-  line-height: 0.95; margin: 0;
-  text-shadow: 0 4px 16px rgba(0,0,0,0.3); text-transform: uppercase;
-}
-.sale-discount-row { display: flex; align-items: baseline; gap: 0.5rem; }
-.sale-discount-text { font-size: 1.1rem; font-weight: 700; color: rgba(255,255,255,0.85); }
-.sale-discount-number {
-  font-size: 4.5rem; font-weight: 950; color: #ffffff; line-height: 1;
-  text-shadow: 0 4px 12px rgba(255,255,255,0.15);
-}
-.sale-pct { font-size: 2.5rem; vertical-align: super; }
-.sale-desc { font-size: 0.78rem; color: rgba(255,255,255,0.75); line-height: 1.5; max-width: 420px; margin: 0; }
-.sale-features-row { display: flex; gap: 0.5rem; }
-.sale-feature-chip {
-  display: flex; align-items: center; gap: 0.3rem;
-  background: rgba(255,255,255,0.12); backdrop-filter: blur(4px);
-  border: 1px solid rgba(255,255,255,0.15); border-radius: 99px;
-  padding: 0.2rem 0.6rem; font-size: 0.68rem; font-weight: 600; color: #fff;
-}
-.sf-icon { font-size: 0.75rem; }
-.sale-product-showcase { position: relative; }
-.sale-main-product {
-  width: 260px; height: 260px; object-fit: contain;
-  filter: drop-shadow(0 16px 32px rgba(0,0,0,0.3));
-  animation: floatProd 3.5s ease-in-out infinite alternate;
-}
-.sale-badge-float {
-  position: absolute; top: 8px; right: 8px;
-  background: var(--accent-color, #0082c3); color: #ffffff;
-  font-size: 1.25rem; font-weight: 950;
-  width: 56px; height: 56px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-  animation: bounceIn 0.6s ease-out;
-}
-@keyframes bounceIn { 0%{transform:scale(0)} 60%{transform:scale(1.15)} 100%{transform:scale(1)} }
+.badge-trail-theme { background: rgba(16, 185, 129, 0.18); border-color: rgba(52, 211, 153, 0.35); }
+.badge-amber-theme { background: rgba(245, 158, 11, 0.18); border-color: rgba(251, 191, 36, 0.35); }
 
-/* ─── SLIDE 2: GOFIT SUMMER ─── */
-.slide-summer { justify-content: space-between; }
-.summer-left { flex: 1; display: flex; flex-direction: column; gap: 0.75rem; }
-.summer-right { flex: 0 0 340px; display: flex; gap: 0.65rem; align-items: flex-end; height: 100%; padding-bottom: 0.5rem; }
-.summer-label-tag {
-  display: inline-block; background: rgba(0,130,195,0.15);
-  color: #0082c3; font-size: 0.72rem; font-weight: 800;
-  padding: 0.25rem 0.65rem; border-radius: 4px;
-  letter-spacing: 1.5px; text-transform: uppercase;
+.pill-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 8px #38bdf8;
 }
-.summer-hero-title { font-size: 2.4rem; font-weight: 950; color: #0f1e36; line-height: 1.05; margin: 0; }
-.summer-brand { color: #0082c3; }
-.summer-promo-pill {
-  display: inline-flex; align-items: center; gap: 0.4rem;
-  background: var(--accent-color, #0082c3);
-  color: #fff; font-size: 0.82rem; font-weight: 700;
-  padding: 0.35rem 0.85rem; border-radius: 6px;
-  box-shadow: 0 3px 10px rgba(0,130,195,0.2);
+.dot-emerald { background: #34d399; box-shadow: 0 0 8px #34d399; }
+.dot-amber { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; }
+
+.hero-headline {
+  font-size: 2.6rem;
+  font-weight: 950;
+  color: #ffffff;
+  line-height: 1.02;
+  margin: 0.2rem 0 0.4rem;
+  letter-spacing: -0.5px;
+  text-transform: uppercase;
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
 }
-.summer-25 { font-size: 1.35rem; font-weight: 950; }
-.summer-card {
-  background: #fff; border-radius: 12px; border: 1px solid #e2e8f0;
-  width: 105px; padding: 0.4rem; display: flex; flex-direction: column;
-  align-items: center; position: relative;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.06);
-  transition: transform 0.3s, box-shadow 0.3s;
+
+.hero-text-accent {
+  display: inline-block;
+}
+.text-cyan {
+  background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.text-emerald {
+  background: linear-gradient(135deg, #34d399 0%, #059669 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.text-amber {
+  background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.hero-subtext {
+  font-size: 0.88rem;
+  color: rgba(255, 255, 255, 0.85);
+  line-height: 1.45;
+  margin: 0 0 0.5rem;
+  max-width: 480px;
+}
+
+/* ─── COUPONS GRID (SLIDE 0) ─── */
+.hero-coupons-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.55rem;
+  width: 100%;
+  margin-bottom: 0.4rem;
+}
+.coupon-pill-card {
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  padding: 0.4rem 0.35rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: all 0.25s ease;
+}
+.coupon-pill-card:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+.cp-discount { font-size: 0.92rem; font-weight: 900; color: #38bdf8; }
+.cp-min { font-size: 0.58rem; color: rgba(255, 255, 255, 0.8); }
+.cp-code {
+  font-size: 0.58rem; font-weight: 800; color: #fff;
+  background: rgba(0, 0, 0, 0.35); padding: 1px 5px; border-radius: 4px;
+  letter-spacing: 0.5px;
+}
+
+/* ─── FEATURES STRIP (SLIDE 1) ─── */
+.hero-features-strip {
+  display: flex;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
+}
+.strip-item {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 0.3rem 0.65rem;
+  border-radius: 99px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+.strip-icon { font-size: 0.85rem; }
+
+/* ─── ACTION GROUP & CTA ─── */
+.hero-action-group {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin-top: 0.25rem;
+}
+.btn-hero-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.72rem 1.75rem;
+  border-radius: 99px;
+  font-size: 0.85rem;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  border: none;
   cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  text-transform: uppercase;
 }
-.summer-card:nth-child(2) { transform: translateY(-12px); box-shadow: 0 8px 20px rgba(0,130,195,0.15); border-color: #0082c3; }
-.summer-card:nth-child(2):hover { transform: translateY(-16px); box-shadow: 0 12px 25px rgba(0,130,195,0.25); border-color: #0082c3; }
-.summer-card:hover { transform: translateY(-8px); box-shadow: 0 8px 20px rgba(0,0,0,0.1); border-color: #0082c3; }
-.summer-card-badge {
-  position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
-  background: #ef4444; color: #fff; font-size: 0.55rem; font-weight: 800;
-  padding: 2px 8px; border-radius: 99px; white-space: nowrap; letter-spacing: 0.5px;
+.btn-cyan {
+  background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 20px rgba(2, 132, 199, 0.45);
 }
-.summer-card:nth-child(2) .summer-card-badge { background: #0082c3; }
-.summer-card-img { width: 72px; height: 72px; object-fit: contain; margin: 0.3rem 0; }
-.summer-card-info { display: flex; flex-direction: column; align-items: center; gap: 1px; }
-.summer-card-name { font-size: 0.62rem; color: #64748b; font-weight: 700; text-align: center; }
-.summer-card-old { font-size: 0.58rem; color: #94a3b8; text-decoration: line-through; }
-.summer-card-price { font-size: 0.85rem; color: #0082c3; font-weight: 900; }
-.summer-card-price sup { font-size: 0.55rem; vertical-align: super; }
+.btn-cyan:hover {
+  transform: translateY(-3px) scale(1.03);
+  box-shadow: 0 10px 25px rgba(2, 132, 199, 0.6);
+}
+.btn-emerald {
+  background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.45);
+}
+.btn-emerald:hover {
+  transform: translateY(-3px) scale(1.03);
+  box-shadow: 0 10px 25px rgba(16, 185, 129, 0.6);
+}
+.btn-amber {
+  background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.45);
+}
+.btn-amber:hover {
+  transform: translateY(-3px) scale(1.03);
+  box-shadow: 0 10px 25px rgba(245, 158, 11, 0.6);
+}
 
-/* ─── HERO BUTTONS ─── */
-.btn-hero-action {
-  display: inline-flex; align-items: center; gap: 0.45rem;
-  font-size: 0.88rem; font-weight: 800; padding: 0.7rem 1.65rem;
-  border-radius: 6px; border: none; cursor: pointer;
-  transition: all 0.25s ease; text-transform: uppercase; letter-spacing: 0.5px;
+.hero-guarantees {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.75);
+  font-weight: 600;
 }
-.btn-deal { background: #fff; color: var(--accent-color); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
-.btn-deal:hover { background: var(--accent-color); color: #fff; box-shadow: 0 6px 18px rgba(0,130,195,0.3); transform: translateY(-2px); }
-.btn-sale { background: #fff; color: var(--accent-color); box-shadow: 0 4px 12px rgba(0,0,0,0.1); border-radius: 99px; }
-.btn-sale:hover { background: var(--accent-color); color: #fff; box-shadow: 0 6px 18px rgba(0,130,195,0.3); transform: translateY(-2px); }
-.btn-summer { background: var(--accent-color); color: #fff; box-shadow: 0 4px 12px rgba(0,130,195,0.15); }
-.btn-summer:hover { background: var(--accent-hover); box-shadow: 0 6px 18px rgba(0,130,195,0.25); transform: translateY(-2px); }
 
-/* ─── SLIDER NAV ─── */
+/* ═══════════════════════════════════════════════════
+   RIGHT SHOWCASE COLUMN — LAYERED 3D PRODUCT STAGE
+   ═══════════════════════════════════════════════════ */
+.hero-showcase-col {
+  flex: 0 0 330px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ─── FLOATING HERO PRODUCT SHOWCASE CARD ─── */
+.hero-stage {
+  position: relative;
+  width: 320px;
+  background: linear-gradient(165deg, rgba(30, 41, 59, 0.75) 0%, rgba(15, 23, 42, 0.9) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 22px;
+  padding: 1rem 1.1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: heroCardFloat 5s ease-in-out infinite alternate;
+}
+
+@keyframes heroCardFloat {
+  0% {
+    transform: translateY(0px);
+  }
+  100% {
+    transform: translateY(-8px);
+  }
+}
+
+.hero-stage:hover {
+  transform: translateY(-10px) scale(1.02);
+  border-color: rgba(56, 189, 248, 0.45);
+  box-shadow: 0 28px 56px -12px rgba(2, 132, 199, 0.35), 0 0 0 1px rgba(56, 189, 248, 0.3);
+}
+
+.hero-stage.stage-emerald:hover {
+  border-color: rgba(52, 211, 153, 0.45);
+  box-shadow: 0 28px 56px -12px rgba(5, 150, 105, 0.35), 0 0 0 1px rgba(52, 211, 153, 0.3);
+}
+
+/* Card Header */
+.hero-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.65rem;
+  z-index: 3;
+}
+
+.hero-brand-pill {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  padding: 3px 10px;
+  border-radius: 99px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+.brand-emerald {
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.12);
+  border-color: rgba(52, 211, 153, 0.3);
+}
+
+.hero-badge-pill {
+  font-size: 0.68rem;
+  font-weight: 900;
+  color: #ffffff;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  padding: 3px 9px;
+  border-radius: 99px;
+  box-shadow: 0 3px 8px rgba(239, 68, 68, 0.4);
+  letter-spacing: 0.5px;
+}
+.badge-cyan {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  box-shadow: 0 3px 8px rgba(2, 132, 199, 0.4);
+}
+.badge-emerald {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  box-shadow: 0 3px 8px rgba(5, 150, 105, 0.4);
+}
+
+/* Image Stage & Ambient Glow */
+.hero-image-stage {
+  position: relative;
+  width: 100%;
+  height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.07) 0%, rgba(15, 23, 42, 0.3) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin-bottom: 0.75rem;
+}
+
+.hero-ambient-glow {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 150px;
+  height: 150px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.35) 0%, rgba(56, 189, 248, 0.08) 50%, transparent 70%);
+  filter: blur(20px);
+  pointer-events: none;
+  transition: transform 0.4s ease, opacity 0.4s ease;
+}
+.glow-emerald {
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.35) 0%, rgba(52, 211, 153, 0.08) 50%, transparent 70%);
+}
+
+.hero-pedestal-disc {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 180px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.3) 0%, rgba(0, 0, 0, 0.5) 50%, transparent 75%);
+  pointer-events: none;
+  filter: blur(4px);
+}
+.disc-emerald {
+  background: radial-gradient(ellipse at center, rgba(52, 211, 153, 0.3) 0%, rgba(0, 0, 0, 0.5) 50%, transparent 75%);
+}
+
+.hero-shoe-img {
+  position: relative;
+  z-index: 2;
+  width: auto;
+  max-width: 90%;
+  max-height: 140px;
+  object-fit: contain;
+  transform: rotate(-6deg) translateY(-2px);
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.4s ease;
+  filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.6));
+}
+.hero-stage:hover .hero-shoe-img {
+  transform: rotate(-2deg) scale(1.08) translateY(-8px);
+  filter: drop-shadow(0 20px 28px rgba(0, 0, 0, 0.7));
+}
+
+/* Card Footer Info */
+.hero-card-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  z-index: 3;
+}
+
+.hero-card-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+}
+
+.hero-card-bottom-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 0.15rem;
+}
+
+.hero-card-prices {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+.hero-card-prices .price-now {
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: #38bdf8;
+}
+.hero-card-prices .text-emerald-price {
+  color: #34d399 !important;
+}
+.hero-card-prices .price-old {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  text-decoration: line-through;
+}
+
+.hero-card-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  padding: 4px 10px;
+  border-radius: 99px;
+  transition: all 0.25s ease;
+}
+.hero-stage:hover .hero-card-cta {
+  background: #38bdf8;
+  color: #0f172a;
+  box-shadow: 0 4px 12px rgba(56, 189, 248, 0.4);
+}
+.cta-emerald {
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.12);
+  border-color: rgba(52, 211, 153, 0.25);
+}
+.hero-stage.stage-emerald:hover .cta-emerald {
+  background: #34d399;
+  color: #064e3b;
+  box-shadow: 0 4px 12px rgba(52, 211, 153, 0.4);
+}
+
+/* ─── SLIDE 2: 3-CARD SHOWCASE ─── */
+.hero-showcase-cards-col {
+  flex: 0 0 360px;
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-end;
+}
+.athletic-mini-card {
+  position: relative;
+  width: 114px;
+  background: linear-gradient(165deg, rgba(30, 41, 59, 0.75) 0%, rgba(15, 23, 42, 0.9) 100%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  padding: 0.55rem 0.45rem 0.7rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  cursor: pointer;
+  transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.athletic-mini-card.card-highlight {
+  transform: translateY(-10px);
+  box-shadow: 0 18px 36px rgba(245, 158, 11, 0.35), 0 0 0 1px rgba(245, 158, 11, 0.4);
+  border-color: rgba(245, 158, 11, 0.5);
+}
+.athletic-mini-card:hover {
+  transform: translateY(-14px) scale(1.04);
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow: 0 22px 42px rgba(0, 0, 0, 0.55);
+}
+.mini-card-badge {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #ef4444;
+  color: #fff;
+  font-size: 0.55rem;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 99px;
+  white-space: nowrap;
+  letter-spacing: 0.5px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+.mini-card-img-box {
+  width: 100%;
+  height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.1) 0%, rgba(15, 23, 42, 0.4) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-top: 0.2rem;
+  margin-bottom: 0.4rem;
+  padding: 0.2rem;
+}
+.mini-card-img {
+  max-width: 90%;
+  max-height: 90%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.4));
+  transition: transform 0.3s ease;
+}
+.athletic-mini-card:hover .mini-card-img {
+  transform: scale(1.1) rotate(-3deg);
+}
+.mini-card-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  width: 100%;
+}
+.mini-card-brand {
+  font-size: 0.55rem;
+  font-weight: 800;
+  color: #f59e0b;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.mini-card-name {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: #ffffff;
+  text-align: center;
+  width: 95px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+.mini-card-pricing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.mini-price-now {
+  font-size: 0.76rem;
+  font-weight: 850;
+  color: #f59e0b;
+}
+.mini-price-old {
+  font-size: 0.58rem;
+  color: #94a3b8;
+  text-decoration: line-through;
+}
+
+
+/* ─── SLIDER NAVIGATION CONTROLS ─── */
 .slider-arrow {
   position: absolute; top: 50%; transform: translateY(-50%);
-  background: rgba(255,255,255,0.15); backdrop-filter: blur(8px);
-  color: #fff; border: 1px solid rgba(255,255,255,0.2);
-  font-size: 1.5rem; width: 40px; height: 40px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(10px);
+  color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.25);
+  font-size: 1.5rem; width: 42px; height: 42px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   cursor: pointer; z-index: 10; transition: all 0.25s ease;
 }
-.slider-arrow:hover { background: rgba(255,255,255,0.3); transform: translateY(-50%) scale(1.1); }
-.slider-arrow.prev { left: 12px; }
-.slider-arrow.next { right: 12px; }
+.slider-arrow:hover { background: rgba(255, 255, 255, 0.35); transform: translateY(-50%) scale(1.1); }
+.slider-arrow.prev { left: 14px; }
+.slider-arrow.next { right: 14px; }
+
 .slider-dots {
   position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
   display: flex; gap: 8px; z-index: 10;
 }
 .slider-dot {
-  width: 28px; height: 4px; border-radius: 99px;
-  background: rgba(255,255,255,0.35); cursor: pointer; transition: all 0.3s ease;
+  width: 24px; height: 4px; border-radius: 99px;
+  background: rgba(255, 255, 255, 0.35); cursor: pointer; transition: all 0.3s ease;
 }
-.slider-dot.active { background: #fff; width: 40px; box-shadow: 0 0 6px rgba(255,255,255,0.5); }
+.slider-dot.active { background: #ffffff; width: 38px; box-shadow: 0 0 8px rgba(255, 255, 255, 0.6); }
 
-/* Flash Sale / Promotions Section */
+/* ═══════════════════════════════════════════════════
+   FLASH SALE & PROMOTION SECTION — Premium Athletic
+   ═══════════════════════════════════════════════════ */
 .flash-sale-section {
-  margin-bottom: 2rem;
+  margin-bottom: 2.5rem;
 }
 
-.flash-sale-banner {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: var(--border-radius-lg);
-  padding: 2rem 2.5rem;
+.flash-sale-card {
+  position: relative;
+  background: linear-gradient(135deg, #090d16 0%, #0f1e36 50%, #082f49 100%);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 22px;
+  padding: 2.25rem 2.75rem;
+  overflow: hidden;
+  box-shadow: 0 16px 40px -10px rgba(2, 132, 199, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.flash-ambient-flare {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(60px);
+}
+.flare-1 {
+  width: 250px;
+  height: 250px;
+  background: rgba(2, 132, 199, 0.3);
+  top: -80px;
+  right: 15%;
+}
+.flare-2 {
+  width: 180px;
+  height: 180px;
+  background: rgba(239, 68, 68, 0.2);
+  bottom: -60px;
+  left: -40px;
+}
+
+.flash-sale-content {
+  position: relative;
+  z-index: 2;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 3rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
 }
 
-.sale-info-box {
-  flex: 1.2;
+.flash-col-info {
+  flex: 1.3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
 }
 
-.sale-badge {
-  background-color: var(--accent-color);
+.flash-header-pills {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.pill-fire-sale {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
   color: #ffffff;
-  font-size: 0.7rem;
+  font-size: 0.72rem;
+  font-weight: 900;
+  padding: 0.3rem 0.85rem;
+  border-radius: 99px;
+  letter-spacing: 0.5px;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4);
+}
+.fire-emoji {
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+.pill-discount-highlight {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(56, 189, 248, 0.15);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #38bdf8;
+  font-size: 0.72rem;
   font-weight: 800;
-  padding: 0.25rem 0.65rem;
-  border-radius: 3px;
-  display: inline-block;
-  margin-bottom: 0.85rem;
+  padding: 0.28rem 0.75rem;
+  border-radius: 99px;
   letter-spacing: 0.5px;
 }
 
-.sale-title {
-  font-size: 1.6rem;
-  font-weight: 900;
-  color: var(--text-primary);
-  margin-bottom: 0.5rem;
+.flash-campaign-title {
+  font-size: 1.85rem;
+  font-weight: 950;
+  color: #ffffff;
+  margin: 0;
+  line-height: 1.2;
+  letter-spacing: -0.3px;
 }
 
-.sale-desc {
-  font-size: 0.92rem;
-  color: var(--text-secondary);
-  margin-bottom: 1.25rem;
+.flash-campaign-desc {
+  font-size: 0.88rem;
+  color: rgba(255, 255, 255, 0.78);
+  margin: 0;
+  line-height: 1.45;
+  max-width: 500px;
 }
 
-.highlight-discount {
-  color: var(--accent-color);
-  font-weight: 900;
-  font-size: 1.1rem;
-}
-
-/* Countdown Timer */
-.countdown-timer {
+/* ─── DIGITAL COUNTDOWN TIMER ─── */
+.flash-timer-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 1rem;
+  margin-top: 0.4rem;
+  flex-wrap: wrap;
 }
 
-.timer-box {
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
-  width: 60px;
-  height: 60px;
+.timer-lead-text {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.flash-digits-group {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.digit-box {
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  width: 56px;
+  height: 58px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.15), 0 4px 12px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.digit-box:hover {
+  border-color: rgba(56, 189, 248, 0.5);
+  transform: translateY(-2px);
+}
+.digit-sec {
+  border-color: rgba(239, 68, 68, 0.4);
+  background: rgba(30, 15, 20, 0.9);
 }
 
-.timer-val {
-  font-size: 1.4rem;
-  font-weight: 850;
-  color: var(--accent-color);
-  line-height: 1.1;
-}
-
-.timer-label {
-  font-size: 0.65rem;
-  color: var(--text-secondary);
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.timer-colon {
-  font-size: 1.8rem;
-  font-weight: 900;
-  color: var(--accent-color);
+.digit-num {
+  font-size: 1.35rem;
+  font-weight: 950;
+  color: #ffffff;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.digit-sec .digit-num {
+  color: #f87171;
 }
 
-/* Progress bar inside sale */
-.sale-progress-box {
-  flex: 0.8;
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: var(--border-radius-md);
-  padding: 1.25rem 1.5rem;
+.digit-lbl {
+  font-size: 0.58rem;
+  font-weight: 800;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-top: 2px;
+}
+
+.digit-colon {
+  font-size: 1.4rem;
+  font-weight: 900;
+  color: #38bdf8;
+  line-height: 1;
+  margin-top: -10px;
+}
+
+/* ─── RIGHT ACTION & PROGRESS PANEL ─── */
+.flash-col-action {
+  flex: 0.95;
   display: flex;
   flex-direction: column;
+  gap: 1rem;
+  min-width: 320px;
 }
 
-.progress-info-text {
+.flash-progress-panel {
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 1.15rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.progress-panel-top {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+}
+
+.panel-tag {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   font-size: 0.8rem;
-  color: var(--accent-color);
-  font-weight: 750;
-  margin-bottom: 0.5rem;
+  font-weight: 800;
+  color: #ffffff;
 }
 
-.progress-bar-bg {
-  background-color: #f1f5f9;
+.panel-dot {
+  width: 8px;
   height: 8px;
-  border-radius: 4px;
-  overflow: hidden;
-  margin-bottom: 0.75rem;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 8px #38bdf8;
+  animation: pulse 1.8s ease-in-out infinite;
 }
 
-.progress-bar-fill {
-  background-color: var(--accent-color);
-  height: 100%;
-  border-radius: 4px;
-  transition: width 1s ease-in-out;
-}
-
-.progress-note {
+.panel-urgency {
   font-size: 0.72rem;
-  color: #64748b;
-  line-height: 1.35;
+  font-weight: 800;
+  color: #f59e0b;
+  background: rgba(245, 158, 11, 0.15);
+  padding: 2px 8px;
+  border-radius: 99px;
+}
+
+.progress-track-custom {
+  background: rgba(255, 255, 255, 0.1);
+  height: 10px;
+  border-radius: 99px;
+  overflow: hidden;
+  position: relative;
+}
+
+.progress-bar-custom {
+  height: 100%;
+  background: linear-gradient(90deg, #0284c7 0%, #38bdf8 70%, #f59e0b 100%);
+  border-radius: 99px;
+  transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+}
+
+.progress-glow-tip {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  background: #ffffff;
+  border-radius: 50%;
+  filter: blur(2px);
+}
+
+.progress-panel-bottom {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+.progress-panel-bottom strong {
+  color: #ffffff;
+}
+
+.btn-flash-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.85rem 1.5rem;
+  background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  border: none;
+  border-radius: 14px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(2, 132, 199, 0.4);
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  text-transform: uppercase;
+}
+.btn-flash-action:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 12px 30px rgba(2, 132, 199, 0.6);
+  background: linear-gradient(135deg, #0369a1 0%, #0284c7 100%);
 }
 
 /* Service Warranties */
 .brand-warranties-row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 1.5rem;
-  margin-bottom: 2.25rem;
+  gap: 1.25rem;
+  margin-bottom: 2.5rem;
 }
 
 .warranty-card {
   background-color: #ffffff;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--border-radius-sm);
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
   display: flex;
   align-items: center;
-  gap: 1.25rem;
-  padding: 1.5rem;
-  box-shadow: var(--glass-shadow);
-  transition: transform 0.2s ease, border-color 0.2s ease;
+  gap: 1.15rem;
+  padding: 1.25rem 1.35rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  cursor: default;
 }
 
 .warranty-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--accent-color);
+  transform: translateY(-4px);
+  border-color: #0284c7;
+  box-shadow: 0 10px 25px rgba(2, 132, 199, 0.15);
 }
 
 .warranty-icon {
-  font-size: 2.25rem;
+  font-size: 2rem;
   line-height: 1;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.3s ease, background 0.3s ease;
+}
+.warranty-card:hover .warranty-icon {
+  transform: scale(1.1);
+  background: #e0f2fe;
 }
 
 .warranty-info {
@@ -1917,15 +2631,15 @@ const handleChatContainerClick = (e) => {
 }
 
 .warranty-title {
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   font-weight: 800;
-  color: #002d62;
-  margin-bottom: 0.15rem;
+  color: #0f172a;
+  margin-bottom: 0.2rem;
 }
 
 .warranty-subtitle {
-  font-size: 0.78rem;
-  color: var(--text-secondary);
+  font-size: 0.76rem;
+  color: #64748b;
   line-height: 1.35;
 }
 
@@ -2835,26 +3549,30 @@ const handleChatContainerClick = (e) => {
 .sports-quick-nav-section {
   margin-bottom: 2.5rem;
   background: #ffffff;
-  padding: 1.5rem 1rem;
-  border-radius: var(--border-radius-lg);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
+  padding: 1.75rem 1.5rem;
+  border-radius: 20px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
 }
 
 .quick-nav-title {
-  font-size: 1.15rem;
+  font-size: 1rem;
   font-weight: 900;
-  color: #002d62;
+  color: #0f172a;
   margin-bottom: 1.5rem;
-  letter-spacing: 0.5px;
+  letter-spacing: 1px;
   text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
 }
 
 .sports-quick-nav-container {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 2rem;
+  gap: 2.25rem;
   flex-wrap: wrap;
 }
 
@@ -2863,26 +3581,29 @@ const handleChatContainerClick = (e) => {
   flex-direction: column;
   align-items: center;
   cursor: pointer;
-  transition: transform 0.25s ease;
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  padding: 0.5rem 0.75rem;
+  border-radius: 16px;
 }
 
 .sport-circle-icon {
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: #f8fafc;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
   border: 2px solid #e2e8f0;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
-  transition: all 0.25s ease;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
   margin-bottom: 0.6rem;
 }
 
 .emoji-circle {
-  font-size: 2.2rem;
+  font-size: 2rem;
   line-height: 1;
+  transition: transform 0.3s ease;
 }
 
 .sport-circle-label {
@@ -2890,11 +3611,24 @@ const handleChatContainerClick = (e) => {
   font-weight: 800;
   color: #334155;
   text-align: center;
-  transition: color 0.2s;
+  transition: color 0.2s ease;
+  white-space: nowrap;
 }
 
 .sport-quick-item:hover {
-  transform: translateY(-4px);
+  transform: translateY(-6px);
+}
+.sport-quick-item:hover .sport-circle-icon {
+  background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+  border-color: #0284c7;
+  box-shadow: 0 10px 24px rgba(2, 132, 199, 0.25);
+  transform: scale(1.06);
+}
+.sport-quick-item:hover .emoji-circle {
+  transform: scale(1.15);
+}
+.sport-quick-item:hover .sport-circle-label {
+  color: #0284c7;
 }
 
 .sport-quick-item:hover .sport-circle-icon {

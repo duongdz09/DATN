@@ -72,14 +72,16 @@ public class VoucherController {
     @GetMapping("/vouchers/apply")
     public ResponseEntity<VoucherResponse> applyVoucher(
             @RequestParam String code,
-            @RequestParam BigDecimal orderAmount) {
-        VoucherResponse response = voucherService.validateAndCalculateDiscount(code, orderAmount);
+            @RequestParam BigDecimal orderAmount,
+            @RequestParam(required = false) String customerRank) {
+        VoucherResponse response = voucherService.validateAndCalculateDiscount(code, orderAmount, customerRank);
         return ResponseEntity.ok(response);
     }
 
     @GetMapping("/vouchers/available")
     public ResponseEntity<java.util.List<VoucherResponse>> getAvailableVouchers(
-            @RequestParam BigDecimal orderAmount) {
-        return ResponseEntity.ok(voucherService.getAvailableVouchers(orderAmount));
+            @RequestParam BigDecimal orderAmount,
+            @RequestParam(required = false) String customerRank) {
+        return ResponseEntity.ok(voucherService.getAvailableVouchers(orderAmount, customerRank));
     }
 }

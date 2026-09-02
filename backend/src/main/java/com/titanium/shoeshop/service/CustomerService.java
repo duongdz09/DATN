@@ -23,4 +23,7 @@ public interface CustomerService {
 
     public void deleteCustomer(Long id);
 
+    public java.util.List<com.titanium.shoeshop.dto.VoucherResponse> getExclusiveVouchersForCustomer(Long id);
+
+    public void evaluateAllCustomersLoyalty();
 }

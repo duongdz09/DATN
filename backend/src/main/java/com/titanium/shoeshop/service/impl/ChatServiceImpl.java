@@ -119,6 +119,11 @@ public class ChatServiceImpl implements ChatService {
         return kenhChatRepository.findAllOpenChannels();
     }
 
+    @Transactional(readOnly = true)
+    public List<KenhChat> getAllChannels() {
+        return kenhChatRepository.findAll();
+    }
+
     @Transactional
     public KenhChat takeOverChannel(Long channelId, Long staffId) {
         KenhChat channel = kenhChatRepository.findById(channelId)
@@ -128,6 +133,7 @@ public class ChatServiceImpl implements ChatService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhân viên ID: " + staffId));
 
         channel.setNhanVien(staff);
+        channel.setTrangThai("ACTIVE");
         channel = kenhChatRepository.save(channel);
 
         // Gửi thông báo chuyển giao
@@ -149,6 +155,7 @@ public class ChatServiceImpl implements ChatService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy kênh chat ID: " + channelId));
 
         channel.setNhanVien(null);
+        channel.setTrangThai("OPEN");
         channel = kenhChatRepository.save(channel);
 
         // Gửi thông báo bàn giao lại cho AI
@@ -157,6 +164,28 @@ public class ChatServiceImpl implements ChatService {
                 .nguoiGui(null)
                 .loaiNguoiGui("AI")
                 .noiDungTinNhan("Dạ cuộc trò chuyện của anh/chị đã được chuyển về chế độ tự động. Trợ lý ảo AI sẵn sàng phục vụ anh/chị tiếp ạ! 🤖")
+                .ngayGui(LocalDateTime.now())
+                .build();
+        tinNhanChatRepository.save(sysMsg);
+
+        return channel;
+    }
+
+    @Transactional
+    public KenhChat closeChannel(Long channelId) {
+        KenhChat channel = kenhChatRepository.findById(channelId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy kênh chat ID: " + channelId));
+
+        channel.setNhanVien(null);
+        channel.setTrangThai("CLOSED");
+        channel = kenhChatRepository.save(channel);
+
+        // Gửi thông báo đóng phiên chat
+        TinNhanChat sysMsg = TinNhanChat.builder()
+                .kenhChat(channel)
+                .nguoiGui(null)
+                .loaiNguoiGui("AI")
+                .noiDungTinNhan("Phiên hỗ trợ trực tuyến đã kết thúc. Cảm ơn anh/chị đã mua sắm tại GOFIT. Trợ lý AI sẵn sàng hỗ trợ bất cứ khi nào anh/chị cần ạ! 🤝")
                 .ngayGui(LocalDateTime.now())
                 .build();
         tinNhanChatRepository.save(sysMsg);

@@ -14,6 +14,14 @@ frontend/node_modules/
 frontend/dist/
 frontend/.vscode/
 frontend/*.log
+frontend-admin/node_modules/
+frontend-admin/dist/
+frontend-admin/.vscode/
+frontend-admin/*.log
+frontend-customer/node_modules/
+frontend-customer/dist/
+frontend-customer/.vscode/
+frontend-customer/*.log
 
 # OS & Logs Ignores
 .DS_Store

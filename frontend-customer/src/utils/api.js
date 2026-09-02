@@ -2,7 +2,7 @@ import axios from 'axios';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api',
-  timeout: 10000,
+  timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -23,13 +23,26 @@ api.interceptors.request.use(
   }
 );
 
-// Interceptor cho Response: xử lý lỗi kết nối và lỗi 401
+// Interceptor cho Response: xử lý lỗi kết nối và lỗi 401/403
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const config = error.config;
-    // Tự động kích hoạt Mock Data nếu backend offline (ERR_NETWORK / lỗi kết nối)
-    const isNetworkError = !error.response || error.code === 'ERR_NETWORK';
+    
+    // Kiểm tra nếu tài khoản bị khóa / ngừng hoạt động
+    const errMsg = error.response?.data?.message || '';
+    if (errMsg.toLowerCase().includes('khóa') || errMsg.toLowerCase().includes('ngừng hoạt động')) {
+      localStorage.removeItem('user');
+      localStorage.removeItem('token');
+      alert(`⚠️ ${errMsg}`);
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
+      return Promise.reject(error);
+    }
+
+    // Tự động kích hoạt Mock Data CHỈ khi backend thực sự không thể kết nối (ERR_NETWORK)
+    const isNetworkError = error.code === 'ERR_NETWORK' || error.message === 'Network Error';
     
     if (isNetworkError && config && config.url) {
       console.warn(`[API Mock Fallback] Backend offline. Sử dụng dữ liệu giả lập cho: ${config.url}`);
@@ -610,6 +623,27 @@ api.interceptors.response.use(
       // 1.98 Endpoint hóa đơn (Orders CRUD)
       if (url.includes('/admin/orders')) {
         if (method === 'GET') {
+          // Tra cứu đơn hàng cho guest: /admin/orders/guest-track
+          if (url.includes('/admin/orders/guest-track')) {
+            const email = (config.params?.email || '').toLowerCase().trim();
+            const orderCode = (config.params?.orderCode || '').toLowerCase().trim();
+            const list = initializeMockOrders();
+            const matched = list.filter(o => {
+              const ordEmail = (o.email || o.customerEmail || '').toLowerCase();
+              const matchEmail = email && ordEmail === email;
+              const ordCode = (o.orderCode || o.maHoaDon || '').toLowerCase();
+              const matchCode = orderCode ? ordCode === orderCode : true;
+              return matchEmail && matchCode;
+            });
+            return {
+              data: matched,
+              status: 200,
+              statusText: 'OK',
+              headers: {},
+              config
+            };
+          }
+
           // Lấy chi tiết đơn hàng: /admin/orders/:id
           const matchDetail = url.match(/\/admin\/orders\/(\d+)/);
           if (matchDetail) {
@@ -690,104 +724,7 @@ api.interceptors.response.use(
         }
       }
 
-      // 1.99 Endpoint đổi trả hàng (Returns & Exchanges CRUD)
-      if (url.includes('/admin/returns')) {
-        if (method === 'GET') {
-          const matchDetail = url.match(/\/admin\/returns\/(\d+)/);
-          if (matchDetail) {
-            const id = parseInt(matchDetail[1]);
-            const list = initializeMockReturns();
-            const ret = list.find(r => r.id === id);
-            if (ret) {
-              return {
-                data: ret,
-                status: 200,
-                statusText: 'OK',
-                headers: {},
-                config
-              };
-            } else {
-              return Promise.reject({
-                response: {
-                  status: 404,
-                  data: { message: 'Không tìm thấy phiếu đổi trả với ID: ' + id }
-                }
-              });
-            }
-          }
-          
-          const keyword = config.params?.keyword || '';
-          const status = config.params?.status !== undefined ? (config.params.status !== null ? parseInt(config.params.status) : null) : null;
-          const requestType = config.params?.requestType !== undefined ? (config.params.requestType !== null ? parseInt(config.params.requestType) : null) : null;
-          const page = config.params?.page || 0;
-          const size = config.params?.size || 10;
-          
-          const result = getMockReturnsList(keyword, status, requestType, page, size);
-          return {
-            data: result,
-            status: 200,
-            statusText: 'OK',
-            headers: {},
-            config
-          };
-        }
-        
-        if (method === 'POST') {
-          const payload = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
-          try {
-            const newReturn = createMockReturn(payload);
-            return {
-              data: newReturn,
-              status: 201,
-              statusText: 'Created',
-              headers: {},
-              config
-            };
-          } catch (err) {
-            return Promise.reject(err);
-          }
-        }
-        
-        if (method === 'PUT') {
-          const matchStatus = url.match(/\/admin\/returns\/(\d+)\/status/);
-          if (matchStatus) {
-            const id = parseInt(matchStatus[1]);
-            const status = config.params?.status !== undefined ? parseInt(config.params.status) : null;
-            const note = config.params?.note || null;
-            const staffUserId = config.params?.staffUserId || null;
-            try {
-              const updated = updateMockReturnStatus(id, status, note, staffUserId);
-              return {
-                data: updated,
-                status: 200,
-                statusText: 'OK',
-                headers: {},
-                config
-              };
-            } catch (err) {
-              return Promise.reject(err);
-            }
-          }
-        }
-        
-        if (method === 'DELETE') {
-          const matchDetail = url.match(/\/admin\/returns\/(\d+)/);
-          if (matchDetail) {
-            const id = parseInt(matchDetail[1]);
-            try {
-              deleteMockReturn(id);
-              return {
-                status: 204,
-                statusText: 'No Content',
-                headers: {},
-                config
-              };
-            } catch (err) {
-              return Promise.reject(err);
-            }
-          }
-        }
-      }
+
 
       // 1.93 Endpoint nhà cung cấp (Suppliers CRUD)
       if (url.includes('/admin/suppliers')) {
@@ -1283,7 +1220,7 @@ const defaultAttributes = {
     { id: 1, tenDanhMuc: 'Giày Chạy Bộ', duongDanTinh: 'giay-chay-bo' },
     { id: 2, tenDanhMuc: 'Giày Bóng Rổ', duongDanTinh: 'giay-bong-ro' },
     { id: 3, tenDanhMuc: 'Giày Sneaker', duongDanTinh: 'giay-sneaker' },
-    { id: 4, tenDanhMuc: 'Giày Lười', duongDanTinh: 'giay-luoi' }
+    { id: 4, tenDanhMuc: 'Giày Tập Luyện', duongDanTinh: 'giay-tap-luyen' }
   ],
   soles: [
     { id: 1, tenDeGiay: 'Đế Cao Su' },
@@ -3113,22 +3050,22 @@ function initializeMockProducts() {
     },
     {
       id: 29,
-      tenSanPham: 'Giày Lười Biti\'s Hunter Slip-on',
-      duongDanTinh: 'giay-luoi-bitis-hunter-slip-on',
+      tenSanPham: 'Giày Slip-On Biti\'s Hunter',
+      duongDanTinh: 'giay-slip-on-bitis-hunter',
       idThuongHieu: 4,
       tenThuongHieu: 'Biti\'s Hunter',
-      idDanhMuc: 4,
-      tenDanhMuc: 'Giày Lười',
+      idDanhMuc: 3,
+      tenDanhMuc: 'Giày Sneaker',
       idDeGiay: 2,
       tenDeGiay: 'Đế Phylon',
       idChatLieu: 2,
       tenChatLieu: 'Vải Lưới (Mesh)',
       idCoGiay: 1,
       tenCoGiay: 'Cổ Thấp (Low-top)',
-      moTaChiTiet: 'Giày lười vải dệt co giãn Liteknit siêu nhẹ từ Biti\'s Hunter, thông thoáng khí tối đa, tháo sỏ cực nhanh thích hợp mùa hè năng động.',
+      moTaChiTiet: 'Giày Slip-On vải dệt co giãn Liteknit siêu nhẹ từ Biti\'s Hunter, thông thoáng khí tối đa, tháo xỏ cực nhanh thích hợp mùa hè năng động.',
       khoiLuongGram: 330,
-      tieuDeSeo: 'Giày Lười Biti\'s Hunter Slip-on - ShoesShop',
-      moTaSeo: 'Giày Lười Biti\'s Hunter Slip-on chính hãng giá tốt nhất tại ShoesShop.',
+      tieuDeSeo: 'Giày Slip-On Biti\'s Hunter - ShoesShop',
+      moTaSeo: 'Giày Slip-On Biti\'s Hunter chính hãng giá tốt nhất tại ShoesShop.',
       trangThai: 1,
       hinhAnhList: [
         'https://images.unsplash.com/photo-1544152763-79617a8f70e5?w=800',
@@ -3527,22 +3464,22 @@ function initializeMockProducts() {
     },
     {
       id: 35,
-      tenSanPham: 'Giày Lười Puma El Rey Slip-on',
-      duongDanTinh: 'giay-luoi-puma-el-rey-slip-on',
+      tenSanPham: 'Giày Slip-On Puma El Rey',
+      duongDanTinh: 'giay-slip-on-puma-el-rey',
       idThuongHieu: 3,
       tenThuongHieu: 'Puma',
-      idDanhMuc: 4,
-      tenDanhMuc: 'Giày Lười',
+      idDanhMuc: 3,
+      tenDanhMuc: 'Giày Sneaker',
       idDeGiay: 1,
       tenDeGiay: 'Đế Cao Su',
       idChatLieu: 4,
       tenChatLieu: 'Canvas',
       idCoGiay: 1,
       tenCoGiay: 'Cổ Thấp (Low-top)',
-      moTaChiTiet: 'Mẫu giày lười không dây Puma El Rey phong cách tối giản gọn nhẹ, chất vải Canvas thoáng khí dễ dàng mang đi học hay đi làm.',
+      moTaChiTiet: 'Mẫu giày Slip-On không dây Puma El Rey phong cách tối giản gọn nhẹ, chất vải Canvas thoáng khí dễ dàng mang đi học hay đi làm.',
       khoiLuongGram: 330,
-      tieuDeSeo: 'Giày Lười Puma El Rey Slip-on - ShoesShop',
-      moTaSeo: 'Giày Lười Puma El Rey Slip-on chính hãng giá tốt nhất tại ShoesShop.',
+      tieuDeSeo: 'Giày Slip-On Puma El Rey - ShoesShop',
+      moTaSeo: 'Giày Slip-On Puma El Rey chính hãng giá tốt nhất tại ShoesShop.',
       trangThai: 1,
       hinhAnhList: [
         'https://images.unsplash.com/photo-1544152763-79617a8f70e5?w=800',
@@ -4979,308 +4916,6 @@ function applyMockVoucher(code, orderAmount) {
     throw { response: { status: 400, data: { message: `Giá trị đơn hàng chưa đạt tối thiểu để áp dụng mã này (Tối thiểu: ${voucher.donToiThieu.toLocaleString()}đ)` } } };
   }
   return voucher;
-}
-
-// --- RETURNS & EXCHANGES MOCK DB IMPLEMENTATION ---
-const defaultReturns = [
-  {
-    id: 1,
-    maYeuCau: 'DT-00000001',
-    orderId: 1,
-    orderCode: 'HD-POS-001',
-    customerName: 'Nguyễn Văn Khiêm',
-    customerPhone: '0912345678',
-    orderDetailId: 101,
-    productName: 'Giày Thể Thao Nike Air Max 90',
-    sku: 'NKE-AM90-RED-40',
-    size: 40,
-    color: 'Đỏ',
-    quantity: 1,
-    unitPrice: 2500000,
-    requestType: 1, // Đổi hàng
-    reason: 'Size 40 hơi chật, đổi sang size 41',
-    createdDate: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
-    processedDate: new Date().toISOString(),
-    status: 2, // Đã hoàn thành
-    newProductVariantId: 13,
-    newProductName: 'Giày Thể Thao Nike Air Max 90',
-    newSku: 'NKE-AM90-RED-41',
-    newSize: 41,
-    newColor: 'Đỏ',
-    newUnitPrice: 2500000,
-    phiDoiTra: 0,
-    tienHoanTra: 0,
-    note: 'Đã đổi hàng thành công tại quầy',
-    staffName: 'Nguyễn Văn Nhân'
-  },
-  {
-    id: 2,
-    maYeuCau: 'DT-00000002',
-    orderId: 5,
-    orderCode: 'HD-WEB-005',
-    customerName: 'Lê Thị Thanh Phương',
-    customerPhone: '0934567890',
-    orderDetailId: 105,
-    productName: "Giày Đi Học Biti's Hunter Street",
-    sku: 'BTS-HTS-BLK-40',
-    size: 40,
-    color: 'Đen',
-    quantity: 1,
-    unitPrice: 850000,
-    requestType: 0, // Trả hàng hoàn tiền
-    reason: 'Đế giày bị bong keo nhẹ',
-    createdDate: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
-    processedDate: null,
-    status: 0, // Chờ xử lý
-    newProductVariantId: null,
-    newProductName: null,
-    newSku: null,
-    newSize: null,
-    newColor: null,
-    phiDoiTra: 0,
-    tienHoanTra: 850000,
-    note: 'Khách gửi bưu điện yêu cầu hoàn tiền',
-    staffName: 'Hệ thống'
-  }
-];
-
-function initializeMockReturns() {
-  const existing = localStorage.getItem('mock_returns_db');
-    if (existing) {
-    const list = JSON.parse(existing);
-    if (list.length >= 35) return list;
-  }
-  localStorage.setItem('mock_returns_db', JSON.stringify(defaultReturns));
-  return defaultReturns;
-}
-
-function getMockReturnsList(keyword, status, requestType, page, size) {
-  let list = initializeMockReturns();
-  if (requestType !== null && requestType !== undefined) {
-    list = list.filter(r => r.requestType === requestType);
-  }
-  if (keyword) {
-    const kw = keyword.toLowerCase();
-    list = list.filter(r => 
-      r.maYeuCau.toLowerCase().includes(kw) || 
-      r.orderCode.toLowerCase().includes(kw) ||
-      r.customerName.toLowerCase().includes(kw) ||
-      (r.customerPhone && r.customerPhone.includes(kw))
-    );
-  }
-  if (status !== null && status !== undefined) {
-    list = list.filter(r => r.status === status);
-  }
-  
-  list.sort((a, b) => new Date(b.createdDate) - new Date(a.createdDate));
-  
-  const start = page * size;
-  const end = start + size;
-  const content = list.slice(start, end);
-  const totalPages = Math.ceil(list.length / size);
-  return {
-    content,
-    totalPages,
-    totalElements: list.length,
-    size,
-    number: page
-  };
-}
-
-function createMockReturn(data) {
-  const list = initializeMockReturns();
-  const orders = initializeMockOrders();
-  const products = initializeMockProducts();
-  const staffs = initializeMockStaffs();
-
-  const order = orders.find(o => o.id === data.orderId);
-  if (!order) {
-    throw { response: { status: 404, data: { message: 'Không tìm thấy hóa đơn ID: ' + data.orderId } } };
-  }
-  if (order.status !== 3) {
-    throw { response: { status: 400, data: { message: 'Chỉ đơn hàng đã hoàn thành mới được phép thực hiện đổi trả!' } } };
-  }
-
-  const detail = order.orderDetails.find(d => d.id === data.orderDetailId);
-  if (!detail) {
-    throw { response: { status: 404, data: { message: 'Không tìm thấy chi tiết hóa đơn ID: ' + data.orderDetailId } } };
-  }
-
-  if (data.quantity > detail.quantity) {
-    throw { response: { status: 400, data: { message: 'Số lượng đổi trả không được vượt quá số lượng đã mua (' + detail.quantity + ')!' } } };
-  }
-
-  let newProductVariantId = null;
-  let newProductName = null;
-  let newSku = null;
-  let newSize = null;
-  let newColor = null;
-  let newUnitPrice = null;
-
-  if (data.requestType === 1) { // Đổi hàng
-    if (!data.newProductVariantId) {
-      throw { response: { status: 400, data: { message: 'Vui lòng chọn sản phẩm biến thể mới để đổi!' } } };
-    }
-    let foundVar = null;
-    let foundProd = null;
-    for (const p of products) {
-      const v = (p.bienTheList || []).find(x => x.id === data.newProductVariantId);
-      if (v) {
-        foundVar = v;
-        foundProd = p;
-        break;
-      }
-    }
-
-    if (!foundVar) {
-      throw { response: { status: 404, data: { message: 'Không tìm thấy sản phẩm chi tiết mới ID: ' + data.newProductVariantId } } };
-    }
-    if (foundVar.soLuongTon < data.quantity) {
-      throw { response: { status: 400, data: { message: `Sản phẩm đổi mới '${foundProd.tenSanPham}' chỉ còn ${foundVar.soLuongTon} đôi trong kho, không đủ để đổi!` } } };
-    }
-
-    newProductVariantId = foundVar.id;
-    newProductName = foundProd.tenSanPham;
-    newSku = foundVar.maSku;
-    newSize = foundVar.giaTriKichCo || 40;
-    newColor = foundVar.tenMauSac || 'Màu';
-    newUnitPrice = foundVar.giaBan;
-  }
-
-  let staffName = 'Hệ thống';
-  if (data.staffUserId) {
-    const staff = staffs.find(s => s.id === data.staffUserId);
-    if (staff) staffName = staff.hoTen;
-  }
-
-  const phiDoiTra = data.phiDoiTra !== undefined ? parseFloat(data.phiDoiTra) : 0;
-  let tienHoanTra = 0;
-
-  if (data.tienHoanTra !== undefined) {
-    tienHoanTra = parseFloat(data.tienHoanTra);
-  } else {
-    const originalAmount = detail.unitPrice * data.quantity;
-    if (data.requestType === 0) { // Trả hàng - Hoàn tiền
-      const totalOrderAmount = order.totalAmount + (order.tienGiamGia || 0);
-      const voucherDiscountProportion = totalOrderAmount > 0 && order.tienGiamGia ? (order.tienGiamGia * originalAmount) / totalOrderAmount : 0;
-      tienHoanTra = originalAmount - voucherDiscountProportion;
-    } else { // Đổi hàng
-      const newAmount = newUnitPrice * data.quantity;
-      tienHoanTra = originalAmount - newAmount - phiDoiTra;
-    }
-  }
-
-  const newReturn = {
-    id: Math.floor(100 + Math.random() * 900),
-    maYeuCau: 'DT-' + Math.floor(10000000 + Math.random() * 90000000),
-    orderId: data.orderId,
-    orderCode: order.orderCode,
-    customerName: order.customerName,
-    customerPhone: order.customerPhone,
-    orderDetailId: data.orderDetailId,
-    productName: detail.productName,
-    sku: detail.sku,
-    size: detail.size,
-    color: detail.color,
-    quantity: data.quantity,
-    unitPrice: detail.unitPrice,
-    requestType: data.requestType,
-    reason: data.reason,
-    createdDate: new Date().toISOString(),
-    processedDate: null,
-    status: 0,
-    newProductVariantId,
-    newProductName,
-    newSku,
-    newSize,
-    newColor,
-    newUnitPrice,
-    phiDoiTra,
-    tienHoanTra,
-    note: data.note || '',
-    staffName
-  };
-
-  list.push(newReturn);
-  localStorage.setItem('mock_returns_db', JSON.stringify(list));
-  return newReturn;
-}
-
-function updateMockReturnStatus(id, newStatus, note, staffUserId) {
-  const list = initializeMockReturns();
-  const idx = list.findIndex(r => r.id === id);
-  if (idx === -1) {
-    throw { response: { status: 404, data: { message: 'Không tìm thấy yêu cầu đổi trả' } } };
-  }
-
-  const request = list[idx];
-  const oldStatus = request.status;
-
-  if (oldStatus === newStatus) return request;
-
-  if (oldStatus === 2) {
-    throw { response: { status: 400, data: { message: 'Không thể cập nhật yêu cầu đổi trả đã hoàn thành!' } } };
-  }
-  if (oldStatus === 3) {
-    throw { response: { status: 400, data: { message: 'Không thể cập nhật yêu cầu đổi trả đã từ chối!' } } };
-  }
-
-  const staffs = initializeMockStaffs();
-  if (staffUserId) {
-    const staff = staffs.find(s => s.id === parseInt(staffUserId));
-    if (staff) request.staffName = staff.hoTen;
-  }
-
-  if (newStatus === 2) {
-    const products = initializeMockProducts();
-
-    // 1. Hoàn trả sản phẩm cũ về kho
-    for (const p of products) {
-      const v = (p.bienTheList || []).find(x => x.maSku === request.sku);
-      if (v) {
-        v.soLuongTon += request.quantity;
-        break;
-      }
-    }
-
-    // 2. Nếu là đổi hàng -> Trừ sản phẩm mới khỏi kho
-    if (request.requestType === 1) {
-      for (const p of products) {
-        const v = (p.bienTheList || []).find(x => x.id === request.newProductVariantId);
-        if (v) {
-          if (v.soLuongTon < request.quantity) {
-            throw { response: { status: 400, data: { message: 'Không thể hoàn thành! Sản phẩm mới không đủ tồn kho.' } } };
-          }
-          v.soLuongTon -= request.quantity;
-          break;
-        }
-      }
-    }
-
-    localStorage.setItem('mock_products_db', JSON.stringify(products));
-    request.processedDate = new Date().toISOString();
-  } else if (newStatus === 3) {
-    request.processedDate = new Date().toISOString();
-  }
-
-  request.status = newStatus;
-  if (note) request.note = note;
-
-  list[idx] = request;
-  localStorage.setItem('mock_returns_db', JSON.stringify(list));
-  return request;
-}
-
-function deleteMockReturn(id) {
-  const list = initializeMockReturns();
-  const idx = list.findIndex(r => r.id === id);
-  if (idx !== -1) {
-    if (list[idx].status === 2) {
-      throw { response: { status: 400, data: { message: 'Không thể xóa yêu cầu đổi trả đã hoàn thành!' } } };
-    }
-    list.splice(idx, 1);
-    localStorage.setItem('mock_returns_db', JSON.stringify(list));
-  }
 }
 
 // --- MOCK SUPPLIERS & IMPORTS DB IMPLEMENTATION ---

@@ -52,6 +52,17 @@ public class CustomerController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/{id}/exclusive-vouchers")
+    public ResponseEntity<java.util.List<com.titanium.shoeshop.dto.VoucherResponse>> getExclusiveVouchers(@PathVariable Long id) {
+        return ResponseEntity.ok(customerService.getExclusiveVouchersForCustomer(id));
+    }
+
+    @PostMapping("/recalculate-ranks")
+    public ResponseEntity<Void> recalculateRanks() {
+        customerService.evaluateAllCustomersLoyalty();
+        return ResponseEntity.ok().build();
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteCustomer(@PathVariable Long id) {
         customerService.deleteCustomer(id);

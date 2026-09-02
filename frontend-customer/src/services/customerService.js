@@ -40,3 +40,63 @@ export const deleteCustomer = (id) => {
 export const getCustomer = (id) => {
   return api.get(`/admin/customers/${id}`);
 };
+
+/**
+ * Lấy danh sách sổ địa chỉ của một khách hàng
+ * @param {number|string} customerId ID khách hàng
+ */
+export const getCustomerAddresses = (customerId) => {
+  return api.get(`/customers/${customerId}/addresses`);
+};
+
+/**
+ * Thêm một địa chỉ mới cho khách hàng
+ * @param {number|string} customerId ID khách hàng
+ * @param {Object} data Thông tin địa chỉ
+ */
+export const createCustomerAddress = (customerId, data) => {
+  return api.post(`/customers/${customerId}/addresses`, data);
+};
+
+/**
+ * Cập nhật địa chỉ của khách hàng
+ * @param {number|string} customerId ID khách hàng
+ * @param {number|string} addressId ID địa chỉ
+ * @param {Object} data Thông tin cập nhật
+ */
+export const updateCustomerAddress = (customerId, addressId, data) => {
+  return api.put(`/customers/${customerId}/addresses/${addressId}`, data);
+};
+
+/**
+ * Đặt địa chỉ làm mặc định
+ * @param {number|string} customerId ID khách hàng
+ * @param {number|string} addressId ID địa chỉ
+ */
+export const setDefaultCustomerAddress = (customerId, addressId) => {
+  return api.put(`/customers/${customerId}/addresses/${addressId}/default`);
+};
+
+/**
+ * Xóa địa chỉ của khách hàng
+ * @param {number|string} customerId ID khách hàng
+ * @param {number|string} addressId ID địa chỉ
+ */
+export const deleteCustomerAddress = (customerId, addressId) => {
+  return api.delete(`/customers/${customerId}/addresses/${addressId}`);
+};
+
+/**
+ * Lấy danh sách voucher ưu đãi độc quyền theo hạng thành viên của khách hàng
+ * @param {number|string} customerId ID khách hàng
+ */
+export const getExclusiveVouchers = (customerId) => {
+  return api.get(`/admin/customers/${customerId}/exclusive-vouchers`);
+};
+
+/**
+ * Quét và tính toán lại thứ hạng thành viên toàn hệ thống
+ */
+export const recalculateCustomerRanks = () => {
+  return api.post('/admin/customers/recalculate-ranks');
+};

@@ -30,34 +30,19 @@
             <div class="form-card">
               <h2 class="card-title">Thông tin cơ bản</h2>
               
-              <div class="form-row">
-                <div class="form-group col-half">
-                  <label class="form-label required">Tên sản phẩm</label>
-                  <input 
-                    type="text" 
-                    v-model="productForm.tenSanPham" 
-                    placeholder="Ví dụ: Giày Sneaker Nam Thể Thao Nike Air Max"
-                    class="form-input" 
-                    :class="{'form-input-error': errors.tenSanPham}"
-                    @input="validateTenSanPham"
-                    @blur="onTenSanPhamBlur"
-                    required
-                  />
-                  <span v-if="errors.tenSanPham" class="error-text-inline">{{ errors.tenSanPham }}</span>
-                </div>
-                <div class="form-group col-half">
-                  <label class="form-label">Mã sản phẩm</label>
-                  <input 
-                    type="text" 
-                    v-model="productForm.maSanPham" 
-                    placeholder="Ví dụ: SP-AM90 (Tự sinh nếu để trống)"
-                    class="form-input" 
-                    :class="{'form-input-error': errors.maSanPham}"
-                    @input="validateMaSanPham"
-                    @blur="onMaSanPhamBlur"
-                  />
-                  <span v-if="errors.maSanPham" class="error-text-inline">{{ errors.maSanPham }}</span>
-                </div>
+              <div class="form-group">
+                <label class="form-label required">Tên sản phẩm</label>
+                <input 
+                  type="text" 
+                  v-model="productForm.tenSanPham" 
+                  placeholder="Ví dụ: Giày Sneaker Nam Thể Thao Nike Air Max"
+                  class="form-input" 
+                  :class="{'form-input-error': errors.tenSanPham}"
+                  @input="validateTenSanPham"
+                  @blur="onTenSanPhamBlur"
+                  required
+                />
+                <span v-if="errors.tenSanPham" class="error-text-inline">{{ errors.tenSanPham }}</span>
               </div>
 
               <div class="form-row">
@@ -152,37 +137,6 @@
                   required
                 ></textarea>
                 <span v-if="errors.moTaChiTiet" class="error-text-inline">{{ errors.moTaChiTiet }}</span>
-              </div>
-            </div>
-
-            <!-- SEO Settings Card -->
-            <div class="form-card">
-              <h2 class="card-title">Cấu hình SEO (Tùy chọn hiển thị Google)</h2>
-              <div class="form-group">
-                <label class="form-label">Tiêu đề SEO</label>
-                <input 
-                  type="text" 
-                  v-model="productForm.tieuDeSeo" 
-                  placeholder="Nhập tiêu đề hiển thị trên kết quả tìm kiếm..."
-                  class="form-input"
-                  :class="{'form-input-error': errors.tieuDeSeo}"
-                  @input="validateTieuDeSeo"
-                  @blur="onTieuDeSeoBlur"
-                />
-                <span v-if="errors.tieuDeSeo" class="error-text-inline">{{ errors.tieuDeSeo }}</span>
-              </div>
-              <div class="form-group">
-                <label class="form-label">Mô tả SEO</label>
-                <textarea 
-                  v-model="productForm.moTaSeo" 
-                  placeholder="Mô tả ngắn gọn về sản phẩm để tăng tỷ lệ click (dưới 160 ký tự)..."
-                  class="form-textarea"
-                  :class="{'form-input-error': errors.moTaSeo}"
-                  rows="2"
-                  @input="validateMoTaSeo"
-                  @blur="onMoTaSeoBlur"
-                ></textarea>
-                <span v-if="errors.moTaSeo" class="error-text-inline">{{ errors.moTaSeo }}</span>
               </div>
             </div>
           </div>
@@ -1126,7 +1080,6 @@ async function saveProduct() {
   
   // Run all real-time validation helpers
   await validateTenSanPham();
-  await validateMaSanPham();
   validateIdThuongHieu();
   validateIdDanhMuc();
   validateIdDeGiay();
@@ -1134,8 +1087,6 @@ async function saveProduct() {
   validateIdCoGiay();
   validateKhoiLuongGram();
   validateMoTaChiTiet();
-  validateTieuDeSeo();
-  validateMoTaSeo();
   
   if (productForm.value.bienTheList) {
     for (let i = 0; i < productForm.value.bienTheList.length; i++) {
@@ -1145,7 +1096,6 @@ async function saveProduct() {
 
   // Check if any errors are present
   const hasError = !!errors.value.tenSanPham || 
-                    !!errors.value.maSanPham || 
                     !!errors.value.idThuongHieu || 
                     !!errors.value.idDanhMuc || 
                     !!errors.value.idDeGiay || 
@@ -1154,8 +1104,6 @@ async function saveProduct() {
                     !!errors.value.khoiLuongGram || 
                     !!errors.value.hinhAnhList ||
                     !!errors.value.moTaChiTiet ||
-                    !!errors.value.tieuDeSeo ||
-                    !!errors.value.moTaSeo ||
                     (errors.value.bienTheList && errors.value.bienTheList.some(err => err && Object.values(err).some(msg => !!msg)));
 
   if (!productForm.value.hinhAnhList || productForm.value.hinhAnhList.length === 0) {

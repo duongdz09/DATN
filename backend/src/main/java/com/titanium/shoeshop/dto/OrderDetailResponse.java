@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 @Builder
 public class OrderDetailResponse {
     private Long id;
+    private Long productId;
     private Long productVariantId;
     private String sku;
     private String productName;

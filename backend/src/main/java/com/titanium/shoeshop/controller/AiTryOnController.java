@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+import com.titanium.shoeshop.entity.BoThuGiayAi;
+
 @RestController
 @RequestMapping("/api/customer/ai-try-on")
 @RequiredArgsConstructor
@@ -22,12 +24,14 @@ public class AiTryOnController {
         return ResponseEntity.ok(aiTryOnService.getActiveModels());
     }
 
+    @GetMapping("/sets")
+    public ResponseEntity<List<BoThuGiayAi>> getSets(@RequestParam(required = false) Long sanPhamId) {
+        return ResponseEntity.ok(aiTryOnService.getTryOnSetsForProduct(sanPhamId));
+    }
+
     @PostMapping("/generate")
     public ResponseEntity<AiTryOnResponse> generate(@RequestBody AiTryOnRequest request) {
-        AiTryOnResponse response = aiTryOnService.generateTryOn(
-                request.getShoeImageUrl(),
-                request.getModelPoseImageUrl()
-        );
+        AiTryOnResponse response = aiTryOnService.generateTryOn(request);
         return ResponseEntity.ok(response);
     }
 

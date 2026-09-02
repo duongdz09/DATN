@@ -52,7 +52,15 @@
                 class="q-btn"
                 :disabled="item.quantity <= 1"
               >-</button>
-              <span class="q-val">{{ item.quantity }}</span>
+              <input 
+                type="number" 
+                :value="item.quantity" 
+                @input="(e) => handleQtyInput(item, e.target.value)"
+                @blur="(e) => handleQtyBlur(item, e.target.value)"
+                class="q-input" 
+                min="1" 
+                :max="stockMap[item.variantId] !== undefined ? stockMap[item.variantId] : 9999" 
+              />
               <button 
                 @click="handleQtyChange(item, item.quantity + 1)" 
                 class="q-btn"
@@ -148,10 +156,13 @@
 import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useCartStore } from '../stores/cart';
+import { useAuthStore } from '../stores/auth';
 import * as productService from '../services/productService';
+import * as customerService from '../services/customerService';
 
 const router = useRouter();
 const cartStore = useCartStore();
+const authStore = useAuthStore();
 
 const stockMap = ref({});
 const stockErrors = ref({});
@@ -274,8 +285,33 @@ async function handleQtyChange(item, newQty) {
     alert(`Xin lỗi, sản phẩm này chỉ còn tối đa ${stock} sản phẩm trong kho.`);
     return;
   }
-  
+  if (newQty < 1) return;
   cartStore.updateQuantity(item.variantId || item.id, newQty);
+  await validateStock();
+}
+
+async function handleQtyInput(item, rawVal) {
+  let val = parseInt(rawVal, 10);
+  if (isNaN(val)) return;
+  const stock = stockMap.value[item.variantId];
+  if (stock !== undefined && val > stock) {
+    val = stock;
+    alert(`Xin lỗi, sản phẩm này chỉ còn tối đa ${stock} sản phẩm trong kho.`);
+  }
+  if (val < 1) val = 1;
+  cartStore.updateQuantity(item.variantId || item.id, val);
+}
+
+async function handleQtyBlur(item, rawVal) {
+  let val = parseInt(rawVal, 10);
+  if (isNaN(val) || val < 1) {
+    val = 1;
+  }
+  const stock = stockMap.value[item.variantId];
+  if (stock !== undefined && val > stock) {
+    val = stock;
+  }
+  cartStore.updateQuantity(item.variantId || item.id, val);
   await validateStock();
 }
 
@@ -326,11 +362,28 @@ function handleImageError(e) {
   e.target.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M15 65 L45 65 L75 55 L85 35 L75 25 L55 35 L40 50 Z" fill="%230082C3" stroke="white" stroke-width="1.5"/><circle cx="45" cy="65" r="5" fill="%23002D62"/><circle cx="75" cy="55" r="5" fill="%23002D62"/></svg>';
 }
 
-function proceedToCheckout() {
+async function proceedToCheckout() {
   if (isCheckoutDisabled.value) {
     alert("Không thể tiến hành thanh toán do giỏ hàng trống hoặc có sản phẩm đã hết hàng / vượt quá giới hạn tồn kho!");
     return;
   }
+
+  // Pre-validate customer status
+  if (authStore.user && authStore.user.id) {
+    try {
+      const res = await customerService.getCustomer(authStore.user.id);
+      const data = res.data || res.value || res;
+      if (data && (data.trangThaiHoatDong === false || data.trangThaiHoatDong === 0)) {
+        authStore.logout();
+        alert('⚠️ Thông báo: Tài khoản của bạn hiện đang bị KHÓA hoặc NGỪNG HOẠT ĐỘNG bởi quản trị viên. Bạn không thể thực hiện mua hàng.');
+        router.push('/login');
+        return;
+      }
+    } catch (err) {
+      console.warn('Lỗi kiểm tra trạng thái tài khoản:', err);
+    }
+  }
+
   let hasError = false;
   let firstErrorMessage = '';
   
@@ -539,12 +592,24 @@ function proceedToCheckout() {
   cursor: not-allowed;
 }
 
-.q-val {
-  width: 36px;
+.q-val,
+.q-input {
+  width: 44px;
+  height: 32px;
+  border: none;
+  outline: none;
   text-align: center;
   font-size: 0.88rem;
   font-weight: 700;
   color: #002d62;
+  background: transparent;
+  -moz-appearance: textfield;
+}
+
+.q-input::-webkit-outer-spin-button,
+.q-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .item-total-col {

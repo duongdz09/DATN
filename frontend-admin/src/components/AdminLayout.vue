@@ -57,6 +57,20 @@
           </router-link>
         </div>
 
+        <!-- Group: QUẢN LÝ CA BÁN HÀNG (CHỈ DÀNH CHO ADMIN) -->
+        <div v-if="authStore.isAdmin" class="menu-group">
+          <div class="menu-group-title" v-if="!isSidebarCollapsed">Quản lý Ca Bán Hàng</div>
+          <router-link to="/admin/shift-handover" class="menu-item" active-class="active">
+            <span class="menu-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+              </svg>
+            </span>
+            <span class="menu-text" v-if="!isSidebarCollapsed">Ca bán hàng</span>
+          </router-link>
+        </div>
+
         <!-- Group 2: SẢN PHẨM & KHUYẾN MÃI -->
         <div class="menu-group">
           <div class="menu-group-title" v-if="!isSidebarCollapsed">Sản phẩm & Khuyến mãi</div>
@@ -103,6 +117,14 @@
               </svg>
             </span>
             <span class="menu-text" v-if="!isSidebarCollapsed">Mã giảm giá</span>
+          </router-link>
+          <router-link to="/admin/reviews" class="menu-item" active-class="active">
+            <span class="menu-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+              </svg>
+            </span>
+            <span class="menu-text" v-if="!isSidebarCollapsed">Quản lý đánh giá</span>
           </router-link>
         </div>
 
@@ -152,27 +174,6 @@
             </span>
             <span class="menu-text" v-if="!isSidebarCollapsed">Thống kê</span>
           </router-link>
-          <router-link to="/admin/exchanges" class="menu-item" active-class="active">
-            <span class="menu-icon">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="m17 2 4 4-4 4" />
-                <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
-                <path d="m7 22-4-4 4-4" />
-                <path d="M21 13v1a4 4 0 0 1-4 4H3" />
-              </svg>
-            </span>
-            <span class="menu-text" v-if="!isSidebarCollapsed">Đổi hàng</span>
-          </router-link>
-          <router-link to="/admin/returns" class="menu-item" active-class="active">
-            <span class="menu-icon">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect width="20" height="12" x="2" y="6" rx="2" />
-                <circle cx="12" cy="12" r="2" />
-                <path d="M6 12h.01M18 12h.01" />
-              </svg>
-            </span>
-            <span class="menu-text" v-if="!isSidebarCollapsed">Trả hàng & Hoàn tiền</span>
-          </router-link>
         </div>
       </nav>
     </aside>
@@ -194,13 +195,26 @@
         </div>
 
         <div class="header-actions">
-          <!-- Role Switcher for testing/demo purposes -->
-          <div class="test-role-switcher">
-            <span class="switcher-lbl">Quyền test:</span>
-            <select @change="handleRoleSwitch($event)" class="test-role-select">
-              <option value="ADMIN" :selected="authStore.isAdmin">🔑 ADMIN</option>
-              <option value="STAFF" :selected="authStore.isStaff">👨‍💼 STAFF</option>
-            </select>
+          <!-- Shift Status Pill Badge (Chỉ Admin mới có quyền bấm vào chuyển trang) -->
+          <router-link 
+            v-if="authStore.isAdmin"
+            :to="activeShiftInfo ? '/admin/shift-handover' : '/admin/open-shift'" 
+            class="top-shift-pill-badge"
+            :class="activeShiftInfo ? 'pill-active' : 'pill-inactive'"
+            :title="activeShiftInfo ? 'Xem chi tiết và đóng ca bán hàng' : 'Bấm để mở ca bán hàng'"
+          >
+            <span class="pill-dot"></span>
+            <span class="pill-text">{{ activeShiftInfo ? ('Ca bán hàng (' + activeShiftInfo.maCa + ')') : 'Chưa mở ca bán hàng' }}</span>
+          </router-link>
+          <div 
+            v-else 
+            class="top-shift-pill-badge" 
+            :class="activeShiftInfo ? 'pill-active' : 'pill-inactive'"
+            :title="activeShiftInfo ? ('Đang trong ca làm việc: ' + activeShiftInfo.maCa) : 'Chưa có ca làm việc hoạt động'"
+            style="cursor: default;"
+          >
+            <span class="pill-dot"></span>
+            <span class="pill-text">{{ activeShiftInfo ? ('Ca bán hàng (' + activeShiftInfo.maCa + ')') : 'Chưa mở ca bán hàng' }}</span>
           </div>
 
           <div class="noti-badge-wrapper">
@@ -220,6 +234,9 @@
                 {{ authStore.isAdmin ? 'Quản trị' : 'Nhân viên' }}
               </span>
             </div>
+            <button type="button" class="btn-logout-header" @click="handleLogout" title="Đăng xuất khỏi hệ thống">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            </button>
           </div>
         </div>
       </header>
@@ -241,29 +258,39 @@ const router = useRouter();
 const authStore = useAuthStore();
 
 const isSidebarCollapsed = ref(false);
+const activeShiftInfo = ref(null);
 
 function toggleSidebar() {
   isSidebarCollapsed.value = !isSidebarCollapsed.value;
 }
 
-function handleRoleSwitch(event) {
-  const selectedRole = event.target.value;
-  authStore.switchRole(selectedRole);
-  if (selectedRole === 'STAFF') {
-    router.push('/admin/pos');
-  } else {
-    router.push('/admin');
+async function checkShiftStatus() {
+  try {
+    const res = await fetch(`/api/ca-lam-viec/hien-tai?idNhanVien=${authStore.user?.id || 1}`);
+    if (res.ok && res.status !== 204) {
+      activeShiftInfo.value = await res.json();
+    } else {
+      activeShiftInfo.value = null;
+    }
+  } catch (e) {
+    activeShiftInfo.value = null;
   }
-  // Force reload to completely rebuild page states with new permissions
-  setTimeout(() => {
-    window.location.reload();
-  }, 100);
 }
+
+function handleLogout() {
+  if (confirm('Bạn có chắc chắn muốn đăng xuất khỏi hệ thống?')) {
+    authStore.logout();
+    router.push('/login');
+  }
+}
+
+
 
 // Override body background on mount to prevent black theme leaks
 onMounted(() => {
   document.body.style.backgroundColor = '#f8f9fc';
   document.body.style.color = '#1e293b';
+  checkShiftStatus();
 });
 
 onUnmounted(() => {
@@ -764,5 +791,73 @@ onUnmounted(() => {
   border-color: #2563eb !important;
   box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1) !important;
   outline: none !important;
+}
+
+.top-shift-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.top-shift-pill-badge.pill-active {
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+}
+
+.top-shift-pill-badge.pill-active:hover {
+  background: #d1fae5;
+}
+
+.top-shift-pill-badge.pill-active .pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+}
+
+.top-shift-pill-badge.pill-inactive {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+
+.top-shift-pill-badge.pill-inactive:hover {
+  background: #fee2e2;
+}
+
+.top-shift-pill-badge.pill-inactive .pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+}
+
+.btn-logout-header {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #64748b;
+  margin-left: 0.5rem;
+  transition: all 0.15s ease;
+}
+
+.btn-logout-header:hover {
+  background: #fef2f2;
+  color: #ef4444;
+  border-color: #fecaca;
 }
 </style>

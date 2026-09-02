@@ -48,6 +48,21 @@ export const releaseChannel = (data) => {
 };
 
 /**
+ * Lấy danh sách tất cả các kênh chat bao gồm cả kênh đã đóng
+ */
+export const getAllAdminChannels = () => {
+  return api.get('/chat/admin/all-channels');
+};
+
+/**
+ * Đóng phiên chat hỗ trợ (Chuyển trạng thái sang CLOSED và trả về AI)
+ * @param {Object} data Chứa channelId
+ */
+export const closeChannel = (data) => {
+  return api.post('/chat/admin/close', data);
+};
+
+/**
  * Nhân viên hỗ trợ gửi tin nhắn vào kênh chat của khách hàng
  * @param {Object} data Tin nhắn chứa channelId, content, senderId, v.v...
  */

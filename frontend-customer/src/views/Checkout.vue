@@ -31,19 +31,24 @@
             <div class="saved-addresses-header">
               <span class="addresses-section-title">📍 Sổ địa chỉ giao nhận (Đa địa chỉ)</span>
               <button type="button" class="btn-change-address" @click="showAddressModal = true">
-                Thay đổi địa chỉ
+                {{ savedAddresses.length > 0 ? 'Thay đổi địa chỉ' : '+ Thêm địa chỉ mới' }}
               </button>
             </div>
             
-            <div class="active-address-card-checkout" v-if="selectedAddressLabel">
+            <div class="active-address-card-checkout" v-if="selectedAddressLabel || form.address">
               <div class="addr-card-badge-row">
-                <span class="addr-label-badge">{{ selectedAddressLabel }}</span>
+                <span class="addr-label-badge">{{ selectedAddressLabel || 'Nhà riêng' }}</span>
                 <span class="default-badge" v-if="selectedAddressIsDefault">Mặc định</span>
               </div>
               <div class="addr-receiver-info">
-                <strong>{{ form.name }}</strong> | <span>{{ form.phone }}</span>
+                <strong>{{ form.name || 'Người nhận' }}</strong> | <span>{{ form.phone || 'Chưa có SĐT' }}</span>
               </div>
               <p class="addr-text">{{ form.address || 'Chưa thiết lập địa chỉ giao nhận' }}</p>
+            </div>
+
+            <div class="no-address-prompt" v-else style="padding: 12px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center;">
+              <span style="font-size: 0.88rem; color: #64748b;">Chưa có địa chỉ nào trong sổ địa chỉ.</span>
+              <button type="button" class="btn-add-address-quick" @click="openAddModal" style="background: #0284c7; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.82rem; font-weight: 600; cursor: pointer;">+ Thêm địa chỉ</button>
             </div>
           </div>
           
@@ -63,7 +68,7 @@
             <input type="email" v-model="form.email" required class="form-input" placeholder="tenemailcuaban@gmail.com">
           </div>
 
-          <div class="form-row-three" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1rem;">
+          <div class="form-row-two" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-bottom: 1rem;">
             <div class="form-group">
               <label class="form-label">Tỉnh / Thành phố *</label>
               <select v-model="selectedProvince" @change="handleProvinceChange" required class="form-select" style="width: 100%; height: 42px; padding: 8px; border-radius: 6px; border: 1px solid #ddd; background: #fff;">
@@ -72,15 +77,8 @@
               </select>
             </div>
             <div class="form-group">
-              <label class="form-label">Quận / Huyện *</label>
-              <select v-model="selectedDistrict" @change="handleDistrictChange" required :disabled="!selectedProvince" class="form-select" style="width: 100%; height: 42px; padding: 8px; border-radius: 6px; border: 1px solid #ddd; background: #fff;">
-                <option :value="null">-- Chọn Quận/Huyện --</option>
-                <option v-for="d in districts" :key="d.code" :value="d">{{ d.name }}</option>
-              </select>
-            </div>
-            <div class="form-group">
               <label class="form-label">Xã / Phường *</label>
-              <select v-model="selectedWard" @change="handleWardChange" required :disabled="!selectedDistrict" class="form-select" style="width: 100%; height: 42px; padding: 8px; border-radius: 6px; border: 1px solid #ddd; background: #fff;">
+              <select v-model="selectedWard" @change="handleWardChange" required :disabled="!selectedProvince" class="form-select" style="width: 100%; height: 42px; padding: 8px; border-radius: 6px; border: 1px solid #ddd; background: #fff;">
                 <option :value="null">-- Chọn Xã/Phường --</option>
                 <option v-for="w in wards" :key="w.code" :value="w">{{ w.name }}</option>
               </select>
@@ -118,11 +116,11 @@
               </div>
               <span class="carrier-price">
                 <template v-if="cartStore.totalPrice > 500000">
-                  <span style="text-decoration: line-through; color: #94a3b8; font-size: 0.85rem; margin-right: 0.35rem;">{{ formatPrice(30000) }}</span>
+                  <span style="text-decoration: line-through; color: #94a3b8; font-size: 0.85rem; margin-right: 0.35rem;">{{ formatPrice(getCarrierOriginalFee('GHTK')) }}</span>
                   <span style="color: #10b981; font-weight: 700;">Miễn phí</span>
                 </template>
                 <template v-else>
-                  {{ formatPrice(30000) }}
+                  {{ formatPrice(getCarrierOriginalFee('GHTK')) }}
                 </template>
               </span>
             </label>
@@ -141,11 +139,11 @@
               </div>
               <span class="carrier-price">
                 <template v-if="cartStore.totalPrice > 500000">
-                  <span style="text-decoration: line-through; color: #94a3b8; font-size: 0.85rem; margin-right: 0.35rem;">{{ formatPrice(45000) }}</span>
+                  <span style="text-decoration: line-through; color: #94a3b8; font-size: 0.85rem; margin-right: 0.35rem;">{{ formatPrice(getCarrierOriginalFee('GHN')) }}</span>
                   <span style="color: #10b981; font-weight: 700;">Miễn phí</span>
                 </template>
                 <template v-else>
-                  {{ formatPrice(45000) }}
+                  {{ formatPrice(getCarrierOriginalFee('GHN')) }}
                 </template>
               </span>
             </label>
@@ -301,16 +299,22 @@
           </div>
 
           <div class="button-footer">
-            <button type="button" @click="currentStep = 1" class="btn-back-link" :disabled="submitting">Quay lại bước 1</button>
+            <button type="button" @click="currentStep = 1" class="btn-back-link" :disabled="submitting">← Quay lại bước 1</button>
             <button 
               type="button" 
               @click="submitOrder" 
               class="btn-checkout-action-gofit"
               :disabled="submitting || (form.paymentMethod === 'VNPAY' && countdownSeconds === 0) || hasStockErrors"
             >
-              <span v-if="submitting">Đang xử lý đơn hàng...</span>
-              <span v-else-if="hasStockErrors">Vui lòng sửa lại số lượng</span>
-              <span v-else>XÁC NHẬN ĐẶT HÀNG & THANH TOÁN ({{ formatPrice(cartStore.totalPrice + form.shippingFee - discountAmount - memberDiscountAmount) }})</span>
+              <span v-if="submitting" style="display: flex; align-items: center; gap: 0.5rem;">
+                <span class="btn-spinner-icon"></span> Đang xử lý đơn hàng...
+              </span>
+              <span v-else-if="hasStockErrors">⚠️ Vui lòng sửa lại số lượng</span>
+              <span v-else style="display: flex; align-items: center; gap: 0.45rem;">
+                <span>🔒 XÁC NHẬN ĐẶT HÀNG & THANH TOÁN</span>
+                <span class="btn-price-highlight">{{ formatPrice(cartStore.totalPrice + form.shippingFee - discountAmount - memberDiscountAmount) }}</span>
+                <span>➔</span>
+              </span>
             </button>
           </div>
         </div>
@@ -474,7 +478,10 @@
           </div>
 
           <div class="action-success-footer">
-            <router-link to="/account" class="btn-shop-now-gofit">XEM LỊCH SỬ ĐƠN HÀNG</router-link>
+            <router-link v-if="!authStore.isAuthenticated" :to="{ path: '/account', query: { email: form.email, orderCode: createdOrder?.orderCode || createdOrder?.maHoaDon } }" class="btn-shop-now-gofit" style="background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);">
+              🔍 TRA CỨU ĐƠN HÀNG QUA GMAIL
+            </router-link>
+            <router-link v-else to="/account" class="btn-shop-now-gofit">XEM LỊCH SỬ ĐƠN HÀNG</router-link>
             <router-link to="/products" class="btn-back-home-gofit">TIẾP TỤC MUA SẮM</router-link>
             <router-link to="/" class="btn-back-link">QUAY LẠI TRANG CHỦ</router-link>
           </div>
@@ -497,13 +504,21 @@
             <div class="sum-item-values">
               <div class="qty-adjust-controls-checkout">
                 <button type="button" class="btn-qty-adj" @click="decreaseQty(item)">-</button>
-                <span class="sum-qty">{{ item.quantity }}</span>
+                <input 
+                  type="number" 
+                  :value="item.quantity" 
+                  @input="(e) => handleQtyInput(item, e.target.value)"
+                  @blur="(e) => handleQtyBlur(item, e.target.value)"
+                  class="sum-qty-input" 
+                  min="1" 
+                  :max="variantStocks[item.variantId] || 999" 
+                />
                 <button type="button" class="btn-qty-adj" @click="increaseQty(item)">+</button>
               </div>
               <span class="sum-price">{{ formatPrice(item.giaBan * item.quantity) }}</span>
               <button type="button" class="btn-remove-checkout" @click="removeItem(item)">❌</button>
             </div>
-            <div class="stock-warning-text" v-if="stockErrors[item.variantId]">{{ stockErrors[item.variantId] }}</div>
+            <div class="stock-warning-text" v-if="stockErrors?.[item.variantId]">{{ stockErrors[item.variantId] }}</div>
           </div>
         </div>
         
@@ -554,7 +569,12 @@
                 @click="selectVoucher(v)"
               >
                 <div class="vl-left">
-                  <div class="vl-code">{{ v.maVoucher }}</div>
+                  <div style="display: flex; align-items: center; gap: 6px;">
+                    <span class="vl-code">{{ v.maVoucher }}</span>
+                    <span v-if="v.hangThanhVienApDung && v.hangThanhVienApDung !== 'ALL'" class="voucher-tier-badge-online" :class="'tier-' + v.hangThanhVienApDung.toLowerCase()">
+                      👑 {{ v.hangThanhVienApDung }}
+                    </span>
+                  </div>
                   <div class="vl-name">{{ v.tenVoucher }}</div>
                   <div class="vl-condition">Đơn tối thiểu: {{ formatPrice(v.donToiThieu) }} · Còn {{ v.soLuong }} lượt</div>
                 </div>
@@ -591,8 +611,8 @@
             </div>
           </div>
 
-          <div v-if="discountAmount > 0" class="summary-row voucher-discount-row">
-            <span>Giảm giá Voucher <span class="voucher-code-badge" style="background-color: #fee2e2; color: #ef4444; padding: 0.15rem 0.35rem; border-radius: 4px; font-weight: bold; font-size: 0.72rem; margin: 0 0.25rem; display: inline-block; line-height: 1;">{{ appliedVoucher?.maVoucher }}</span> <span style="font-size: 0.75rem; color: #b91c1c; font-weight: 500;">(-{{ appliedVoucher.loaiVoucher === 0 ? `${appliedVoucher.giaTriGiam}%` : formatPrice(appliedVoucher.giaTriGiam) }})</span>:</span>
+            <div v-if="discountAmount > 0 && appliedVoucher" class="summary-row voucher-discount-row">
+            <span>Giảm giá Voucher <span class="voucher-code-badge" style="background-color: #fee2e2; color: #ef4444; padding: 0.15rem 0.35rem; border-radius: 4px; font-weight: bold; font-size: 0.72rem; margin: 0 0.25rem; display: inline-block; line-height: 1;">{{ appliedVoucher?.maVoucher }}</span> <span style="font-size: 0.75rem; color: #b91c1c; font-weight: 500;">(-{{ appliedVoucher?.loaiVoucher === 0 ? `${appliedVoucher?.giaTriGiam}%` : formatPrice(appliedVoucher?.giaTriGiam || 0) }})</span>:</span>
             <strong style="color: #b91c1c; font-weight: bold; white-space: nowrap;">-{{ formatPrice(discountAmount) }}</strong>
           </div>
 
@@ -609,83 +629,162 @@
       </div>
 
     </div>
-  </div>
 
-  <!-- Address Management Modal -->
-  <div class="modal-overlay" v-if="showAddressModal" @click.self="closeAddressModal">
-    <div class="modal-card address-modal">
-      <div class="modal-header">
-        <h3>📍 Sổ Địa Chỉ Giao Nhận Hàng</h3>
-        <button type="button" class="close-modal-btn" @click="closeAddressModal">&times;</button>
-      </div>
-      
-      <div class="modal-body">
-        <!-- List of Saved Addresses -->
-        <div class="saved-addresses-list">
-          <div 
-            v-for="addr in savedAddresses" 
-            :key="addr.id" 
-            class="saved-address-item"
-            :class="{ selected: selectedAddressId === addr.id }"
-          >
-            <div class="address-item-left" @click="selectSavedAddress(addr)">
-              <div class="item-badge-row">
-                <span class="badge-label">{{ addr.label }}</span>
-                <span class="badge-default" v-if="addr.isDefault">Mặc định</span>
-              </div>
-              <div class="item-receiver">
-                <strong>{{ addr.name }}</strong> | {{ addr.phone }}
-              </div>
-              <div class="item-address-text">{{ addr.address }}</div>
+    <!-- Address Management Modal -->
+    <div class="modal-overlay" v-if="showAddressModal" @click.self="closeAddressModal">
+      <div class="modal-card address-modal">
+        <div class="modal-header">
+          <h3>
+            <span v-if="modalMode === 'list'">📍 Sổ Địa Chỉ Giao Nhận</span>
+            <span v-else-if="modalMode === 'add'">➕ Thêm Địa Chỉ Mới</span>
+            <span v-else-if="modalMode === 'edit'">✏️ Chỉnh Sửa Địa Chỉ</span>
+          </h3>
+          <button type="button" class="close-modal-btn" @click="showAddressModal = false; modalMode = 'list'">&times;</button>
+        </div>
+        
+        <div class="modal-body">
+          <!-- MODE 1: LIST OF SAVED ADDRESSES -->
+          <div v-if="modalMode === 'list'">
+            <div class="modal-subheader">
+              <span class="modal-subtitle">Danh sách địa chỉ của bạn:</span>
+              <button type="button" class="btn-add-new-address" @click.stop.prevent="openAddModal">
+                + Thêm địa chỉ mới
+              </button>
             </div>
-            <div class="address-item-right">
-              <button type="button" class="btn-delete-address" @click="deleteSavedAddress(addr.id)" v-if="savedAddresses.length > 1">
-                ❌
+
+            <div class="saved-addresses-list">
+              <div 
+                v-for="addr in savedAddresses" 
+                :key="addr.id" 
+                class="saved-address-card"
+                :class="{ 'is-selected': selectedAddressId === addr.id }"
+                @click="chooseAddressForOrder(addr)"
+              >
+                <div class="address-radio-col">
+                  <input 
+                    type="radio" 
+                    :name="'address_radio_' + addr.id" 
+                    :checked="selectedAddressId === addr.id" 
+                    class="address-radio-input"
+                  />
+                </div>
+
+                <div class="address-main-info">
+                  <div class="address-header-row">
+                    <strong class="address-receiver-name">{{ addr.name || addr.tenNguoiNhan }}</strong>
+                    <span class="divider">|</span>
+                    <span class="address-receiver-phone">{{ addr.phone || addr.soDienThoaiNhan }}</span>
+                    
+                    <span class="badge-label-tag">{{ addr.label || addr.tenGoiNho || 'Nhà riêng' }}</span>
+                    <span class="badge-default-tag" v-if="addr.isDefault || addr.laMacDinh">Mặc định</span>
+                  </div>
+
+                  <div class="address-full-text">{{ addr.address || addr.diaChiDayDu }}</div>
+
+                  <div class="address-selected-indicator" v-if="selectedAddressId === addr.id">
+                    <span>✓ Đã chọn giao tới địa chỉ này</span>
+                  </div>
+                </div>
+
+                <div class="address-actions-col" @click.stop.prevent>
+                  <button type="button" class="btn-action-edit" @click.stop.prevent="openEditModal(addr)">
+                    Sửa
+                  </button>
+                  <button type="button" class="btn-action-default" @click.stop.prevent="setDefaultAddress(addr.id)" v-if="!addr.isDefault && !addr.laMacDinh">
+                    Đặt mặc định
+                  </button>
+                  <button type="button" class="btn-action-delete" @click.stop.prevent="deleteSavedAddress(addr.id)" v-if="savedAddresses.length > 1">
+                    Xóa
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- MODE 2 & 3: ADD / EDIT ADDRESS FORM -->
+          <div v-else class="address-form-panel">
+            <div class="form-group-custom">
+              <label class="form-label-custom">Loại địa chỉ (Tên gợi nhớ)</label>
+              <div class="tag-selector-row">
+                <button 
+                  type="button" 
+                  v-for="tag in ['Nhà riêng', 'Công ty', 'Khác']" 
+                  :key="tag"
+                  @click="modalForm.label = tag"
+                  class="btn-tag-chip"
+                  :class="{ active: modalForm.label === tag }"
+                >
+                  {{ tag }}
+                </button>
+                <input 
+                  type="text" 
+                  v-model="modalForm.label" 
+                  placeholder="Nhập tên gợi nhớ..." 
+                  class="input-tag-custom"
+                />
+              </div>
+            </div>
+
+            <div class="form-grid-2col">
+              <div>
+                <label class="form-label-custom">Họ tên người nhận *</label>
+                <input type="text" v-model="modalForm.name" placeholder="Nguyễn Văn A" class="form-input-custom" />
+              </div>
+              <div>
+                <label class="form-label-custom">Số điện thoại *</label>
+                <input type="tel" v-model="modalForm.phone" placeholder="0901234567" class="form-input-custom" />
+              </div>
+            </div>
+
+            <!-- Province & Ward Selects inside Modal -->
+            <div class="form-grid-2col">
+              <div>
+                <label class="form-label-custom">Tỉnh / Thành phố *</label>
+                <select v-model="modalSelectedProvince" @change="handleModalProvinceChange" class="form-select-custom">
+                  <option :value="null">-- Chọn Tỉnh/Thành phố --</option>
+                  <option v-for="p in provinces" :key="p.code" :value="p">{{ p.name }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label-custom">Xã / Phường *</label>
+                <select v-model="modalSelectedWard" :disabled="!modalSelectedProvince" class="form-select-custom">
+                  <option :value="null">-- Chọn Xã/Phường --</option>
+                  <option v-for="w in modalWards" :key="w.code" :value="w">{{ w.name }}</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group-custom">
+              <label class="form-label-custom">Số nhà, tên đường *</label>
+              <input type="text" v-model="modalStreetAddress" placeholder="Ví dụ: Số 123, đường Cầu Giấy" class="form-input-custom" />
+            </div>
+
+            <div class="form-group-custom">
+              <label class="checkbox-label-custom">
+                <input type="checkbox" v-model="modalForm.isDefault" class="checkbox-input-custom" />
+                Đặt làm địa chỉ mặc định
+              </label>
+            </div>
+
+            <div class="form-actions-row">
+              <button type="button" @click="saveAddressForm" class="btn-submit-address">
+                {{ modalMode === 'add' ? 'Lưu Địa Chỉ Mới' : 'Cập Nhật Địa Chỉ' }}
+              </button>
+              <button type="button" @click="modalMode = 'list'" class="btn-cancel-form">
+                Hủy
               </button>
             </div>
           </div>
         </div>
         
-        <!-- Add New Address Form -->
-        <div class="add-address-form-box">
-          <h4>➕ Thêm địa chỉ mới</h4>
-          <div class="form-row-two">
-            <div class="form-group">
-              <label class="form-label-sm">Tên gợi nhớ (ví dụ: Nhà riêng, Công ty)</label>
-              <input type="text" v-model="newAddrForm.label" placeholder="Nhà riêng" class="form-input-sm" />
-            </div>
-            <div class="form-group">
-              <label class="form-label-sm">Họ tên người nhận *</label>
-              <input type="text" v-model="newAddrForm.name" placeholder="Nguyễn Văn A" class="form-input-sm" />
-            </div>
-          </div>
-          <div class="form-row-two mt-3">
-            <div class="form-group">
-              <label class="form-label-sm">Số điện thoại *</label>
-              <input type="tel" v-model="newAddrForm.phone" placeholder="0901234567" class="form-input-sm" />
-            </div>
-            <div class="form-group">
-              <label class="form-label-sm">Địa chỉ chi tiết *</label>
-              <input type="text" v-model="newAddrForm.address" placeholder="Số nhà, tên đường, phường/xã..." class="form-input-sm" />
-            </div>
-          </div>
-          <div class="form-group-checkbox mt-3">
-            <label class="checkbox-container">
-              <input type="checkbox" v-model="newAddrForm.isDefault" />
-              Đặt làm địa chỉ mặc định
-            </label>
-          </div>
-          <button type="button" class="btn-save-new-address" @click="addNewAddress">
-            Lưu Địa Chỉ Mới
+        <div class="modal-footer">
+          <button type="button" class="btn-modal-cancel" @click="closeAddressModal">
+            {{ modalMode === 'list' ? 'Đóng' : 'Quay lại danh sách' }}
           </button>
         </div>
       </div>
-      
-      <div class="modal-footer">
-        <button type="button" class="btn-modal-cancel" @click="closeAddressModal">Đóng</button>
-      </div>
     </div>
-  </div>
+</div>
 </template>
 
 <script setup>
@@ -697,6 +796,7 @@ import * as productService from '../services/productService';
 import * as voucherService from '../services/voucherService';
 import * as orderService from '../services/orderService';
 import * as customerService from '../services/customerService';
+import { formatPrice, formatDateTime } from '../utils/format';
 
 const router = useRouter();
 const cartStore = useCartStore();
@@ -709,6 +809,13 @@ const orderShippingFee = ref(0);
 const orderShippingCarrier = ref('GHTK');
 const submitting = ref(false);
 const submitError = ref('');
+
+const variantStocks = ref({});
+const stockErrors = ref({});
+
+const hasStockErrors = computed(() => {
+  return Object.keys(stockErrors.value).length > 0;
+});
 
 const voucherCodeInput = ref('');
 const appliedVoucher = ref(null);
@@ -807,32 +914,134 @@ const form = ref({
 });
 
 const provinces = ref([]);
-const districts = ref([]);
 const wards = ref([]);
 
+const VIETNAM_63_PROVINCES = [
+  { code: 1, name: 'Thành phố Hà Nội' },
+  { code: 79, name: 'Thành phố Hồ Chí Minh' },
+  { code: 31, name: 'Thành phố Hải Phòng' },
+  { code: 48, name: 'Thành phố Đà Nẵng' },
+  { code: 92, name: 'Thành phố Cần Thơ' },
+  { code: 2, name: 'Tỉnh Hà Giang' },
+  { code: 4, name: 'Tỉnh Cao Bằng' },
+  { code: 6, name: 'Tỉnh Bắc Kạn' },
+  { code: 8, name: 'Tỉnh Tuyên Quang' },
+  { code: 10, name: 'Tỉnh Lào Cai' },
+  { code: 11, name: 'Tỉnh Điện Biên' },
+  { code: 12, name: 'Tỉnh Lai Châu' },
+  { code: 14, name: 'Tỉnh Sơn La' },
+  { code: 15, name: 'Tỉnh Yên Bái' },
+  { code: 17, name: 'Tỉnh Hoà Bình' },
+  { code: 19, name: 'Tỉnh Thái Nguyên' },
+  { code: 20, name: 'Tỉnh Lạng Sơn' },
+  { code: 22, name: 'Tỉnh Quảng Ninh' },
+  { code: 24, name: 'Tỉnh Bắc Giang' },
+  { code: 25, name: 'Tỉnh Phú Thọ' },
+  { code: 26, name: 'Tỉnh Vĩnh Phúc' },
+  { code: 27, name: 'Tỉnh Bắc Ninh' },
+  { code: 30, name: 'Tỉnh Hải Dương' },
+  { code: 33, name: 'Tỉnh Hưng Yên' },
+  { code: 34, name: 'Tỉnh Thái Bình' },
+  { code: 35, name: 'Tỉnh Hà Nam' },
+  { code: 36, name: 'Tỉnh Nam Định' },
+  { code: 37, name: 'Tỉnh Ninh Bình' },
+  { code: 38, name: 'Tỉnh Thanh Hóa' },
+  { code: 40, name: 'Tỉnh Nghệ An' },
+  { code: 42, name: 'Tỉnh Hà Tĩnh' },
+  { code: 44, name: 'Tỉnh Quảng Bình' },
+  { code: 45, name: 'Tỉnh Quảng Trị' },
+  { code: 46, name: 'Tỉnh Thừa Thiên Huế' },
+  { code: 49, name: 'Tỉnh Quảng Nam' },
+  { code: 51, name: 'Tỉnh Quảng Ngãi' },
+  { code: 52, name: 'Tỉnh Bình Định' },
+  { code: 54, name: 'Tỉnh Phú Yên' },
+  { code: 56, name: 'Tỉnh Khánh Hòa' },
+  { code: 58, name: 'Tỉnh Ninh Thuận' },
+  { code: 60, name: 'Tỉnh Bình Thuận' },
+  { code: 62, name: 'Tỉnh Kon Tum' },
+  { code: 64, name: 'Tỉnh Gia Lai' },
+  { code: 66, name: 'Tỉnh Đắk Lắk' },
+  { code: 67, name: 'Tỉnh Đắk Nông' },
+  { code: 68, name: 'Tỉnh Lâm Đồng' },
+  { code: 70, name: 'Tỉnh Bình Phước' },
+  { code: 72, name: 'Tỉnh Tây Ninh' },
+  { code: 74, name: 'Tỉnh Bình Dương' },
+  { code: 75, name: 'Tỉnh Đồng Nai' },
+  { code: 77, name: 'Tỉnh Bà Rịa - Vũng Tàu' },
+  { code: 80, name: 'Tỉnh Long An' },
+  { code: 82, name: 'Tỉnh Tiền Giang' },
+  { code: 83, name: 'Tỉnh Bến Tre' },
+  { code: 84, name: 'Tỉnh Trà Vinh' },
+  { code: 86, name: 'Tỉnh Vĩnh Long' },
+  { code: 87, name: 'Tỉnh Đồng Tháp' },
+  { code: 89, name: 'Tỉnh An Giang' },
+  { code: 91, name: 'Tỉnh Kiên Giang' },
+  { code: 93, name: 'Tỉnh Hậu Giang' },
+  { code: 94, name: 'Tỉnh Sóc Trăng' },
+  { code: 95, name: 'Tỉnh Bạc Liêu' },
+  { code: 96, name: 'Tỉnh Cà Mau' }
+];
+
 const selectedProvince = ref(null);
-const selectedDistrict = ref(null);
 const selectedWard = ref(null);
 const streetAddress = ref('');
 
 async function fetchProvinces() {
   try {
-    const res = await fetch('https://provinces.open-api.vn/api/p/');
-    provinces.value = await res.json();
+    const res = await fetch('https://esgoo.net/api-tinhthanh/1/0.htm');
+    const json = await res.json();
+    if (json && json.data && Array.isArray(json.data) && json.data.length > 0) {
+      provinces.value = json.data.map(p => ({
+        code: parseInt(p.id, 10) || p.id,
+        name: p.full_name || p.name
+      }));
+      return;
+    }
   } catch (err) {
-    console.error('Lỗi tải danh mục Tỉnh/Thành phố:', err);
-    provinces.value = [
-      { code: 1, name: 'Thành phố Hà Nội' },
-      { code: 79, name: 'Thành phố Hồ Chí Minh' },
-      { code: 48, name: 'Thành phố Đà Nẵng' }
-    ];
+    console.warn('Fallback sang danh mục 63 tỉnh chuẩn:', err);
   }
+  provinces.value = [...VIETNAM_63_PROVINCES];
+}
+
+async function fetchWardsForProvince(pObj) {
+  if (!pObj) return [];
+  const pCode = pObj.code;
+
+  // 1. Try esgoo (supports all 63 provinces + districts)
+  try {
+    const dRes = await fetch(`https://esgoo.net/api-tinhthanh/2/${pCode}.htm`);
+    const dJson = await dRes.json();
+    if (dJson && dJson.data && Array.isArray(dJson.data)) {
+      const wardPromises = dJson.data.map(d => 
+        fetch(`https://esgoo.net/api-tinhthanh/3/${d.id}.htm`)
+          .then(r => r.json())
+          .catch(() => null)
+      );
+      const wardResults = await Promise.all(wardPromises);
+      const allWards = [];
+      wardResults.forEach(r => {
+        if (r && r.data && Array.isArray(r.data)) {
+          r.data.forEach(w => allWards.push({ code: w.id, name: w.full_name || w.name }));
+        }
+      });
+      if (allWards.length > 0) return allWards;
+    }
+  } catch (e) {}
+
+  // 2. Fallback to open-api v2
+  try {
+    const res = await fetch(`https://provinces.open-api.vn/api/v2/p/${pCode}?depth=2`);
+    const data = await res.json();
+    if (data && data.wards && Array.isArray(data.wards)) {
+      return data.wards;
+    }
+  } catch (e) {}
+
+  return [];
 }
 
 async function handleProvinceChange() {
-  districts.value = [];
   wards.value = [];
-  selectedDistrict.value = null;
   selectedWard.value = null;
   updateFullAddress();
   recalculateShipping();
@@ -840,25 +1049,7 @@ async function handleProvinceChange() {
   if (!selectedProvince.value) return;
 
   try {
-    const res = await fetch(`https://provinces.open-api.vn/api/p/${selectedProvince.value.code}?depth=2`);
-    const data = await res.json();
-    districts.value = data.districts || [];
-  } catch (err) {
-    console.error('Lỗi tải danh mục Quận/Huyện:', err);
-  }
-}
-
-async function handleDistrictChange() {
-  wards.value = [];
-  selectedWard.value = null;
-  updateFullAddress();
-
-  if (!selectedDistrict.value) return;
-
-  try {
-    const res = await fetch(`https://provinces.open-api.vn/api/d/${selectedDistrict.value.code}?depth=2`);
-    const data = await res.json();
-    wards.value = data.wards || [];
+    wards.value = await fetchWardsForProvince(selectedProvince.value);
   } catch (err) {
     console.error('Lỗi tải danh mục Xã/Phường:', err);
   }
@@ -872,9 +1063,27 @@ function updateFullAddress() {
   const parts = [];
   if (streetAddress.value.trim()) parts.push(streetAddress.value.trim());
   if (selectedWard.value) parts.push(selectedWard.value.name);
-  if (selectedDistrict.value) parts.push(selectedDistrict.value.name);
   if (selectedProvince.value) parts.push(selectedProvince.value.name);
   form.value.address = parts.join(', ');
+}
+
+function getCarrierOriginalFee(carrier) {
+  if (!selectedProvince.value) {
+    return carrier === 'GHN' ? 40000 : 35000;
+  }
+
+  const pName = selectedProvince.value.name || '';
+  const isUrban = pName.includes('Hà Nội') || pName.includes('Hồ Chí Minh');
+  const remoteProvinces = ['Lai Châu', 'Điện Biên', 'Sơn La', 'Cao Bằng', 'Hà Giang', 'Lạng Sơn', 'Cà Mau', 'Kiên Giang', 'Yên Bái', 'Tuyên Quang', 'Bắc Kạn'];
+  const isRemote = remoteProvinces.some(prov => pName.includes(prov));
+
+  if (isUrban) {
+    return carrier === 'GHN' ? 28000 : 22000;
+  } else if (isRemote) {
+    return carrier === 'GHN' ? 50000 : 45000;
+  } else {
+    return carrier === 'GHN' ? 40000 : 35000;
+  }
 }
 
 function recalculateShipping() {
@@ -882,24 +1091,7 @@ function recalculateShipping() {
     form.value.shippingFee = 0;
     return;
   }
-
-  if (!selectedProvince.value) {
-    form.value.shippingFee = form.value.shippingCarrier === 'GHN' ? 40000 : 35000;
-    return;
-  }
-
-  const pName = selectedProvince.value.name;
-  const isUrban = pName.includes('Hà Nội') || pName.includes('Hồ Chí Minh');
-  const remoteProvinces = ['Lai Châu', 'Điện Biên', 'Sơn La', 'Cao Bằng', 'Hà Giang', 'Lạng Sơn', 'Cà Mau', 'Kiên Giang', 'Yên Bái', 'Tuyên Quang', 'Bắc Kạn'];
-  const isRemote = remoteProvinces.some(prov => pName.includes(prov));
-
-  if (isUrban) {
-    form.value.shippingFee = form.value.shippingCarrier === 'GHN' ? 28000 : 22000;
-  } else if (isRemote) {
-    form.value.shippingFee = form.value.shippingCarrier === 'GHN' ? 50000 : 45000;
-  } else {
-    form.value.shippingFee = form.value.shippingCarrier === 'GHN' ? 40000 : 35000;
-  }
+  form.value.shippingFee = getCarrierOriginalFee(form.value.shippingCarrier);
 }
 
 watch(
@@ -929,102 +1121,498 @@ const selectedAddressId = ref(null);
 const selectedAddressLabel = ref('');
 const selectedAddressIsDefault = ref(false);
 
-const newAddrForm = ref({
-  label: '',
+const modalMode = ref('list'); // 'list' | 'add' | 'edit'
+const editingAddressId = ref(null);
+
+const modalForm = ref({
+  label: 'Nhà riêng',
   name: '',
   phone: '',
-  address: '',
   isDefault: false
 });
 
-const variantStocks = ref({});
-const stockErrors = ref({});
+const modalWards = ref([]);
+const modalSelectedProvince = ref(null);
+const modalSelectedWard = ref(null);
+const modalStreetAddress = ref('');
 
-const hasStockErrors = computed(() => {
-  return Object.keys(stockErrors.value).length > 0;
-});
-
-function selectSavedAddress(addr) {
+async function selectSavedAddress(addr) {
+  if (!addr) return;
   selectedAddressId.value = addr.id;
-  selectedAddressLabel.value = addr.label;
-  selectedAddressIsDefault.value = addr.isDefault;
-  
-  form.value.name = addr.name;
-  form.value.phone = addr.phone;
-  form.value.address = addr.address;
-}
+  selectedAddressLabel.value = addr.label || addr.tenGoiNho || 'Nhà riêng';
+  selectedAddressIsDefault.value = !!(addr.isDefault || addr.laMacDinh);
 
-function closeAddressModal() {
-  showAddressModal.value = false;
-  resetNewAddressForm();
-}
+  if (addr.name || addr.tenNguoiNhan) form.value.name = addr.name || addr.tenNguoiNhan;
+  if (addr.phone || addr.soDienThoaiNhan) form.value.phone = addr.phone || addr.soDienThoaiNhan;
+  if (authStore.user?.email && !form.value.email) form.value.email = authStore.user.email;
 
-function resetNewAddressForm() {
-  newAddrForm.value = {
-    label: '',
-    name: '',
-    phone: '',
-    address: '',
-    isDefault: false
-  };
-}
+  // Always reset ward and province selections first
+  selectedWard.value = null;
+  wards.value = [];
 
-function addNewAddress() {
-  const name = newAddrForm.value.name.trim();
-  const phone = newAddrForm.value.phone.trim();
-  const address = newAddrForm.value.address.trim();
+  const fullAddrText = addr.address || addr.diaChiDayDu || '';
+  if (!fullAddrText && !addr.diaChiChiTiet && !addr.tinhThanhPho) return;
 
-  if (!name || !phone || !address) {
-    alert('Vui lòng nhập đầy đủ thông tin tên, số điện thoại và địa chỉ giao hàng!');
-    return;
+  if (!provinces.value || provinces.value.length === 0) {
+    await fetchProvinces();
   }
 
-  if (name.length < 2) {
-    alert('Họ tên người nhận không hợp lệ (tối thiểu 2 ký tự).');
+  // 1. Match Province
+  let targetProvinceName = addr.tinhThanhPho || '';
+  let matchedP = null;
+
+  if (targetProvinceName && provinces.value && provinces.value.length > 0) {
+    const targetLower = targetProvinceName.toLowerCase();
+    matchedP = provinces.value.find(p => {
+      const pName = p.name.toLowerCase();
+      const pShort = pName.replace(/^(thành phố|tỉnh)\s+/, '');
+      return targetLower.includes(pName) || targetLower.includes(pShort) || pName.includes(targetLower);
+    });
+  }
+
+  const parts = fullAddrText.split(',').map(p => p.trim()).filter(Boolean);
+
+  if (!matchedP && parts.length > 0 && provinces.value && provinces.value.length > 0) {
+    // Scans from right to left to find Province match
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const partLower = parts[i].toLowerCase();
+      matchedP = provinces.value.find(p => {
+        const pName = p.name.toLowerCase();
+        const pShort = pName.replace(/^(thành phố|tỉnh)\s+/, '');
+        return partLower.includes(pName) || partLower.includes(pShort) || pName.includes(partLower);
+      });
+      if (matchedP) break;
+    }
+  }
+
+  if (matchedP) {
+    selectedProvince.value = matchedP;
+    try {
+      wards.value = await fetchWardsForProvince(matchedP);
+
+      const targetWardName = addr.phuongXa || '';
+      let matchedW = null;
+
+      if (targetWardName && wards.value && wards.value.length > 0) {
+        const targetWLower = targetWardName.toLowerCase();
+        matchedW = wards.value.find(w => {
+          const wName = w.name.toLowerCase();
+          const wShort = wName.replace(/^(phường|xã|thị trấn)\s+/, '');
+          return targetWLower.includes(wName) || targetWLower.includes(wShort) || wName.includes(targetWLower);
+        });
+      }
+
+      // Scan all address parts if not matched
+      if (!matchedW && parts.length > 0 && wards.value && wards.value.length > 0) {
+        for (let i = 0; i < parts.length; i++) {
+          const partLower = parts[i].toLowerCase();
+          if (matchedP.name.toLowerCase().includes(partLower)) continue;
+
+          matchedW = wards.value.find(w => {
+            const wName = w.name.toLowerCase();
+            const wShort = wName.replace(/^(phường|xã|thị trấn)\s+/, '');
+            return partLower === wName || partLower === wShort || partLower.includes(wName) || partLower.includes(wShort) || wName.includes(partLower);
+          });
+          if (matchedW) break;
+        }
+      }
+
+      if (matchedW) {
+        selectedWard.value = matchedW;
+      } else if (targetWardName) {
+        selectedWard.value = { code: 9999, name: targetWardName };
+        if (!wards.value.some(w => w.name === targetWardName)) {
+          wards.value.unshift(selectedWard.value);
+        }
+      } else if (wards.value && wards.value.length > 0) {
+        selectedWard.value = wards.value[0];
+      }
+    } catch (err) {
+      console.error('Lỗi tải xã phường khi chọn địa chỉ:', err);
+      if (addr.phuongXa) {
+        selectedWard.value = { code: 9999, name: addr.phuongXa };
+        wards.value = [selectedWard.value];
+      }
+    }
+  }
+
+  // Format street address line
+  if (addr.diaChiChiTiet) {
+    streetAddress.value = addr.diaChiChiTiet;
+  } else if (parts.length >= 3) {
+    streetAddress.value = parts.slice(0, Math.max(1, parts.length - 2)).join(', ');
+  } else if (parts.length === 2 && matchedP) {
+    streetAddress.value = parts[0];
+  } else {
+    streetAddress.value = parts[0] || '';
+  }
+
+  if (fullAddrText) {
+    form.value.address = fullAddrText;
+  } else {
+    updateFullAddress();
+  }
+  recalculateShipping();
+}
+
+async function openAddModal() {
+  editingAddressId.value = null;
+  modalForm.value = {
+    label: 'Nhà riêng',
+    name: authStore.user?.hoTen || '',
+    phone: authStore.user?.soDienThoai || '',
+    isDefault: savedAddresses.value.length === 0
+  };
+  modalSelectedProvince.value = null;
+  modalSelectedWard.value = null;
+  modalWards.value = [];
+  modalStreetAddress.value = '';
+
+  if (!provinces.value || provinces.value.length === 0) {
+    await fetchProvinces();
+  }
+
+  modalMode.value = 'add';
+}
+
+async function openEditModal(addr) {
+  if (!addr) return;
+  editingAddressId.value = addr.id;
+  modalForm.value = {
+    label: addr.label || addr.tenGoiNho || 'Nhà riêng',
+    name: addr.name || addr.tenNguoiNhan || '',
+    phone: addr.phone || addr.soDienThoaiNhan || '',
+    isDefault: !!(addr.isDefault || addr.laMacDinh)
+  };
+  
+  modalSelectedProvince.value = null;
+  modalSelectedWard.value = null;
+  modalWards.value = [];
+  modalStreetAddress.value = '';
+
+  if (!provinces.value || provinces.value.length === 0) {
+    await fetchProvinces();
+  }
+
+  const pName = addr.tinhThanhPho;
+  const wName = addr.phuongXa;
+  const streetStr = addr.diaChiChiTiet;
+
+  let matchedP = null;
+  if (pName && provinces.value && provinces.value.length > 0) {
+    const targetP = pName.toLowerCase();
+    matchedP = provinces.value.find(p => {
+      const nameLower = p.name.toLowerCase();
+      const shortLower = nameLower.replace(/^(thành phố|tỉnh)\s+/, '');
+      return targetP.includes(nameLower) || targetP.includes(shortLower) || nameLower.includes(targetP);
+    });
+  }
+
+  const fullAddrText = addr.address || addr.diaChiDayDu || '';
+  const parts = fullAddrText.split(',').map(p => p.trim()).filter(Boolean);
+
+  if (!matchedP && parts.length > 0 && provinces.value && provinces.value.length > 0) {
+    const lastPart = parts[parts.length - 1].toLowerCase();
+    matchedP = provinces.value.find(p => {
+      const nameLower = p.name.toLowerCase();
+      const shortLower = nameLower.replace(/^(thành phố|tỉnh)\s+/, '');
+      return lastPart.includes(nameLower) || lastPart.includes(shortLower) || nameLower.includes(lastPart);
+    });
+  }
+
+  if (matchedP) {
+    modalSelectedProvince.value = matchedP;
+    try {
+      modalWards.value = await fetchWardsForProvince(matchedP);
+
+      let matchedW = null;
+      if (wName && modalWards.value.length > 0) {
+        const targetW = wName.toLowerCase();
+        matchedW = modalWards.value.find(w => {
+          const wLower = w.name.toLowerCase();
+          const wShort = wLower.replace(/^(phường|xã|thị trấn)\s+/, '');
+          return targetW.includes(wLower) || targetW.includes(wShort) || wLower.includes(targetW);
+        });
+      }
+
+      if (matchedW) {
+        modalSelectedWard.value = matchedW;
+      } else if (wName) {
+        modalSelectedWard.value = { code: 9999, name: wName };
+        modalWards.value.unshift(modalSelectedWard.value);
+      }
+    } catch (err) {
+      console.error('Lỗi nạp xã phường modal:', err);
+    }
+  }
+
+  if (streetStr) {
+    modalStreetAddress.value = streetStr;
+  } else if (parts.length >= 3) {
+    modalStreetAddress.value = parts.slice(0, parts.length - 2).join(', ');
+  } else if (parts.length === 2 && matchedP) {
+    modalStreetAddress.value = parts[0];
+  } else if (parts.length === 1 && !matchedP) {
+    modalStreetAddress.value = parts[0];
+  }
+
+  modalMode.value = 'edit';
+}
+
+async function handleModalProvinceChange() {
+  modalWards.value = [];
+  modalSelectedWard.value = null;
+  if (!modalSelectedProvince.value) return;
+  try {
+    modalWards.value = await fetchWardsForProvince(modalSelectedProvince.value);
+  } catch (err) {
+    console.error('Lỗi tải xã phường modal:', err);
+  }
+}
+
+function handleModalWardChange() {}
+
+async function loadCustomerAddresses() {
+  if (!authStore.user) return;
+  try {
+    let customerId = authStore.user.id;
+    let list = [];
+
+    if (customerId) {
+      try {
+        const res = await customerService.getCustomerAddresses(customerId);
+        list = res.data || res.value || res || [];
+      } catch (e) {
+        console.warn('Lấy địa chỉ theo ID thất bại, sẽ thử tìm khách hàng theo username/email/phone:', e);
+      }
+    }
+
+    // If list is empty or customerId is invalid, try finding the customer by username / email / phone
+    if (!Array.isArray(list) || list.length === 0) {
+      const searchKey = authStore.user.tenDangNhap || authStore.user.email || authStore.user.soDienThoai;
+      if (searchKey) {
+        try {
+          const custRes = await customerService.getCustomers({ keyword: searchKey, page: 0, size: 5 });
+          const custList = custRes.data?.content || custRes.data || [];
+          const matchedCust = custList.find(c => 
+            (c.tenDangNhap && c.tenDangNhap.toLowerCase() === searchKey.toLowerCase()) ||
+            (c.email && c.email.toLowerCase() === searchKey.toLowerCase()) ||
+            (c.soDienThoai && c.soDienThoai === searchKey)
+          );
+
+          if (matchedCust) {
+            authStore.user.id = matchedCust.id;
+            authStore.user.hoTen = matchedCust.hoTen;
+            authStore.user.soDienThoai = matchedCust.soDienThoai;
+            authStore.user.email = matchedCust.email;
+            authStore.user.hangThanhVien = matchedCust.hangThanhVien;
+            localStorage.setItem('user', JSON.stringify(authStore.user));
+
+            if (form.value) {
+              form.value.name = matchedCust.hoTen || form.value.name;
+              form.value.phone = matchedCust.soDienThoai || form.value.phone;
+              form.value.email = matchedCust.email || form.value.email;
+            }
+
+            if (Array.isArray(matchedCust.danhSachDiaChi) && matchedCust.danhSachDiaChi.length > 0) {
+              list = matchedCust.danhSachDiaChi;
+            } else {
+              const res2 = await customerService.getCustomerAddresses(matchedCust.id);
+              list = res2.data || res2.value || res2 || [];
+            }
+
+            // Fallback: If still no address entries in list but customer has diaChiMacDinh
+            if ((!list || list.length === 0) && matchedCust.diaChiMacDinh && matchedCust.diaChiMacDinh !== 'Chưa cập nhật địa chỉ') {
+              list = [{
+                id: Date.now(),
+                idNguoiDung: matchedCust.id,
+                tenNguoiNhan: matchedCust.hoTen,
+                soDienThoaiNhan: matchedCust.soDienThoai,
+                name: matchedCust.hoTen,
+                phone: matchedCust.soDienThoai,
+                address: matchedCust.diaChiMacDinh,
+                diaChiDayDu: matchedCust.diaChiMacDinh,
+                label: 'Nhà riêng (Mặc định)',
+                tenGoiNho: 'Nhà riêng (Mặc định)',
+                isDefault: true,
+                laMacDinh: true
+              }];
+            }
+          }
+        } catch (err2) {
+          console.error('Lỗi khi tra cứu khách hàng đồng bộ:', err2);
+        }
+      }
+    }
+
+    if (Array.isArray(list) && list.length > 0) {
+      savedAddresses.value = list;
+    } else {
+      savedAddresses.value = [];
+    }
+  } catch (err) {
+    console.error('Lỗi khi tải danh sách địa chỉ từ máy chủ:', err);
+  }
+}
+
+async function saveAddressForm() {
+  const name = modalForm.value.name.trim();
+  const phone = modalForm.value.phone.trim();
+  const street = modalStreetAddress.value.trim();
+
+  if (!name || !phone) {
+    alert('Vui lòng nhập họ tên và số điện thoại người nhận!');
     return;
   }
 
   const phoneRegex = /^(03|05|07|08|09)\d{8}$/;
   if (!phoneRegex.test(phone)) {
-    alert('Số điện thoại không đúng định dạng Việt Nam (phải gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08, hoặc 09).');
+    alert('Số điện thoại không hợp lệ (gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08, 09).');
     return;
   }
 
-  if (address.length < 10) {
-    alert('Địa chỉ nhận hàng quá ngắn. Vui lòng nhập chi tiết địa chỉ giao hàng (số nhà, tên đường, phường/xã, quận/huyện) để đảm bảo giao hàng chính xác.');
+  if (!modalSelectedProvince.value) {
+    alert('Vui lòng chọn Tỉnh / Thành phố!');
     return;
   }
-  
-  const label = newAddrForm.value.label.trim() || 'Địa chỉ mới';
-  
-  const newAddr = {
-    id: Date.now(),
-    label,
-    name,
-    phone,
-    address,
-    isDefault: newAddrForm.value.isDefault
-  };
-  
-  if (newAddr.isDefault) {
-    savedAddresses.value.forEach(a => a.isDefault = false);
+
+  if (!modalSelectedWard.value) {
+    alert('Vui lòng chọn Xã / Phường!');
+    return;
   }
-  
-  savedAddresses.value.push(newAddr);
-  localStorage.setItem(`addresses_${authStore.user?.tenDangNhap || 'default'}`, JSON.stringify(savedAddresses.value));
-  
-  selectSavedAddress(newAddr);
-  closeAddressModal();
+
+  if (!street) {
+    alert('Vui lòng nhập Số nhà, tên đường!');
+    return;
+  }
+
+  const fullAddr = `${street}, ${modalSelectedWard.value.name}, ${modalSelectedProvince.value.name}`;
+  const isDefault = !!modalForm.value.isDefault || savedAddresses.value.length === 0;
+
+  const payload = {
+    tenNguoiNhan: name,
+    soDienThoaiNhan: phone,
+    tinhThanhPho: modalSelectedProvince.value.name,
+    phuongXa: modalSelectedWard.value.name,
+    diaChiChiTiet: street,
+    diaChiDayDu: fullAddr,
+    tenGoiNho: modalForm.value.label || 'Nhà riêng',
+    laMacDinh: isDefault
+  };
+
+  try {
+    if (authStore.user && authStore.user.id) {
+      if (modalMode.value === 'add') {
+        const res = await customerService.createCustomerAddress(authStore.user.id, payload);
+        const created = res.data || res.value || res;
+        await loadCustomerAddresses();
+        const found = savedAddresses.value.find(a => a.id === created?.id) || savedAddresses.value[0];
+        if (found) {
+          await selectSavedAddress(found);
+        }
+      } else if (modalMode.value === 'edit') {
+        await customerService.updateCustomerAddress(authStore.user.id, editingAddressId.value, payload);
+        await loadCustomerAddresses();
+        const found = savedAddresses.value.find(a => a.id === editingAddressId.value) || savedAddresses.value[0];
+        if (found) {
+          await selectSavedAddress(found);
+        }
+      }
+    } else {
+      // Guest fallback
+      if (modalMode.value === 'add') {
+        const newAddr = {
+          id: Date.now(),
+          label: modalForm.value.label || 'Nhà riêng',
+          name,
+          phone,
+          address: fullAddr,
+          tinhThanhPho: modalSelectedProvince.value.name,
+          phuongXa: modalSelectedWard.value.name,
+          diaChiChiTiet: street,
+          isDefault
+        };
+        savedAddresses.value.push(newAddr);
+        await selectSavedAddress(newAddr);
+      } else if (modalMode.value === 'edit') {
+        const idx = savedAddresses.value.findIndex(a => a.id === editingAddressId.value);
+        if (idx !== -1) {
+          savedAddresses.value[idx] = {
+            ...savedAddresses.value[idx],
+            label: modalForm.value.label || 'Nhà riêng',
+            name,
+            phone,
+            address: fullAddr,
+            tinhThanhPho: modalSelectedProvince.value.name,
+            phuongXa: modalSelectedWard.value.name,
+            diaChiChiTiet: street,
+            isDefault
+          };
+          await selectSavedAddress(savedAddresses.value[idx]);
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Lỗi khi lưu địa chỉ lên máy chủ:', err);
+    alert('Không thể lưu địa chỉ lên hệ thống. Vui lòng thử lại!');
+    return;
+  }
+
+  modalMode.value = 'list';
 }
 
-function deleteSavedAddress(id) {
+async function setDefaultAddress(id) {
+  try {
+    if (authStore.user && authStore.user.id) {
+      await customerService.setDefaultCustomerAddress(authStore.user.id, id);
+      await loadCustomerAddresses();
+    } else {
+      savedAddresses.value.forEach(a => {
+        a.isDefault = (a.id === id);
+        a.laMacDinh = (a.id === id);
+      });
+    }
+    const active = savedAddresses.value.find(a => a.id === id);
+    if (active) {
+      selectSavedAddress(active);
+    }
+  } catch (err) {
+    console.error('Lỗi khi đặt địa chỉ mặc định:', err);
+    alert('Không thể cập nhật địa chỉ mặc định.');
+  }
+}
+
+async function chooseAddressForOrder(addr) {
+  await selectSavedAddress(addr);
+  showAddressModal.value = false;
+  modalMode.value = 'list';
+}
+
+function closeAddressModal() {
+  if (modalMode.value !== 'list') {
+    modalMode.value = 'list';
+  } else {
+    showAddressModal.value = false;
+  }
+}
+
+async function deleteSavedAddress(id) {
   if (confirm('Bạn có chắc chắn muốn xóa địa chỉ này khỏi sổ địa chỉ không?')) {
     const wasSelected = selectedAddressId.value === id;
-    savedAddresses.value = savedAddresses.value.filter(a => a.id !== id);
-    localStorage.setItem(`addresses_${authStore.user?.tenDangNhap || 'default'}`, JSON.stringify(savedAddresses.value));
-    
-    if (wasSelected && savedAddresses.value.length > 0) {
-      selectSavedAddress(savedAddresses.value[0]);
+    try {
+      if (authStore.user && authStore.user.id) {
+        await customerService.deleteCustomerAddress(authStore.user.id, id);
+        await loadCustomerAddresses();
+      } else {
+        savedAddresses.value = savedAddresses.value.filter(a => a.id !== id);
+      }
+      
+      if (wasSelected && savedAddresses.value.length > 0) {
+        selectSavedAddress(savedAddresses.value[0]);
+      }
+    } catch (err) {
+      console.error('Lỗi khi xóa địa chỉ:', err);
+      alert('Không thể xóa địa chỉ. Vui lòng thử lại!');
     }
   }
 }
@@ -1147,6 +1735,34 @@ function decreaseQty(item) {
   }
 }
 
+function handleQtyInput(item, rawVal) {
+  let val = parseInt(rawVal, 10);
+  if (isNaN(val)) return;
+  const currentStock = variantStocks.value[item.variantId] || 999;
+  if (val > currentStock) {
+    val = currentStock;
+    alert(`Không thể tăng quá tồn kho! Số lượng tồn kho tối đa là ${currentStock}.`);
+  }
+  if (val < 1) val = 1;
+  cartStore.updateQuantity(item.variantId || item.id, val);
+  validateStock();
+  handleCartChanged();
+}
+
+function handleQtyBlur(item, rawVal) {
+  let val = parseInt(rawVal, 10);
+  if (isNaN(val) || val < 1) {
+    val = 1;
+  }
+  const currentStock = variantStocks.value[item.variantId] || 999;
+  if (val > currentStock) {
+    val = currentStock;
+  }
+  cartStore.updateQuantity(item.variantId || item.id, val);
+  validateStock();
+  handleCartChanged();
+}
+
 function removeItem(item) {
   if (confirm('Bạn có muốn xóa sản phẩm này khỏi giỏ hàng?')) {
     cartStore.removeFromCart(item.variantId || item.id);
@@ -1172,42 +1788,70 @@ let trackingInterval = null;
 let realTimeCheckInterval = null;
 
 onMounted(async () => {
-  fetchProvinces();
+  await fetchProvinces();
   if (authStore.user) {
+    let customerId = authStore.user.id;
+    const searchKey = authStore.user.tenDangNhap || authStore.user.email || authStore.user.soDienThoai;
+    if (searchKey) {
+      try {
+        const resList = await customerService.getCustomers({ keyword: searchKey, page: 0, size: 5 });
+        const cList = resList.data?.content || resList.value?.content || resList.data || [];
+        if (Array.isArray(cList) && cList.length > 0) {
+          const matched = cList.find(c => 
+            (c.tenDangNhap && c.tenDangNhap.toLowerCase() === authStore.user.tenDangNhap?.toLowerCase()) ||
+            (c.email && c.email.toLowerCase() === authStore.user.email?.toLowerCase()) ||
+            (c.soDienThoai && c.soDienThoai === authStore.user.soDienThoai)
+          ) || cList[0];
+          if (matched) {
+            customerId = matched.id;
+            authStore.user.id = matched.id;
+            authStore.user.hoTen = matched.hoTen;
+            authStore.user.soDienThoai = matched.soDienThoai;
+            authStore.user.email = matched.email;
+            authStore.user.hangThanhVien = matched.hangThanhVien;
+            authStore.user.diemTichLuy = matched.diemTichLuy;
+            authStore.user.trangThaiHoatDong = matched.trangThaiHoatDong;
+            localStorage.setItem('user', JSON.stringify(authStore.user));
+          }
+        }
+      } catch (errSearch) {
+        console.warn('Lỗi tra cứu thông tin khách hàng:', errSearch);
+      }
+    }
+
+    // Fetch latest customer detail from DB to check status and sync membership rank
+    if (customerId) {
+      try {
+        const response = await customerService.getCustomer(customerId);
+        const customerData = response.value ? response.value : (response.data ? response.data : null);
+        if (customerData) {
+          if (customerData.trangThaiHoatDong === false || customerData.trangThaiHoatDong === 0) {
+            authStore.logout();
+            alert('⚠️ Tài khoản của bạn hiện đang bị KHÓA hoặc NGỪNG HOẠT ĐỘNG bởi quản trị viên. Không thể tiến hành mua hàng!');
+            router.push('/login');
+            return;
+          }
+          if (customerData.hangThanhVien) {
+            authStore.user.hangThanhVien = customerData.hangThanhVien;
+            authStore.user.diemTichLuy = customerData.diemTichLuy;
+            localStorage.setItem('user', JSON.stringify(authStore.user));
+          }
+        }
+      } catch (err) {
+        console.error('Không thể kiểm tra trạng thái khách hàng:', err);
+      }
+    }
+
     form.value.name = authStore.user.hoTen || '';
     form.value.phone = authStore.user.soDienThoai || '';
     form.value.email = authStore.user.email || '';
     
-    // Fetch latest customer detail from DB to sync membership rank
-    if (authStore.user.id) {
-      customerService.getCustomer(authStore.user.id).then(response => {
-        const customerData = response.value ? response.value : (response.data ? response.data : null);
-        if (customerData && customerData.hangThanhVien) {
-          authStore.user.hangThanhVien = customerData.hangThanhVien;
-          localStorage.setItem('user', JSON.stringify(authStore.user));
-        }
-      }).catch(err => {
-        console.error('Không thể lấy thông tin chi tiết hạng khách hàng:', err);
-      });
-    }
-    
-    // Multiple addresses book initialization
-    const stored = localStorage.getItem(`addresses_${authStore.user.tenDangNhap || 'default'}`);
-    if (stored) {
-      savedAddresses.value = JSON.parse(stored);
-    } else {
-      const defaultAddress = authStore.user.diaChi || '';
-      savedAddresses.value = [
-        { id: 1, label: 'Nhà riêng (Mặc định)', address: defaultAddress, name: authStore.user.hoTen || 'Khách Hàng', phone: authStore.user.soDienThoai || '0901234567', isDefault: true }
-      ];
-      if (defaultAddress) {
-        localStorage.setItem(`addresses_${authStore.user.tenDangNhap || 'default'}`, JSON.stringify(savedAddresses.value));
-      }
-    }
-    
-    const activeAddr = savedAddresses.value.find(a => a.isDefault) || savedAddresses.value[0];
+    // Load real addresses from backend database
+    await loadCustomerAddresses();
+
+    const activeAddr = savedAddresses.value.find(a => a.isDefault || a.laMacDinh) || savedAddresses.value[0];
     if (activeAddr) {
-      selectSavedAddress(activeAddr);
+      await selectSavedAddress(activeAddr);
     }
   }
   
@@ -1233,8 +1877,10 @@ onMounted(async () => {
       console.log('[Checkout] Voucher changed SSE received. Updating...');
       
       // 1. Fetch updated available vouchers from database
+      const custRank = authStore.user?.hangThanhVien || 'BRONZE';
       const response = await voucherService.getAvailableVouchers({
-        orderAmount: cartStore.totalPrice
+        orderAmount: cartStore.totalPrice,
+        customerRank: custRank
       });
       const list = response.data || response;
       availableVouchers.value = Array.isArray(list) ? list : [];
@@ -1270,11 +1916,20 @@ onMounted(async () => {
 
 const allVouchersList = ref([]);
 
+function isRankEligible(requiredRank, customerRank) {
+  if (!requiredRank || requiredRank === 'ALL') return true;
+  const weights = { BRONZE: 0, SILVER: 1, GOLD: 2, DIAMOND: 3 };
+  const reqWeight = weights[(requiredRank || '').toUpperCase()] || 0;
+  const custWeight = weights[(customerRank || 'BRONZE').toUpperCase()] || 0;
+  return custWeight >= reqWeight;
+}
+
 const upsellVoucherSuggestion = computed(() => {
   if (cartStore.items.length === 0) return null;
   const currentTotal = cartStore.totalPrice;
+  const custRank = authStore.user?.hangThanhVien || 'BRONZE';
   
-  const locked = allVouchersList.value.filter(v => v.donToiThieu > currentTotal);
+  const locked = allVouchersList.value.filter(v => v.donToiThieu > currentTotal && isRankEligible(v.hangThanhVienApDung, custRank));
   if (locked.length === 0) return null;
   
   const closeLocked = locked.map(v => {
@@ -1290,7 +1945,7 @@ const upsellVoucherSuggestion = computed(() => {
     }
     return { voucher: v, diff, potentialDiscount };
   })
-  .filter(item => item.diff <= 200000)
+  .filter(item => item.diff <= 300000)
   .sort((a, b) => a.diff - b.diff);
   
   if (closeLocked.length === 0) return null;
@@ -1301,13 +1956,17 @@ async function fetchAndAutoApplyBestVoucher() {
   if (cartStore.items.length === 0) return;
   loadingVouchers.value = true;
   try {
+    const custRank = authStore.user?.hangThanhVien || 'BRONZE';
     const allResp = await voucherService.getAvailableVouchers({
-      orderAmount: 100000000
+      orderAmount: 100000000,
+      customerRank: custRank
     });
     const allList = allResp.data || allResp;
     allVouchersList.value = Array.isArray(allList) ? allList : [];
     
-    availableVouchers.value = allVouchersList.value.filter(v => cartStore.totalPrice >= v.donToiThieu);
+    availableVouchers.value = allVouchersList.value.filter(v => 
+      cartStore.totalPrice >= v.donToiThieu && isRankEligible(v.hangThanhVienApDung, custRank)
+    );
     
     if (availableVouchers.value.length > 0 && !appliedVoucher.value) {
       // Find the voucher that gives the best discount
@@ -1371,17 +2030,31 @@ function getVoucherDiscount(voucher) {
   return disc;
 }
 
-import { formatPrice, formatDateTime } from '../utils/format';
-
 function updateShippingFee(fee) {
   form.value.shippingFee = fee;
 }
 
-function goToPaymentStep() {
+async function goToPaymentStep() {
   if (cartStore.items.length === 0) {
     alert('Giỏ hàng của bạn đang trống. Vui lòng thêm sản phẩm trước khi thanh toán.');
     router.push('/products');
     return;
+  }
+
+  // Pre-validate customer status
+  if (authStore.user && authStore.user.id) {
+    try {
+      const response = await customerService.getCustomer(authStore.user.id);
+      const customerData = response.value ? response.value : (response.data ? response.data : null);
+      if (customerData && (customerData.trangThaiHoatDong === false || customerData.trangThaiHoatDong === 0)) {
+        authStore.logout();
+        alert('⚠️ Tài khoản của bạn hiện đang bị KHÓA hoặc NGỪNG HOẠT ĐỘNG bởi quản trị viên. Bạn không thể tiếp tục đặt hàng!');
+        router.push('/login');
+        return;
+      }
+    } catch (err) {
+      console.warn('Lỗi kiểm tra trạng thái khách hàng:', err);
+    }
   }
   
   const name = form.value.name.trim();
@@ -1435,9 +2108,11 @@ async function applyVoucherCode() {
     voucherError.value = '';
     voucherMessage.value = 'Đang kiểm tra mã...';
     
+    const custRank = authStore.user?.hangThanhVien || 'BRONZE';
     const response = await voucherService.applyVoucher({
       code: voucherCodeInput.value.trim().toUpperCase(),
-      orderAmount: cartStore.totalPrice
+      orderAmount: cartStore.totalPrice,
+      customerRank: custRank
     });
     
     const voucher = response.value ? response.value : (response.data ? response.data : response);
@@ -1537,6 +2212,22 @@ async function submitOrder() {
   if (cartStore.items.length === 0) {
     submitError.value = 'Giỏ hàng trống!';
     return;
+  }
+
+  // Pre-validate customer status before submit
+  if (authStore.user && authStore.user.id) {
+    try {
+      const response = await customerService.getCustomer(authStore.user.id);
+      const customerData = response.value ? response.value : (response.data ? response.data : null);
+      if (customerData && (customerData.trangThaiHoatDong === false || customerData.trangThaiHoatDong === 0)) {
+        authStore.logout();
+        alert('❌ Đặt hàng thất bại: Tài khoản của bạn hiện đang bị KHÓA hoặc NGỪNG HOẠT ĐỘNG bởi quản trị viên. Bạn đã được đăng xuất.');
+        router.push('/login');
+        return;
+      }
+    } catch (err) {
+      console.warn('Lỗi kiểm tra trạng thái khách hàng:', err);
+    }
   }
 
   // Validate stock levels before submit
@@ -2410,6 +3101,62 @@ function handleImageError(e) {
   background-color: var(--accent-hover);
 }
 
+.btn-checkout-action-gofit {
+  background: linear-gradient(135deg, #0082c3 0%, #005691 100%);
+  color: #ffffff;
+  border: none;
+  padding: 0.95rem 2rem;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 130, 195, 0.4);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 52px;
+}
+
+.btn-checkout-action-gofit:hover:not(:disabled) {
+  background: linear-gradient(135deg, #0096e0 0%, #0066aa 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px rgba(0, 130, 195, 0.5);
+}
+
+.btn-checkout-action-gofit:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 4px 12px rgba(0, 130, 195, 0.3);
+}
+
+.btn-checkout-action-gofit:disabled {
+  background: #cbd5e1;
+  color: #64748b;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+.btn-price-highlight {
+  background: rgba(255, 255, 255, 0.22);
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+
+.btn-spinner-icon {
+  width: 16px;
+  height: 16px;
+  border: 2.5px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  display: inline-block;
+}
+
 /* STEP 3 success page */
 .tracking-success-panel {
   text-align: center;
@@ -2993,6 +3740,34 @@ function handleImageError(e) {
   border-radius: 99px;
   border: 1px solid #6ee7b7;
 }
+.voucher-tier-badge-online {
+  font-size: 0.6rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  letter-spacing: 0.2px;
+  text-transform: uppercase;
+}
+.voucher-tier-badge-online.tier-diamond {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+.voucher-tier-badge-online.tier-gold {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+.voucher-tier-badge-online.tier-silver {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+.voucher-tier-badge-online.tier-all {
+  background: #ede9fe;
+  color: #5b21b6;
+  border: 1px solid #ddd6fe;
+}
 .vl-use-tag {
   font-size: 0.58rem;
   font-weight: 700;
@@ -3247,6 +4022,26 @@ function handleImageError(e) {
   border-radius: 4px;
 }
 
+.sum-qty,
+.sum-qty-input {
+  width: 34px;
+  height: 20px;
+  border: none;
+  outline: none;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  background: transparent;
+  -moz-appearance: textfield;
+}
+
+.sum-qty-input::-webkit-outer-spin-button,
+.sum-qty-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 .btn-qty-adj:hover {
   background-color: var(--bg-tertiary);
 }
@@ -3351,160 +4146,429 @@ function handleImageError(e) {
 }
 
 /* Address Management Modal */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  box-sizing: border-box;
+}
+
 .address-modal {
   max-width: 600px !important;
+  width: 100%;
+  border-radius: 16px !important;
+  padding: 20px 24px !important;
+  background: #ffffff !important;
+  max-height: 85vh !important;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  margin: 0 !important;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #111827;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.close-modal-btn {
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  color: #9ca3af;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0 4px;
+  transition: color 0.2s;
+}
+
+.close-modal-btn:hover {
+  color: #111827;
+}
+
+.modal-body {
+  padding: 16px 0;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.modal-subheader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.modal-subtitle {
+  font-size: 0.85rem;
+  color: #6b7280;
+}
+
+.btn-add-new-address {
+  background-color: #0284c7;
+  color: white;
+  border: none;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.82rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transition: background-color 0.2s;
+}
+
+.btn-add-new-address:hover {
+  background-color: #0369a1;
 }
 
 .saved-addresses-list {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  max-height: 250px;
+  gap: 10px;
+  max-height: 380px;
   overflow-y: auto;
-  margin-bottom: 1.5rem;
-  padding-right: 0.5rem;
+  padding-right: 4px;
 }
 
-.saved-address-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border: 1px solid var(--glass-border);
-  border-radius: 8px;
-  padding: 0.85rem;
-  cursor: pointer;
-  transition: all 0.2s;
+.saved-address-card {
+  border: 1px solid #e5e7eb;
   background-color: #ffffff;
+  border-radius: 10px;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
 }
 
-.saved-address-item:hover {
-  border-color: var(--accent-color);
-  background-color: rgba(0, 130, 195, 0.01);
+.saved-address-card:hover {
+  border-color: #38bdf8;
+  background-color: #f8fafc;
 }
 
-.saved-address-item.selected {
-  border-color: var(--accent-color);
-  background-color: rgba(0, 130, 195, 0.03);
-  box-shadow: 0 0 0 1px var(--accent-color);
+.saved-address-card.is-selected {
+  border: 2px solid #0284c7;
+  background-color: #f0f9ff;
 }
 
-.address-item-left {
-  flex-grow: 1;
+.address-radio-col {
+  margin-top: 3px;
+}
+
+.address-radio-input {
+  width: 17px;
+  height: 17px;
+  accent-color: #0284c7;
+  cursor: pointer;
+}
+
+.address-main-info {
+  flex: 1;
   text-align: left;
 }
 
-.item-badge-row {
+.address-header-row {
   display: flex;
-  gap: 0.5rem;
-  margin-bottom: 0.35rem;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
 }
 
-.badge-label {
-  background-color: #f1f5f9;
-  color: #475569;
-  font-size: 0.65rem;
-  font-weight: 800;
-  padding: 0.1rem 0.3rem;
+.address-receiver-name {
+  font-size: 0.92rem;
+  color: #111827;
+}
+
+.divider {
+  color: #d1d5db;
+  font-size: 0.85rem;
+}
+
+.address-receiver-phone {
+  font-size: 0.85rem;
+  color: #4b5563;
+  font-weight: 500;
+}
+
+.badge-label-tag {
+  background-color: #e0f2fe;
+  color: #0369a1;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
   border-radius: 4px;
   text-transform: uppercase;
 }
 
-.badge-default {
+.badge-default-tag {
   background-color: #d1fae5;
   color: #065f46;
-  font-size: 0.65rem;
-  font-weight: 800;
-  padding: 0.1rem 0.3rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
   border-radius: 4px;
 }
 
-.item-receiver {
-  font-size: 0.85rem;
-  color: var(--text-primary);
-  margin-bottom: 0.2rem;
-}
-
-.item-address-text {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
+.address-full-text {
+  font-size: 0.84rem;
+  color: #4b5563;
   line-height: 1.4;
+  margin-bottom: 4px;
 }
 
-.btn-delete-address {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  padding: 0.35rem;
-  font-size: 0.85rem;
-}
-
-.add-address-form-box {
-  border-top: 1px solid var(--glass-border);
-  padding-top: 1.25rem;
-}
-
-.add-address-form-box h4 {
-  margin-top: 0;
-  margin-bottom: 1rem;
-  font-size: 0.9rem;
-  font-weight: 800;
-  color: #002d62;
-  text-align: left;
-}
-
-.form-label-sm {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #002d62;
-  text-align: left;
-}
-
-.form-input-sm {
-  width: 100%;
-  padding: 0.55rem;
-  border: 1px solid var(--glass-border);
-  border-radius: 6px;
-  font-size: 0.8rem;
-  outline: none;
-  background-color: var(--bg-secondary);
-}
-
-.form-input-sm:focus {
-  border-color: var(--accent-color);
-  background-color: #ffffff;
-}
-
-.form-group-checkbox {
-  display: flex;
-  align-items: center;
-  margin-top: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-.checkbox-container {
+.address-selected-indicator {
   font-size: 0.78rem;
-  color: var(--text-secondary);
-  font-weight: 600;
+  font-weight: 700;
+  color: #0284c7;
   display: flex;
   align-items: center;
-  gap: 0.35rem;
-  cursor: pointer;
+  gap: 4px;
+  margin-top: 4px;
 }
 
-.btn-save-new-address {
-  background-color: var(--accent-color);
-  color: #ffffff;
+.address-actions-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.btn-action-edit {
+  background: none;
   border: none;
-  font-weight: 800;
+  color: #0284c7;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.btn-action-edit:hover {
+  text-decoration: underline;
+}
+
+.btn-action-default {
+  background: none;
+  border: none;
+  color: #6b7280;
+  font-size: 0.78rem;
+  cursor: pointer;
+  padding: 0;
+}
+
+.btn-action-default:hover {
+  color: #111827;
+  text-decoration: underline;
+}
+
+.btn-action-delete {
+  background: none;
+  border: none;
+  color: #ef4444;
+  font-size: 0.78rem;
+  cursor: pointer;
+  padding: 0;
+}
+
+.btn-action-delete:hover {
+  text-decoration: underline;
+}
+
+/* Add/Edit Form inside Modal */
+.address-form-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+
+.form-group-custom {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.form-label-custom {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #374151;
+}
+
+.tag-selector-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.btn-tag-chip {
+  padding: 4px 12px;
+  border-radius: 16px;
   font-size: 0.8rem;
-  padding: 0.55rem 1.25rem;
-  border-radius: 6px;
+  font-weight: 600;
+  border: 1px solid #d1d5db;
+  background-color: #ffffff;
+  color: #4b5563;
   cursor: pointer;
   transition: all 0.2s;
-  box-shadow: 0 2px 6px rgba(0, 130, 195, 0.15);
 }
 
-.btn-save-new-address:hover {
-  background-color: var(--accent-hover);
+.btn-tag-chip.active {
+  border-color: #0284c7;
+  background-color: #e0f2fe;
+  color: #0369a1;
+}
+
+.input-tag-custom {
+  flex: 1;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 0.82rem;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  outline: none;
+}
+
+.input-tag-custom:focus {
+  border-color: #0284c7;
+}
+
+.form-grid-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.form-input-custom {
+  width: 100%;
+  height: 38px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  font-size: 0.85rem;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.form-input-custom:focus {
+  border-color: #0284c7;
+}
+
+.form-select-custom {
+  width: 100%;
+  height: 38px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  background: #fff;
+  font-size: 0.85rem;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.form-select-custom:focus {
+  border-color: #0284c7;
+}
+
+.checkbox-label-custom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: #374151;
+  cursor: pointer;
+}
+
+.checkbox-input-custom {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: #0284c7;
+}
+
+.form-actions-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.btn-submit-address {
+  flex: 1;
+  background-color: #0284c7;
+  color: white;
+  border: none;
+  padding: 9px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.btn-submit-address:hover {
+  background-color: #0369a1;
+}
+
+.btn-cancel-form {
+  background-color: #f3f4f6;
+  color: #4b5563;
+  border: 1px solid #d1d5db;
+  padding: 9px 18px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.btn-cancel-form:hover {
+  background-color: #e5e7eb;
+}
+
+.modal-footer {
+  padding-top: 12px;
+  border-top: 1px solid #e5e7eb;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.btn-modal-cancel {
+  background-color: #f3f4f6;
+  color: #374151;
+  border: 1px solid #d1d5db;
+  padding: 7px 18px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.btn-modal-cancel:hover {
+  background-color: #e5e7eb;
 }
 </style>

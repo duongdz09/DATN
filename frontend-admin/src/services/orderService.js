@@ -9,6 +9,14 @@ export const getOrders = (params) => {
 };
 
 /**
+ * Lấy số lượng hóa đơn theo từng 11 trạng thái tab
+ * @param {Object} params Bộ lọc (keyword, orderType, startDate, endDate)
+ */
+export const getStatusCounts = (params) => {
+  return api.get('/admin/orders/status-counts', { params });
+};
+
+/**
  * Lấy chi tiết đơn hàng theo ID
  * @param {number|string} id ID đơn hàng
  */

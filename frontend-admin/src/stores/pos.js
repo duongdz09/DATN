@@ -2,30 +2,46 @@ import { defineStore } from 'pinia';
 import { ref, computed, watch } from 'vue';
 import { useAuthStore } from './auth';
 
+export const createDefaultTab = (id = 1, name = 'Hóa đơn 1') => ({
+  id,
+  name,
+  cart: [],
+  selectedCustomerId: null,
+  customerCash: null,
+  customerType: 'guest',
+  guestName: '',
+  guestPhone: '',
+  billingForm: {
+    paymentMethod: 'Tiền mặt', // 'Tiền mặt' | 'Chuyển khoản VietQR' | 'Kết hợp (Tiền mặt + Chuyển khoản)'
+    splitCashAmount: null,
+    note: '',
+    discount: 0,
+    voucherCode: '',
+    appliedVoucher: null
+  },
+  shipping: {
+    isDelivery: false,
+    receiverName: '',
+    receiverPhone: '',
+    receiverEmail: '',
+    selectedProvince: null,
+    selectedWard: null,
+    streetAddress: '',
+    fullAddress: '',
+    shippingCarrier: 'GHTK', // 'GHTK' | 'GHN'
+    shippingFee: 30000,
+    isManualShippingFee: false,
+    shippingNote: '',
+    paymentMode: 'PAID_COUNTER' // 'PAID_COUNTER' (Đã thanh toán tại quầy) | 'COD' (Thu tiền khi nhận hàng)
+  }
+});
+
 export const usePosStore = defineStore('pos', () => {
   const authStore = useAuthStore();
   const username = computed(() => authStore.user?.tenDangNhap || 'guest');
 
   const activeTabId = ref(1);
-  const tabs = ref([
-    {
-      id: 1,
-      name: 'Hóa đơn 1',
-      cart: [],
-      selectedCustomerId: null,
-      customerCash: null,
-      customerType: 'guest',
-      guestName: '',
-      guestPhone: '',
-      billingForm: {
-        paymentMethod: 'Tiền mặt',
-        note: '',
-        discount: 0,
-        voucherCode: '',
-        appliedVoucher: null
-      }
-    }
-  ]);
+  const tabs = ref([createDefaultTab(1, 'Hóa đơn 1')]);
 
   const saveTabs = () => {
     const key = `pos_tabs_${username.value}`;
@@ -41,34 +57,32 @@ export const usePosStore = defineStore('pos', () => {
     const savedActiveTabId = localStorage.getItem(activeKey);
 
     if (savedTabs) {
-      tabs.value = JSON.parse(savedTabs);
+      try {
+        const parsed = JSON.parse(savedTabs);
+        tabs.value = parsed.map((t, idx) => ({
+          ...createDefaultTab(t.id || (idx + 1), t.name || `Hóa đơn ${idx + 1}`),
+          ...t,
+          billingForm: {
+            ...createDefaultTab().billingForm,
+            ...(t.billingForm || {})
+          },
+          shipping: {
+            ...createDefaultTab().shipping,
+            ...(t.shipping || {})
+          }
+        }));
+      } catch (e) {
+        tabs.value = [createDefaultTab(1, 'Hóa đơn 1')];
+      }
     } else {
       // Initialize with a default clean tab
-      tabs.value = [
-        {
-          id: 1,
-          name: 'Hóa đơn 1',
-          cart: [],
-          selectedCustomerId: null,
-          customerCash: null,
-          customerType: 'guest',
-          guestName: '',
-          guestPhone: '',
-          billingForm: {
-            paymentMethod: 'Tiền mặt',
-            note: '',
-            discount: 0,
-            voucherCode: '',
-            appliedVoucher: null
-          }
-        }
-      ];
+      tabs.value = [createDefaultTab(1, 'Hóa đơn 1')];
     }
 
     if (savedActiveTabId) {
       activeTabId.value = parseInt(savedActiveTabId);
     } else {
-      activeTabId.value = 1;
+      activeTabId.value = tabs.value[0]?.id || 1;
     }
   };
 
